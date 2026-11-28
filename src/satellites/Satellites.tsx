@@ -51,11 +51,13 @@ interface AlongBox {
 /**
  * The page's actions' box along the pill, whichever way their pill runs now
  * and even while its size animates: laid out on a hidden copy, turned along,
- * with all of them (not cut short by a wheel).
+ * open, with all of them (not cut short by a wheel).
  */
 function alongBox(atom: HTMLElement, vertical: boolean): AlongBox {
   const copy = atom.cloneNode(true) as HTMLElement;
   copy.setAttribute("data-orientation", vertical ? "vertical" : "horizontal");
+  // Open: a circle for a moment (turning, or moving with the group), they'd seem to take no room
+  if (copy.dataset.presence === "rest") copy.dataset.presence = "compact";
   copy.removeAttribute("id");
   copy.inert = true;
   copy.style.visibility = "hidden";
@@ -625,7 +627,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         if (length !== wheelLength) setWheelLength(length);
       }
       // (not to a new spot in a pass following a resize: through the host, once it has settled)
-      if (box && atomOut && settled && !rejoining.current.has(ACTIONS) && !holding && (animate || !moved)) {
+      if (box && atomOut && settled && !rejoining.current.has(ACTIONS) && !holding && (animate || !moved) && turnPhase.current !== "closing") {
         // By the edge that faces the host: an action's label opening on hover grows away from it
         const before = alongOf(box) < hostAlong;
         const width = atomElement.offsetWidth || box.width;
@@ -665,8 +667,23 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
           cancel(atomElement, MOVE);
           if (fromInside) bud(root, atomElement, "split", 0, durations(atomElement).enter, fromInside, true);
           else drop(root, atomElement, "split", 0, durations(atomElement).enter, hostAt, slide);
+        } else if (moving && was === "compact" && Number.isFinite(from.left) && Number.isFinite(from.top) && Math.hypot(from.left - left, from.top - top) > gap) {
+          // Moving with the group (gathered or spread, another one coming or going): to a circle where
+          // they are, then to their new spot, opening there (as for turning, without turning; the host
+          // and the others don't wait)
+          atomElement.style.left = `${from.left}px`;
+          atomElement.style.top = `${from.top}px`;
+          turnFrom.current = { left: from.left, top: from.top, width, height };
+          turnPhase.current = "closing";
+          const { fade, change } = durations(atomElement);
+          setTimeout(() => {
+            turnFrom.current = null;
+            turnPhase.current = "turned";
+            refresh();
+          }, fade + change + 20);
+          refresh();
         } else if (moving && (was === "compact" || was === "rest") && Number.isFinite(from.left) && Number.isFinite(from.top)) {
-          // Moving with the group (gathered or spread, another one coming or going): it slides there
+          // A little further (the host resizing): it slides there
           if (Math.abs(from.left - left) > 0.5 || Math.abs(from.top - top) > 0.5) {
             slides.push({ element: atomElement, from: vertical ? from.top : from.left, to: vertical ? top : left });
             atomElement.animate([{ translate: `${from.left - left}px ${from.top - top}px` }, { translate: "0px 0px" }], {
@@ -699,6 +716,8 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       if (animate && !rejoining.current.has(ACTIONS) && !holding && (settled || !atomOut)) presences.current.set(ACTIONS, actionsPresence);
     }
     const crossOf = (box: Box) => Math.round(vertical ? box.left : box.top);
+    // The ones going down to a droplet to move in this pass: a new one doesn't come out of them
+    const hopping = new Set<string>();
     out.forEach(({ electron }, index) => {
       const element = elements.current.get(electron.id)!;
       const box = boxes[electron.id];
@@ -750,10 +769,38 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         // Out of the one next to it, or of the host
         const before = out[index - 1];
         const neighbour = before ? elements.current.get(before.electron.id) : undefined;
-        const anchor = neighbour && before && nextTo(boxes[before.electron.id], box, gap) ? neighbour : root;
+        const anchor = neighbour && before && !hopping.has(before.electron.id) && nextTo(boxes[before.electron.id], box, gap) ? neighbour : root;
         if (anchor === root) drop(root, element, "split", 0, durations(element).enter, hostAt, slide);
         else drop(anchor, element, "split", 0, durations(element).enter);
+      } else if (moving && placed && Math.hypot(from.left - box.left, from.top - box.top) > gap && !reduced) {
+        // Moving with the group, further than a nudge: down to a droplet where it is (its content
+        // first), to its new spot, and back to its size there (its content last)
+        hopping.add(electron.id);
+        const { fade, change } = durations(element);
+        const options = { id: SHIFT, duration: fade * 2 + change };
+        const at = `${from.left - box.left}px ${from.top - box.top}px`;
+        element.animate(
+          [
+            { translate: at, easing: "ease-in-out" },
+            { translate: at, offset: 0.3, easing: "ease-in-out" },
+            { translate: "0px 0px", offset: 0.7 },
+            { translate: "0px 0px" },
+          ],
+          { ...options, composite: "add" },
+        );
+        element.animate(
+          [
+            { scale: 1, easing: "ease-in" },
+            { scale: DROPLET * 2, offset: 0.3 },
+            { scale: DROPLET * 2, offset: 0.7, easing: "ease-out" },
+            { scale: 1 },
+          ],
+          options,
+        );
+        const content = [{ opacity: 1 }, { opacity: 0, offset: 0.2 }, { opacity: 0, offset: 0.8 }, { opacity: 1 }];
+        for (const child of element.children) (child as HTMLElement).animate(content, options);
       } else if (moving && placed && (Math.abs(from.left - box.left) > 0.5 || Math.abs(from.top - box.top) > 0.5)) {
+        // A nudge (the host resizing): it slides there
         slides.push({ element, from: vertical ? from.top : from.left, to: vertical ? box.top : box.left });
         element.animate([{ translate: `${from.left - box.left}px ${from.top - box.top}px` }, { translate: "0px 0px" }], {
           id: SHIFT,

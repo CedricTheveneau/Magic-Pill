@@ -224,6 +224,41 @@ describe("the satellites' electrons", () => {
     expect(host().offsetWidth).toBeGreaterThanOrEqual(240);
   });
 
+  it("collapses the satellites to move with the group: the actions to a circle, an electron to a droplet", async () => {
+    // A 300 px host on a 1200 px screen, the actions (128 px) before it, an electron after it: a second
+    // electron makes the group gather again, everything moving 44 px
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.satellite === "actions") return this.dataset.presence === "rest" ? 72 : 128;
+      if (this.dataset.satellite) return 72;
+      return this.dataset.mp === "pill" ? 300 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.mp === "pill" ? 72 : 0;
+    });
+    vi.stubGlobal("innerWidth", 1200);
+    vi.stubGlobal("innerHeight", 800);
+    const animate = vi.fn((..._args: unknown[]) => ({ id: "", cancel() {}, finished: Promise.resolve(), playState: "finished" }));
+    Object.defineProperty(HTMLElement.prototype, "animate", { value: animate, configurable: true, writable: true });
+    try {
+      render(<App />);
+      start({ label: "Focus timer", href: "/focus" });
+      act(() => pill().setActions([{ icon: <span>✎</span>, label: "Write" }, { icon: <span>✓</span>, label: "Done" }]));
+      for (let step = 0; step < 10; step++) await act(async () => void vi.advanceTimersByTime(100));
+      const first = electron()!;
+      animate.mockClear();
+      start({ id: "upload", label: "Upload", href: "/notes" });
+      await act(async () => void vi.advanceTimersByTime(10));
+      const actions = document.querySelector<HTMLElement>('[data-satellite="actions"]')!;
+      expect(actions.dataset.presence).toBe("rest");
+      const hop = animate.mock.contexts.flatMap((context, index) => (context === first ? [animate.mock.calls[index][0] as Keyframe[]] : []));
+      expect(hop.some((frames) => frames[1]?.offset === 0.3 && Number(frames[1]?.scale) < 0.5)).toBe(true);
+      for (let step = 0; step < 20; step++) await act(async () => void vi.advanceTimersByTime(100));
+      expect(actions.dataset.presence).toBe("compact");
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+    }
+  });
+
   it("leaves the ladder's shift alone when the host travels to a side", async () => {
     // On a side, the zone's ladder (Pill/zone.ts) uses the property the satellites use for their room
     // beside a horizontal host: cleaning their own up once the host had left, they removed the ladder's
