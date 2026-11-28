@@ -12,6 +12,9 @@
 // ones move beside the pill, like the ladder. Beside it, they make a row of
 // their own, clear of each other and of the screen's edges, turning across
 // there too if they must, and wrapping into a further row as a last resort.
+// Over another pill on the screen (obstacles), the actions go to the other
+// side, then turn across, then show fewer in their wheel: the first layout
+// clear of them, or the one that covers them least.
 import type { PillPlacement } from "../Pill/types";
 import type { ActionsSide, ElectronLine, ElectronSide, SatelliteArrangement } from "./types";
 
@@ -60,6 +63,8 @@ export interface SatelliteLayoutInput {
      * what each next one adds
      */
     wheel?: { count: number; first: number; step: number };
+    /** With a wheel, show at most this many (to keep clear of another pill) */
+    shown?: number;
   };
   /** Which are closer to the pill on a side they share. Default here: the electrons (the host's default is the actions) */
   nearest?: "electrons" | "actions";
@@ -69,6 +74,8 @@ export interface SatelliteLayoutInput {
   gap: number;
   /** The screen's offset, as the placements keep it */
   offset: number;
+  /** The other pills on the screen, which the satellites keep clear of when they can */
+  obstacles?: readonly Box[];
 }
 
 export interface SatelliteLayout {
@@ -85,7 +92,54 @@ export interface SatelliteLayout {
   actionsShown?: number;
 }
 
+/** How much of the obstacles the satellites cover, in px² (0: clear of them all) */
+export function coverage(boxes: Record<string, Box>, obstacles: readonly Box[]): number {
+  let covered = 0;
+  for (const box of Object.values(boxes)) {
+    for (const obstacle of obstacles) {
+      const width = Math.min(box.left + box.width, obstacle.left + obstacle.width) - Math.max(box.left, obstacle.left);
+      const height = Math.min(box.top + box.height, obstacle.top + obstacle.height) - Math.max(box.top, obstacle.top);
+      if (width > 0 && height > 0) covered += width * height;
+    }
+  }
+  return covered;
+}
+
 export function planSatellites(input: SatelliteLayoutInput): SatelliteLayout {
+  const first = plan(input);
+  const { actions, obstacles } = input;
+  if (!actions || !obstacles?.length) return first;
+  let best = first;
+  let least = coverage(first.boxes, obstacles);
+  if (least === 0) return first;
+  // The other side, turned across (on either side), then fewer in the wheel
+  const otherSide = ({ start: "end", end: "start", beside: undefined } as const)[actions.side];
+  const tries: SatelliteLayoutInput["actions"][] = [];
+  if (otherSide) tries.push({ ...actions, side: otherSide });
+  if (actions.turn === "auto") {
+    tries.push({ ...actions, turn: "across" });
+    if (otherSide) tries.push({ ...actions, side: otherSide, turn: "across" });
+  }
+  const { wheel } = actions;
+  if (wheel) {
+    for (let shown = wheel.count - 1; shown >= 1; shown--) {
+      tries.push({ ...actions, shown });
+      if (otherSide) tries.push({ ...actions, side: otherSide, shown });
+    }
+  }
+  for (const tried of tries) {
+    const layout = plan({ ...input, actions: tried });
+    const covered = coverage(layout.boxes, obstacles);
+    if (covered < least) {
+      best = layout;
+      least = covered;
+      if (covered === 0) break;
+    }
+  }
+  return best;
+}
+
+function plan(input: SatelliteLayoutInput): SatelliteLayout {
   const { viewport, host, placement, vertical, electrons, side, line, gap, offset, actions } = input;
   const rtl = input.rtl && !vertical;
   const sizes = new Map<string, { width: number; height: number }>(electrons.map((electron) => [electron.id, electron]));
@@ -95,8 +149,10 @@ export function planSatellites(input: SatelliteLayoutInput): SatelliteLayout {
 
   // The actions' box along the pill, turned across it, or cut short to what a wheel shows
   let actionsAcross = actions?.turn === "across";
-  let actionsShown: number | undefined;
   const wheel = actions?.wheel && actions.wheel.count > 1 && !actionsAcross ? actions.wheel : undefined;
+  // At most `shown` of them, when asked (to keep clear of another pill)
+  const cap = wheel && actions?.shown !== undefined && actions.shown < wheel.count ? actions.shown : undefined;
+  let actionsShown: number | undefined = cap;
   const setActionsBox = () => {
     if (!actions) return;
     const along = { width: actions.width, height: actions.height };
@@ -115,7 +171,7 @@ export function planSatellites(input: SatelliteLayoutInput): SatelliteLayout {
     if (!wheel || !actions) return false;
     const fit = fitting(len(actions) - over);
     if (fit < least || fit >= wheel.count) return false;
-    actionsShown = fit;
+    actionsShown = cap === undefined ? fit : Math.min(fit, cap);
     setActionsBox();
     return true;
   };
@@ -165,8 +221,8 @@ export function planSatellites(input: SatelliteLayoutInput): SatelliteLayout {
   const besideRow = () => [...(sides.beside.includes("actions") ? ["actions"] : []), ...sides.beside.filter((id) => id !== "actions").reverse()];
   const lengthOfRow = (ids: readonly string[]) => Math.max(0, lengthOf(ids) - gap);
   if (actions && sides.beside.includes("actions")) {
-    // Back to all of them and along the pill, if the row has room; else cut short, or turned across
-    actionsShown = undefined;
+    // Back to all of them (or the most asked for) and along the pill, if the row has room; else cut short, or turned across
+    actionsShown = cap;
     actionsAcross = actions.turn === "across";
     setActionsBox();
     const over = lengthOfRow(besideRow()) - available;

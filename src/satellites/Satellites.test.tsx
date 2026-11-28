@@ -132,6 +132,57 @@ describe("the satellites' electrons", () => {
     expect(electron()?.dataset.presence).toBe("compact");
   });
 
+  it("keeps the host where it is while it closes to travel, instead of moving the group for its new placement", async () => {
+    // A 300 × 72 host and a 72 px electron: at the bottom, the group's shift is along the bottom edge.
+    // Laid out for "left" while still at the bottom, the host was shifted down the screen (and to
+    // the side for "top-start"), then slid back as the electron tucked in: a jump across the screen
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.satellite ? 72 : this.dataset.mp === "pill" ? 300 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.mp === "pill" ? 72 : 0;
+    });
+    vi.stubGlobal("innerWidth", 1200);
+    vi.stubGlobal("innerHeight", 800);
+    const { rerender } = render(<App />);
+    start({ label: "Focus timer", href: "/focus" });
+    advance(100);
+    const shifts: string[] = [];
+    const setProperty = CSSStyleDeclaration.prototype.setProperty;
+    vi.spyOn(CSSStyleDeclaration.prototype, "setProperty").mockImplementation(function (this: CSSStyleDeclaration, name, value, priority) {
+      if (name === "translate" && this === host().style) shifts.push(`${host().dataset.placement} ${value}`);
+      return setProperty.call(this, name, value, priority);
+    });
+    for (const placement of ["left", "bottom", "top-start"] as const) {
+      rerender(<App placement={placement} />);
+      // Step by step, letting the host's changes be observed on the way (microtasks)
+      for (let step = 0; step < 20; step++) await act(async () => void vi.advanceTimersByTime(100));
+    }
+    // Every shift is along the edge of the placement the host is at when it's set
+    for (const shift of shifts) {
+      const [placement, x, y] = shift.split(" ");
+      if (placement === "left" || placement === "right") expect(x, shift).toBe("0px");
+      else expect(y, shift).toBe("0px");
+    }
+  });
+
+  it("leaves the ladder's shift alone when the host travels to a side", async () => {
+    // On a side, the zone's ladder (Pill/zone.ts) uses the property the satellites use for their room
+    // beside a horizontal host: cleaning their own up once the host had left, they removed the ladder's
+    const { rerender } = render(<App />);
+    start({ label: "Focus timer", href: "/focus" });
+    // Set as the zone sets it: when the host gets to the side (before the satellites hear of it)
+    const ladder = new MutationObserver(() => {
+      if (host().dataset.placement === "left") host().style.setProperty("--_mp-shift-x", "150px");
+    });
+    ladder.observe(host(), { attributes: true, attributeFilter: ["data-placement"] });
+    rerender(<App placement="left" />);
+    for (let step = 0; step < 20; step++) await act(async () => void vi.advanceTimersByTime(100));
+    ladder.disconnect();
+    expect(host().dataset.placement).toBe("left");
+    expect(host().style.getPropertyValue("--_mp-shift-x")).toBe("150px");
+  });
+
   it("pops away instead with ending=\"pop\"", () => {
     render(<App />);
     const id = start({ label: "Upload", href: "/notes", ending: "pop" });
@@ -328,6 +379,39 @@ describe("an electron's orbitals as a wheel", () => {
     expect(pills()[0].style.opacity).toBe("0");
   });
 
+  it("says how many are past an end: faded ends, dots with orbitalsMore=\"dots\"", () => {
+    render(<App orbitalsMore="dots" />);
+    start(eight());
+    act(() => void link().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true })));
+    advance(400);
+    const shown = pills().filter((pill) => Number(pill.style.opacity) > 0).length;
+    // The last one on the arc faded: more past it
+    expect(Number(pills()[shown - 1].style.opacity)).toBeCloseTo(0.45);
+    const dots = (end: string) => document.querySelector<HTMLElement>(`[data-mp="orbital-dots"][data-end="${end}"]`)!;
+    expect(dots("high").children).toHaveLength(Math.min(3, 8 - shown));
+    expect(dots("high").style.opacity).toBe("1");
+    expect(dots("low").style.opacity).toBe("0");
+  });
+
+  it("turns a page towards an end when its count is pressed (orbitalsMore=\"count\"), staying open", () => {
+    render(<App orbitalsMore="count" />);
+    start(eight());
+    act(() => void link().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true })));
+    advance(400);
+    const count = (end: string) => document.querySelector<HTMLElement>(`[data-satellite="orbital-more"][data-end="${end}"]`)!;
+    const shown = pills().filter((pill) => Number(pill.style.opacity) > 0).length;
+    expect(count("high").textContent).toBe(`+${8 - shown}`);
+    expect(count("high").querySelector("button")!.getAttribute("aria-hidden")).toBe("true");
+    act(() => {
+      count("high").dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      count("high").querySelector("button")!.click();
+    });
+    advance(400);
+    expect(document.querySelector('[role="menu"]')).not.toBeNull();
+    expect(pills()[0].style.opacity).toBe("0");
+    expect(count("low").textContent).toBe(`+${Math.max(1, shown - 1)}`);
+  });
+
   it("stays open when the mouse leaves it", () => {
     render(<App />);
     start(eight());
@@ -455,6 +539,23 @@ describe("the page's actions turning across", () => {
   beforeEach(() => {
     resetStores();
     vi.useFakeTimers();
+  });
+
+  it("turn through a circle, as a pill changes placement: closed where they are, turned, then opened again", () => {
+    const actions = () => document.querySelector<HTMLElement>('[data-satellite="actions"]')!;
+    const { rerender } = render(<App actionsOrientation="horizontal" />);
+    act(() => pill().setActions([{ icon: <span>✎</span>, label: "Write" }, { icon: <span>✓</span>, label: "Done" }]));
+    advance(100);
+    expect(actions().dataset.presence).toBe("compact");
+    rerender(<App actionsOrientation="vertical" />);
+    // A circle where they are: not back into the host (hidden), still the old way round
+    expect(actions().dataset.presence).toBe("rest");
+    expect(actions().dataset.orientation).toBe("horizontal");
+    advance(FADE + CHANGE + 20);
+    expect(actions().dataset.orientation).toBe("vertical");
+    advance(CHANGE + 20);
+    expect(actions().dataset.presence).toBe("compact");
+    expect(actions().dataset.orientation).toBe("vertical");
   });
 
   it("settles instead of turning back and forth when the turned pill measures oddly (its size animating)", () => {

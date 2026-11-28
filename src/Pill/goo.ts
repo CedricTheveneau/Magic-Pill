@@ -419,9 +419,9 @@ export interface BudItem {
 
 /** Inside the anchor at its nearest edge, as a flag goes into its sidebar (`--mp-electron-start`). */
 export const atEdgeOf =
-  (anchor: HTMLElement): Inside =>
+  (anchor: HTMLElement, at?: () => Box): Inside =>
   (rect, element) =>
-    tuckedOffset(anchor.getBoundingClientRect(), rect, readNumber(getComputedStyle(element), "--mp-electron-start", 1));
+    tuckedOffset(at?.() ?? anchor.getBoundingClientRect(), rect, readNumber(getComputedStyle(element), "--mp-electron-start", 1));
 
 /** Inside the anchor at a point of the screen (where a pill closing to a circle ends), small. */
 export const atPoint =

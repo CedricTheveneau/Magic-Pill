@@ -42,6 +42,7 @@ import type {
   ElectronLine,
   ElectronSide,
   NearestToPill,
+  OrbitalsMore,
   OrbitalsOpenOn,
   PillSatellites,
   SatelliteArrangement,
@@ -114,6 +115,13 @@ export interface MagicPillProps
   orbitalsOpenOn?: OrbitalsOpenOn;
   /** The label of the orbital under the finger, the pointer or the focus shows next to it. Default true (beta). */
   orbitalLabels?: boolean;
+  /**
+   * How a wheel of orbitals says there are more past its ends: the orbitals
+   * at the ends faded (`"fade"`, default), plus small dots, one per orbital
+   * past it, up to three (`"dots"`), or a count that turns the wheel when
+   * pressed (`"count"`) (beta).
+   */
+  orbitalsMore?: OrbitalsMore;
   /** Orbitals stay open after one of them runs. Default true (beta). */
   orbitalsStayOpen?: boolean;
   /**
@@ -133,6 +141,12 @@ export interface MagicPillProps
   actionsWheel?: boolean;
   /** On a side they share, the page's actions are nearer the pill (default), or the electrons (beta). */
   nearestToPill?: NearestToPill;
+  /**
+   * The satellites keep clear of the other pills on the screen (a sidebar, a
+   * help pill): over one, the page's actions go to the other side, then turn
+   * across, then (with `actionsWheel`) show fewer. Default true (beta).
+   */
+  avoidPills?: boolean;
   /** The page's actions' accessible name. Default "Page actions" (beta). */
   actionsLabel?: string;
 }
@@ -238,12 +252,14 @@ const MagicPill = forwardRef<HTMLElement, MagicPillProps>(function MagicPill(
     arrange = "gather",
     orbitalsOpenOn = "press-hover",
     orbitalLabels = true,
+    orbitalsMore = "fade",
     orbitalsStayOpen = true,
     actionsStyle = "detached",
     actionsSide = "start",
     actionsOrientation = "auto",
     actionsWheel = false,
     nearestToPill = "actions",
+    avoidPills = true,
     actionsLabel = "Page actions",
     placement = "bottom",
     orientation,
@@ -484,12 +500,14 @@ const MagicPill = forwardRef<HTMLElement, MagicPillProps>(function MagicPill(
         arrange,
         orbitalsOpenOn,
         orbitalLabels,
+        orbitalsMore,
         orbitalsStayOpen,
         actionsStyle,
         actionsSide,
         actionsOrientation,
         actionsWheel,
         nearestToPill,
+        avoidPills,
         actionsLabel,
       }
     : undefined;

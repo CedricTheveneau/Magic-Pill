@@ -348,6 +348,31 @@
         transition: none;
       }
 
+      /* A wheel's count of the orbitals past one of its ends (orbitalsMore:
+         "count"): a small pill of the same look; a press turns the wheel */
+      &[data-satellite="orbital-more"] {
+        --_mp-padding: 0px;
+        --_mp-rest-size: calc(1lh + 0.5rem);
+        --_mp-change: 0ms;
+        --_mp-fade: 0ms;
+        z-index: calc(var(--mp-z-index, 50) + 1);
+        min-block-size: 0;
+        padding: 0;
+        font: 700 0.75rem / 1.2 var(--mp-font-accent, inherit);
+        white-space: nowrap;
+        transition: opacity 150ms ease-out;
+
+        & > button {
+          padding: 0.25rem 0.55rem;
+          border: 0;
+          border-radius: inherit;
+          background: none;
+          color: inherit;
+          font: inherit;
+          cursor: pointer;
+        }
+      }
+
       /* An electron whose activity ends can pop away instead, like any pill leaving */
       /* An electron and the page's actions never change size: they go back
          into the pill once their content has faded, not after a size change */

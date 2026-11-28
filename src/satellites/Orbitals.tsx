@@ -21,12 +21,17 @@ import type { Electron, Orbital } from "../store/store";
 import { useIsomorphicLayoutEffect } from "../utils/react";
 import { parseDuration } from "../utils/timing";
 import { durations, toPixels } from "./measure";
-import { orbitalAt, planOrbit, spotOn, wheelEnd, type Orbit } from "./orbits";
+import { hiddenPast, orbitalAt, pastEnd, planOrbit, spotOn, wheelEnd, type Orbit } from "./orbits";
 import type { SatelliteHost } from "./types";
 
 const MENU_STYLE = { position: "fixed", inset: 0, pointerEvents: "none", zIndex: "var(--mp-z-index, 50)" } as CSSProperties;
 const ORBITAL_STYLE = { position: "fixed", left: 0, top: 0, margin: 0, pointerEvents: "auto" } as CSSProperties;
 const LABEL_STYLE = { position: "fixed", left: 0, top: 0 } as CSSProperties;
+// A wheel's "more" past each end (orbitalsMore): faded in once the orbitals are out
+const MARKER_STYLE = { position: "fixed", left: 0, top: 0, margin: 0, opacity: 0, pointerEvents: "none" } as CSSProperties;
+const DOTS_STYLE = { ...MARKER_STYLE, display: "flex", gap: 4, transition: "opacity 150ms ease-out" } as CSSProperties;
+const DOT_STYLE = { display: "block", inlineSize: 6, blockSize: 6, borderRadius: "50%", background: "currentColor" } as CSSProperties;
+const ENDS = ["low", "high"] as const;
 /** Another electron opened its orbitals: these close */
 const OPENED = "mp-orbitals-open";
 /** The direction away from the screen's edge, by the host's placement */
@@ -101,6 +106,11 @@ export function Orbitals({
   // How far the wheel has turned, in orbitals (0 when they all fit)
   const turn = useRef(0);
   const snapping = useRef(0);
+  // How many are past each end of a wheel, said by dots or a count (orbitalsMore); the dots in the electron's colour
+  const markers = useRef<Record<(typeof ENDS)[number], HTMLElement | null>>({ low: null, high: null });
+  const [past, setPast] = useState({ low: 0, high: 0 });
+  const lastPast = useRef(past);
+  const surface = useRef("");
 
   const clearTimers = () => {
     timers.current.forEach(clearTimeout);
@@ -129,6 +139,9 @@ export function Orbitals({
       viewport: { width: document.documentElement.clientWidth || window.innerWidth, height: window.innerHeight },
       rtl: getComputedStyle(root).direction === "rtl",
     });
+    // With dots or a count past the ends, the next ones don't peek out there too
+    if (host.orbitalsMore !== "fade") orbit.current = { ...orbit.current, peek: { low: false, high: false } };
+    surface.current = getComputedStyle(element).backgroundColor;
     return read;
   };
 
@@ -143,7 +156,7 @@ export function Orbitals({
       pill.style.left = `${spot.x - pill.offsetWidth / 2}px`;
       pill.style.top = `${spot.y - pill.offsetHeight / 2}px`;
       if (current.wheel) {
-        pill.style.opacity = String(spot.shown);
+        pill.style.opacity = String(spot.shown * spot.edge);
         pill.style.scale = String((0.6 + 0.4 * spot.shown) * (api.current.hot === index ? 1.12 : 1));
         pill.style.pointerEvents = spot.shown < 0.5 || closing.current ? "none" : "auto";
       } else {
@@ -152,7 +165,51 @@ export function Orbitals({
         pill.style.pointerEvents = closing.current ? "none" : "auto";
       }
     });
+    placeMarkers(current);
     placeLabel();
+  };
+
+  // Dots or a count by each end that has more; gone while they close
+  const placeMarkers = (current: Orbit) => {
+    if (host.orbitalsMore === "fade") return;
+    const counts = hiddenPast(current, turn.current);
+    if (counts.low !== lastPast.current.low || counts.high !== lastPast.current.high) {
+      lastPast.current = counts;
+      setPast(counts);
+    }
+    const size = settings.current?.size ?? 44;
+    for (const end of ENDS) {
+      const marker = markers.current[end];
+      if (!marker) continue;
+      const on = current.wheel && counts[end] > 0 && !closing.current;
+      const length = marker.offsetWidth;
+      const height = marker.offsetHeight;
+      // On the end orbital's outer corner, on the side past it: away from the host, as the arc is
+      // (a count as a badge on it, dots just clear of it)
+      const outward = host.orbitalsMore === "count" ? size / 2 + Math.min(length, height) / 2 - 2 : size / 2 + 7;
+      const spot = pastEnd(current, end, size * 0.45, outward);
+      // Kept on the screen, as the label is (an arc may end by its edge)
+      const reach = Math.max(length, height) / 2 + 6;
+      const x = Math.min(Math.max(spot.x, reach), (document.documentElement.clientWidth || window.innerWidth) - reach);
+      const y = Math.min(Math.max(spot.y, reach), window.innerHeight - reach);
+      marker.style.translate = `${x - length / 2}px ${y - height / 2}px`;
+      if (host.orbitalsMore === "dots") {
+        // Along the orbit, in the electron's colour
+        marker.style.rotate = `${spot.angle + 90}deg`;
+        marker.style.color = surface.current;
+      }
+      marker.style.opacity = on ? "1" : "0";
+      marker.style.pointerEvents = on && host.orbitalsMore === "count" ? "auto" : "none";
+    }
+  };
+
+  // A press on a count turns the wheel a page towards its end (the first slot's end: back, in reading order)
+  const turnPage = (end: (typeof ENDS)[number]) => {
+    const current = orbit.current;
+    if (!current?.wheel) return;
+    const page = Math.max(1, current.visible - 1);
+    const towards = (end === "low" ? -1 : 1) * (current.rtl ? -1 : 1);
+    turnTo(Math.round(turn.current) + towards * page, true);
   };
 
   // The label of the one under the finger: outwards from it, inside the screen
@@ -396,7 +453,8 @@ export function Orbitals({
     }
     link?.setAttribute("aria-expanded", "true");
     const inside = (target: EventTarget | null) =>
-      target instanceof Node && ([...pills.current.values()].some((pill) => pill.contains(target)) || !!link?.contains(target));
+      target instanceof Node &&
+      ([...pills.current.values(), ...Object.values(markers.current)].some((pill) => !!pill?.contains(target)) || !!link?.contains(target));
     const onPointerDown = (event: PointerEvent) => {
       if (!inside(event.target)) api.current.close();
     };
@@ -588,6 +646,46 @@ export function Orbitals({
           </Pill>
         );
       })}
+      {host.orbitalsMore === "dots" &&
+        ENDS.map((end) => (
+          <span
+            key={end}
+            ref={(element: HTMLElement | null) => {
+              markers.current[end] = element;
+            }}
+            aria-hidden="true"
+            data-mp="orbital-dots"
+            data-end={end}
+            style={DOTS_STYLE}
+          >
+            {Array.from({ length: Math.min(3, past[end]) }, (_, index) => (
+              <i key={index} style={DOT_STYLE} />
+            ))}
+          </span>
+        ))}
+      {host.orbitalsMore === "count" &&
+        ENDS.map((end) => (
+          <Pill
+            key={end}
+            ref={(element: HTMLElement | null) => {
+              markers.current[end] = element;
+            }}
+            placement="inline"
+            ladder={false}
+            moveThroughCircle={false}
+            theme={host.theme}
+            variant={electron.input.variant ?? host.variant}
+            presence="compact"
+            data-satellite="orbital-more"
+            data-end={end}
+            style={MARKER_STYLE}
+          >
+            {/* The arrow keys turn the wheel for the keyboard: a pointer's shortcut */}
+            <button type="button" tabIndex={-1} aria-hidden="true" onClick={() => turnPage(end)}>
+              +{past[end]}
+            </button>
+          </Pill>
+        ))}
       {host.orbitalLabels && hot >= 0 && items[hot] && (
         <Pill
           ref={labelRef}

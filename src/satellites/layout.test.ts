@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { planSatellites, type SatelliteLayoutInput } from "./layout";
+import { coverage, planSatellites, type SatelliteLayoutInput } from "./layout";
 
 const electron = (id: string) => ({ id, width: 72, height: 72 });
 
@@ -216,5 +216,80 @@ describe("planSatellites, with the page's actions", () => {
     expect(electronsNearer.boxes.e1.left).toBeLessThan(electronsNearer.boxes.actions.left);
     const actionsNearer = planSatellites({ ...sameSide, nearest: "actions" });
     expect(actionsNearer.boxes.actions.left).toBeLessThan(actionsNearer.boxes.e1.left);
+  });
+});
+
+describe("planSatellites, keeping clear of other pills", () => {
+  // A 1000 × 700 screen, a 300 px pill at the bottom; its actions 184 px long (3 of them: 72 + 2 × 56),
+  // at its start: actions 250–434, the pill 450–750
+  const desktop = (overrides: Partial<SatelliteLayoutInput> = {}): SatelliteLayoutInput => ({
+    viewport: { width: 1000, height: 700 },
+    host: { left: 350, top: 604, width: 300, height: 72 },
+    placement: "bottom",
+    vertical: false,
+    rtl: false,
+    electrons: [],
+    actions: { width: 184, height: 72, side: "start", turn: "auto" },
+    side: "after",
+    line: "along",
+    arrange: "gather",
+    gap: 16,
+    offset: 24,
+    ...overrides,
+  });
+
+  it("doesn't change anything when nothing is in the way", () => {
+    const clear = planSatellites(desktop({ obstacles: [{ left: 0, top: 0, width: 100, height: 100 }] }));
+    expect(clear).toEqual(planSatellites(desktop()));
+    expect(clear.boxes.actions).toEqual({ left: 250, top: 604, width: 184, height: 72 });
+  });
+
+  it("puts the actions on the other side of the pill when another pill is in the way", () => {
+    const sidebar = { left: 200, top: 560, width: 100, height: 120 };
+    const layout = planSatellites(desktop({ obstacles: [sidebar] }));
+    // The pill 250–550, the actions after it
+    expect(layout.boxes.actions).toEqual({ left: 566, top: 604, width: 184, height: 72 });
+    expect(layout.shift).toBe(-100);
+    expect(coverage(layout.boxes, [sidebar])).toBe(0);
+  });
+
+  it("turns them across when both sides are in the way", () => {
+    const obstacles = [
+      { left: 200, top: 600, width: 60, height: 80 },
+      { left: 740, top: 600, width: 60, height: 80 },
+    ];
+    const layout = planSatellites(desktop({ obstacles }));
+    expect(layout.actionsAcross).toBe(true);
+    expect(layout.boxes.actions).toEqual({ left: 306, top: 604 + 72 - 184, width: 72, height: 184 });
+    expect(coverage(layout.boxes, obstacles)).toBe(0);
+  });
+
+  it("with a wheel, shows fewer of them instead (actions that don't turn)", () => {
+    const obstacles = [
+      { left: 200, top: 600, width: 70, height: 80 },
+      { left: 730, top: 600, width: 70, height: 80 },
+    ];
+    const actions = { width: 184, height: 72, side: "start" as const, turn: "along" as const, wheel: { count: 3, first: 72, step: 56 } };
+    const layout = planSatellites(desktop({ actions, obstacles }));
+    expect(layout.actionsShown).toBe(2);
+    expect(layout.boxes.actions).toEqual({ left: 278, top: 604, width: 128, height: 72 });
+    expect(coverage(layout.boxes, obstacles)).toBe(0);
+  });
+
+  it("covers the other pills as little as it can when it can't keep clear of them", () => {
+    // Along the bottom edge, under the pill's row: turned across, the actions are less in it
+    const wall = { left: 0, top: 620, width: 1000, height: 80 };
+    const first = planSatellites(desktop());
+    const layout = planSatellites(desktop({ obstacles: [wall] }));
+    expect(coverage(first.boxes, [wall])).toBe(184 * 56);
+    expect(layout.actionsAcross).toBe(true);
+    expect(coverage(layout.boxes, [wall])).toBe(72 * 56);
+  });
+
+  it("measures how much of the obstacles boxes cover", () => {
+    const boxes = { a: { left: 0, top: 0, width: 100, height: 50 } };
+    expect(coverage(boxes, [{ left: 50, top: 25, width: 100, height: 100 }])).toBe(50 * 25);
+    // Touching isn't covering
+    expect(coverage(boxes, [{ left: 100, top: 0, width: 10, height: 10 }])).toBe(0);
   });
 });

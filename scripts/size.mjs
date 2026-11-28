@@ -115,8 +115,12 @@ const PROBES = [
     // own beside the pill, nearestToPill, deciding again once a resize settles, the actions sliding
     // with the group, waiting for the host to grow back, and the orbitals' label as a pill,
     // 27.86 kB with electrons and actions budding like the orbitals, the necks of two passing each
-    // other (playNecks), the actions going into the pill and out of it with the goo
-    budget: 28.25 * KB,
+    // other (playNecks), the actions going into the pill and out of it with the goo,
+    // 28.56 kB with the actions turning through a circle, keeping clear of the other pills on the
+    // screen (avoidPills: the other side, turned, fewer), and following the placement the host is shown at,
+    // 29.49 kB with a wheel of orbitals saying there are more past its ends (orbitalsMore: the end ones
+    // faded, dots, or a count that turns the wheel)
+    budget: 29.75 * KB,
   },
 ];
 const STYLESHEETS = [
