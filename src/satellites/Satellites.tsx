@@ -383,6 +383,14 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
     const hostAlong = (vertical ? root.offsetTop : root.offsetLeft) + layout.shift + (vertical ? root.offsetHeight : root.offsetWidth) / 2;
     const alongOf = (box: Box) => (vertical ? box.top + box.height / 2 : box.left + box.width / 2);
     const spotOf = (box: Box) => `${alongOf(box) < hostAlong ? "before" : "after"} ${Math.round(vertical ? box.left : box.top)}`;
+    // Where the host is going (its spot and the shift it has now, not where an animation has it):
+    // what one going back into it heads for, while the group gathers again without it
+    const hostAt = (): Box => ({
+      left: root.offsetLeft + (vertical ? 0 : applied.current.shift),
+      top: root.offsetTop + (vertical ? applied.current.shift : 0),
+      width: root.offsetWidth,
+      height: root.offsetHeight,
+    });
     // The host's centre at its spot: where it closes to a circle
     const hostCentre = () =>
       vertical
@@ -567,7 +575,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         } else if (tucked) {
           bud(root, atomElement, "join", 0, Math.max(exit, fade + durations(atomElement).change), hostCentre());
         } else {
-          bud(root, atomElement, "join", fade, exit);
+          bud(root, atomElement, "join", fade, exit, atEdgeOf(root, hostAt));
         }
         spots.current.delete(ACTIONS);
       }
@@ -660,7 +668,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
           // For a notification (or a trip): with the host as it closes, into its centre, where it ends as a circle
           bud(root, element, "join", 0, Math.max(exit, fade + change), hostCentre());
         } else {
-          bud(root, element, "join", fade, exit);
+          bud(root, element, "join", fade, exit, atEdgeOf(root, hostAt));
         }
       }
       for (const entry of entries) presences.current.set(entry.electron.id, entry.presence);
