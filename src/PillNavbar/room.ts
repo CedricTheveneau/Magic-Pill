@@ -16,6 +16,9 @@ export type NavLabels = "current" | "closed" | "auto";
 /** A copy of the pill with its navbar, laid out next to it, hidden, to measure. Removed by the caller. */
 function layOutCopy(pill: HTMLElement, prepare: (navbar: HTMLElement) => void): { copy: HTMLElement; navbar: HTMLElement } | null {
   const copy = pill.cloneNode(false) as HTMLElement;
+  // Measured open: closed to a circle (on its way to another placement), the pill has no room, and a
+  // label folded then would still be folded when it opens again, unfolding once it has (a jump)
+  if (copy.dataset.presence === "rest" || copy.dataset.presence === "hidden") copy.dataset.presence = "compact";
   for (const child of pill.children) {
     if (child.getAttribute("data-mp") !== "panel") copy.append(child.cloneNode(true));
   }
