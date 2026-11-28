@@ -18,7 +18,7 @@ import Pill from "../Pill/Pill";
 import { atEdgeOf, atPoint, playNecks, playOrbit, type Inside } from "../Pill/goo";
 import { cancel, EXIT, MORPH, MOVE } from "../Pill/morph";
 import { PillProgress } from "../Pill/PillProgress";
-import type { PillPresence } from "../Pill/types";
+import type { PillPlacement, PillPresence } from "../Pill/types";
 import { findActiveIndex } from "../PillNavbar/matchPath";
 import { foldedWidth } from "../PillNavbar/room";
 import { NO_ELECTRONS, type Electron } from "../store/store";
@@ -199,6 +199,22 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       clearTimeout(fallback);
     };
   }, [travelling, host.rootRef]);
+  // Where the host is on the screen (read again whenever they're laid out). Through the circle, it
+  // stays at its old placement while it closes: laid out for the new one meanwhile, the group's
+  // shift (along the other edge, or to another end) moved it across the screen. Its new placement
+  // counts once the circle sets off; watched to set the satellites up again there
+  const shownPlacement = (root: HTMLElement): PillPlacement =>
+    (root.dataset.placement as PillPlacement | undefined) ?? host.placement;
+  const [placement, setPlacement] = useState(host.placement);
+  useIsomorphicLayoutEffect(() => {
+    const root = host.rootRef.current;
+    if (!root) return;
+    const read = () => setPlacement(shownPlacement(root));
+    read();
+    const watch = new MutationObserver(read);
+    watch.observe(root, { attributes: true, attributeFilter: ["data-placement"] });
+    return () => watch.disconnect();
+  }, [host.rootRef, host.placement]);
   // Back from a notification (or a trip), the host grows to its base layer first: they come out
   // once it has. Held in from the render it ends on (a frame out would start a split and a join)
   const wanted = (host.notifying && !host.keepElectronsOut) || travelling;
@@ -278,7 +294,8 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
   arrange.current = (animate: boolean) => {
     const root = host.rootRef.current;
     if (!root) return;
-    const vertical = SIDE_PLACEMENTS.has(host.placement);
+    const placement = shownPlacement(root);
+    const vertical = SIDE_PLACEMENTS.has(placement);
     const style = getComputedStyle(root);
     const gap = toPixels(style.getPropertyValue("--mp-electron-gap"), root, Number.parseFloat(style.columnGap) || 16);
     const offset = toPixels(style.getPropertyValue("--_mp-offset"), root, 24);
@@ -298,7 +315,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       viewport: { width: document.documentElement.clientWidth || window.innerWidth, height: window.innerHeight },
       host: { left: root.offsetLeft, top: root.offsetTop, width: root.offsetWidth, height: root.offsetHeight },
       hostMin: vertical ? undefined : hostMin.current,
-      placement: host.placement,
+      placement,
       vertical,
       rtl: style.direction === "rtl",
       electrons: out.map(({ electron }) => {
@@ -603,10 +620,13 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       observer?.disconnect();
       window.removeEventListener("resize", follow);
       root.style.removeProperty("translate");
-      if (!SIDE_PLACEMENTS.has(host.placement)) root.style.removeProperty("--_mp-shift-x");
+      // Their room beside a horizontal host, if it's still theirs: on a side, the ladder of the
+      // zone (Pill/zone.ts) sets the same property, maybe already for the host's new placement
+      const { reserve } = applied.current;
+      if (reserve && root.style.getPropertyValue("--_mp-shift-x") === `${reserve}px`) root.style.removeProperty("--_mp-shift-x");
       applied.current = { shift: 0, reserve: 0 };
     };
-  }, [host.rootRef, host.placement, !!shownActions]);
+  }, [host.rootRef, placement, !!shownActions]);
 
   // The ones that ended leave the page once they've gone
   const leavingIds = entries.filter((entry) => entry.leaving).map((entry) => entry.electron.id);
