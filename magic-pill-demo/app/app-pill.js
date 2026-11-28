@@ -51,6 +51,8 @@ export function AppPill() {
       actionsOrientation={electron.actionsOrientation}
       actionsWheel={electron.actionsWheel}
       nearestToPill={electron.nearestToPill}
+      avoidPills={electron.avoidPills}
+      orbitalsMore={electron.orbitalsMore}
       {...stage?.pill}
       className={stage?.pill?.className ? `app-pill ${stage.pill.className}` : "app-pill"}
       scene={staged ? stage.id : "navbar"}

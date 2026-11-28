@@ -23,6 +23,8 @@ export interface ElectronSettings {
   actionsOrientation: NonNullable<MagicPillProps["actionsOrientation"]>;
   actionsWheel: boolean;
   nearestToPill: NonNullable<MagicPillProps["nearestToPill"]>;
+  avoidPills: boolean;
+  orbitalsMore: NonNullable<MagicPillProps["orbitalsMore"]>;
 }
 
 export const ELECTRON_DEFAULTS: ElectronSettings = {
@@ -42,6 +44,8 @@ export const ELECTRON_DEFAULTS: ElectronSettings = {
   actionsOrientation: "auto",
   actionsWheel: false,
   nearestToPill: "actions",
+  avoidPills: true,
+  orbitalsMore: "peek",
 };
 
 const KEY = "magic-pill-demo-electron";
