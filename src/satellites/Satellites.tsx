@@ -295,7 +295,8 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
   // Turning across (or back), as the pill changes placement: closing to a circle where they are,
   // turned while a circle, sliding to their new spot, then opening there the other way
   const turnPhase = useRef<"closing" | "turned" | "sliding" | null>(null);
-  const turnCentre = useRef<{ x: number; y: number } | null>(null);
+  // Where they were when they started closing to turn
+  const turnFrom = useRef<Box | null>(null);
   const actionsPresence: PillPresence = detached && actions && !tucked ? (turnPhase.current ? "rest" : "compact") : "hidden";
   // Going into the pill (actionsStyle "inside" now): their own pill stays until it's in
   const goingIn = useRef(false);
@@ -524,13 +525,15 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       // Before or after the host (a spot is its side, then its row)
       const sideChanged = moved && spots.current.get(ACTIONS)!.split(" ")[0] !== spotOf(box!).split(" ")[0];
       if (animate && atomOut && was === "compact" && !settled && !sideChanged && !reduced && !rejoining.current.has(ACTIONS)) {
-        // Turning on the same side: to a circle around their centre, the host and the others holding
+        // Turning on the same side: to a circle at the pill's level, the host and the others holding
         // meanwhile; turned once it's a circle, then placed (it slides there) and opened, below
         const turnTo = layout.actionsAcross;
         const { fade, change } = durations(atomElement);
-        turnCentre.current = {
-          x: Number.parseFloat(atomElement.style.left) + atomElement.offsetWidth / 2,
-          y: Number.parseFloat(atomElement.style.top) + atomElement.offsetHeight / 2,
+        turnFrom.current = {
+          left: Number.parseFloat(atomElement.style.left),
+          top: Number.parseFloat(atomElement.style.top),
+          width: atomElement.offsetWidth,
+          height: atomElement.offsetHeight,
         };
         turnPhase.current = "closing";
         rejoining.current.add(ACTIONS);
@@ -539,7 +542,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
           rejoining.current.delete(ACTIONS);
           // Their spot is the turned one now: nothing to go back into the host for
           spots.current.delete(ACTIONS);
-          turnCentre.current = null;
+          turnFrom.current = null;
           turnPhase.current = "turned";
           setActionsAcross(turnTo);
           refresh();
@@ -557,11 +560,21 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         // They turn after a render only, never while following the host as it resizes (no back and forth)
         setActionsAcross(layout.actionsAcross);
       }
-      // Closing to turn: around their centre, as their size animates
-      const centre = turnCentre.current;
-      if (turnPhase.current === "closing" && centre) {
-        atomElement.style.left = `${centre.x - atomElement.offsetWidth / 2}px`;
-        atomElement.style.top = `${centre.y - atomElement.offsetHeight / 2}px`;
+      // Closing to turn, as their size animates: towards their middle along the pill, and across it
+      // against the screen's edge, where the pill is (a column next to a bottom pill closes down to its
+      // level, instead of floating above it as a circle)
+      const from = turnFrom.current;
+      if (turnPhase.current === "closing" && from) {
+        const width = atomElement.offsetWidth;
+        const height = atomElement.offsetHeight;
+        const left = vertical
+          ? placement === "right" ? from.left + from.width - width : from.left
+          : from.left + from.width / 2 - width / 2;
+        const top = vertical
+          ? from.top + from.height / 2 - height / 2
+          : placement.startsWith("bottom") ? from.top + from.height - height : from.top;
+        atomElement.style.left = `${left}px`;
+        atomElement.style.top = `${top}px`;
       }
       // With a wheel, short of room: their row cut short to what shows (set after a render only, like turning)
       if (animate && atomOut && actionsBox.current) {
