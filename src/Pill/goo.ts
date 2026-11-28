@@ -48,6 +48,15 @@ export function splitEasing(token: string): string {
   return value;
 }
 
+/**
+ * A droplet's curve (its position and its size together): drawn out slowly, then growing (`DROPLET_GROW`),
+ * or the same backwards. `--mp-ease-split`, when an app sets it, picks the curve out instead.
+ */
+function dropletEasing(token: string, kind: "out" | "in"): string {
+  if (kind === "in") return DROPLET_SHRINK;
+  return token.trim() ? splitEasing(token) : DROPLET_GROW;
+}
+
 /** How much goo the motion needs at progress `k` (0 to 1): none at the ends, all of it while the neck forms. */
 export function gooAmount(k: number): number {
   const step = (from: number, to: number, x: number) => {
@@ -256,8 +265,9 @@ const readNumber = (style: CSSStyleDeclaration, name: string, fallback: number) 
 
 /**
  * Plays a split (the moving pill comes out of the anchor's edge, from where
- * it's tucked in to where it sits) or a join (the other way, after `delay`).
- * Reads `--mp-goo`, `--mp-electron-start` and `--mp-ease-split` on the
+ * it's tucked in to where it sits) or a join (the other way, after `delay`),
+ * as a droplet: drawn out small, growing to its size, its content showing once
+ * it's out. Reads `--mp-goo`, `--mp-electron-start` and `--mp-ease-split` on the
  * moving pill. Does nothing with reduced motion. Returns a function that
  * stops it at once.
  */
@@ -268,9 +278,10 @@ export function playSplit(anchor: HTMLElement, moving: HTMLElement, kind: "split
 
   const style = getComputedStyle(moving);
   const goo = readNumber(style, "--mp-goo", DEFAULT_GOO);
-  const start = readNumber(style, "--mp-electron-start", 1);
+  // A droplet, as an electron comes out (the design's motion for every pill out of another)
+  const start = readNumber(style, "--mp-electron-start", DROPLET);
   const fade = parseDuration(style.getPropertyValue("--_mp-fade"), 150);
-  const easing = kind === "split" ? splitEasing(style.getPropertyValue("--mp-ease-split")) : SMOOTH;
+  const easing = dropletEasing(style.getPropertyValue("--mp-ease-split"), kind === "split" ? "out" : "in");
 
   let overlay: ReturnType<typeof createOverlay> | null = null;
   const radii = { anchor: 0, moving: 0 };
@@ -340,7 +351,9 @@ export function playSplit(anchor: HTMLElement, moving: HTMLElement, kind: "split
           duration: total,
         });
       } else {
-        child.animate([{ opacity: 1 }, { opacity: 0 }], { id: SPLIT, duration: Math.max(1, fade), fill: "forwards" });
+        // From where it is: faded already as the pill closed, it doesn't show again first
+        const now = Number.parseFloat(getComputedStyle(child).opacity);
+        child.animate([{ opacity: Number.isFinite(now) ? now : 1 }, { opacity: 0 }], { id: SPLIT, duration: Math.max(1, fade), fill: "forwards" });
       }
     }
   };
@@ -485,7 +498,7 @@ export function playOrbit(electron: HTMLElement, items: BudItem[], kind: "open" 
     // out small, attached by the neck, growing as it goes, and comes free once it has nearly its size
     // (the other way round going back): its position follows its size
     const ends = (kind === "open" ? [inside, out] : [out, inside]).map(({ translate, scale }) => ({ translate, scale }));
-    const curve = droplet ? (kind === "open" ? DROPLET_GROW : DROPLET_SHRINK) : easing;
+    const curve = droplet ? dropletEasing(style.getPropertyValue("--mp-ease-split"), kind === "open" ? "out" : "in") : easing;
     try {
       element.animate(ends, { ...options, easing: curve });
     } catch {

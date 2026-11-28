@@ -95,8 +95,10 @@ const PROBES = [
     // then from 32.75 kB for the goo: 34.74 kB,
     // then from 35 kB for the electrons' part of the store and the host, and PillProgress: 35.31 kB,
     // then from 35.5 kB for the navbar's labels at rest (folded while they have no room): 35.65 kB,
-    // then from 36 kB for the goo's overlay bounded to its two pills: 36.03 kB
-    budget: 36.25 * KB, // 9.07 kB at 9.0.0-next.0
+    // then from 36 kB for the goo's overlay bounded to its two pills: 36.03 kB,
+    // then from 36.25 kB for the droplet (an electron's, the actions', a flag's: its curves, its content
+    // showing once it's grown, the token still picking the curve): 36.25 kB
+    budget: 36.5 * KB, // 9.07 kB at 9.0.0-next.0
   },
   {
     name: "With the satellites",
