@@ -508,6 +508,23 @@ describe("the page's actions turning across", () => {
     vi.useFakeTimers();
   });
 
+  it("turn through a circle, as a pill changes placement: closed where they are, turned, then opened again", () => {
+    const actions = () => document.querySelector<HTMLElement>('[data-satellite="actions"]')!;
+    const { rerender } = render(<App actionsOrientation="horizontal" />);
+    act(() => pill().setActions([{ icon: <span>✎</span>, label: "Write" }, { icon: <span>✓</span>, label: "Done" }]));
+    advance(100);
+    expect(actions().dataset.presence).toBe("compact");
+    rerender(<App actionsOrientation="vertical" />);
+    // A circle where they are: not back into the host (hidden), still the old way round
+    expect(actions().dataset.presence).toBe("rest");
+    expect(actions().dataset.orientation).toBe("horizontal");
+    advance(FADE + CHANGE + 20);
+    expect(actions().dataset.orientation).toBe("vertical");
+    advance(CHANGE + 20);
+    expect(actions().dataset.presence).toBe("compact");
+    expect(actions().dataset.orientation).toBe("vertical");
+  });
+
   it("settles instead of turning back and forth when the turned pill measures oddly (its size animating)", () => {
     // A 390 px phone: the host 290 px wide (240 folded), the actions 128 × 72 along it; turned, their pill
     // measures 200 × 128 while its size animates. Laid out on that, they'd turn back and forth forever
