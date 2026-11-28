@@ -4,6 +4,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Started by prepare-release.yml on the version PR's branch: a PR opened by a
+  # workflow's token doesn't start the pull_request run on its own
+  workflow_dispatch:
 
 permissions:
   contents: read

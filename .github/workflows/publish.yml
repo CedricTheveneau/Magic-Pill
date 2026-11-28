@@ -1,33 +1,175 @@
 name: Stage new release on npm
 
-# Staged publishing: this workflow uploads the release to npm as a *staged*
-# version, invisible to users. A maintainer then publishes it with 2FA:
-#   npm stage list magic-pill
+# Step 2 of a release (step 1 is prepare-release.yml, which opens the version PR).
+# When a version PR merges, package.json's version changes on main and this workflow:
+#   1. checks it: typecheck, tests, the release notes, and the Next.js consumer check
+#      (the demo linted and built with Turbopack on the packed tarball);
+#   2. stages it on npm: uploaded as a *staged* version, invisible to users;
+#   3. makes the GitHub release vX.Y.Z (a pre-release for next and rc versions),
+#      with .github/release-notes.md as its text, and comments on the version PR.
+# Step 3: the maintainer publishes it with 2FA, with the command the run's summary
+# and the comment give:
 #   npm stage approve <stage-id>
-# The run's summary gives the exact command, which for a stable release also
-# moves `next` to it when no later pre-release is on `next`.
-# So nothing reaches users without a human with 2FA, even if this workflow
+# For a stable release the command also moves `next` to it, unless a later pre-release
+# is on `next`. So nothing reaches users without a human with 2FA, even if this workflow
 # or the GitHub account is compromised. The npm trusted publisher only allows
-# `npm stage publish` (not `npm publish`).
+# `npm stage publish` (not `npm publish`), from this file: keep its name.
 #
-# Pre-releases (e.g. 9.0.0-next.1) are staged under the `next` dist-tag.
-# Create their GitHub release with the pre-release box ticked:
-#   gh release create v9.0.0-next.1 --prerelease --target main …
+# Pre-releases (9.4.0-next.1, 9.4.0-rc.1…) are staged under the `next` dist-tag,
+# stable versions under `latest`.
+#
+# Also:
+# - A GitHub release made by hand still stages its version, as before (`release`):
+#   its tag and "pre-release" box must match package.json.
+# - A manual run (Actions → Run workflow, on main or a version branch) runs the checks
+#   and `npm stage publish --dry-run`. npm refuses even a dry run for a version
+#   already on npm. prepare-release.yml starts one on each version PR.
 
 on:
+  push:
+    branches: [main]
+    paths: ['package.json']
   release:
     types: [published]
-  # Manual run: everything except the upload (`npm stage publish --dry-run`).
-  # Note: npm refuses even a dry run if the version in package.json is already on npm.
   workflow_dispatch:
 
 permissions:
   contents: read
-  id-token: write # Required for npm Trusted Publishing (OIDC), no token needed
+
+# One release at a time, never cancelled halfway
+concurrency:
+  group: publish
+  cancel-in-progress: false
 
 jobs:
-  publish:
+  check:
+    name: Check the release
     runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.mode.outputs.mode }}
+      version: ${{ steps.mode.outputs.version }}
+      tag: ${{ steps.mode.outputs.tag }}
+    steps:
+      # The history and the tags, to see whether this push changed the version
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false # Never use caching in release builds
+
+      # create: a version PR merged (the version changed on main): stage it, make the release.
+      # existing: a GitHub release made by hand: stage it.
+      # dry: a manual run: check and dry-run. skip: anything else (package.json changed, not its version).
+      - name: What to do
+        id: mode
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_IS_PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          tag="$(node scripts/release.mjs dist-tag)"
+          case "$version" in *-*) prerelease=true ;; *) prerelease=false ;; esac
+          mode=skip
+          if [ "$EVENT_NAME" = "push" ]; then
+            before="$(git show "$BEFORE:package.json" 2>/dev/null | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).version" 2>/dev/null || true)"
+            if [ -z "$before" ]; then
+              echo "::notice::No package.json before this push to compare with: nothing to release"
+            elif [ "$before" = "$version" ]; then
+              echo "::notice::package.json changed, its version didn't ($version): nothing to release"
+            else
+              if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+                echo "::error::$before → $version, but v$version is already tagged"
+                exit 1
+              fi
+              if [ -n "$(npm view "magic-pill@$version" version 2>/dev/null || true)" ]; then
+                echo "::error::$before → $version, but magic-pill@$version is already on npm"
+                exit 1
+              fi
+              echo "$before → $version: releasing it"
+              mode=create
+            fi
+          elif [ "$EVENT_NAME" = "release" ]; then
+            if [ "$RELEASE_TAG" != "v$version" ]; then
+              echo "::error::Release tag $RELEASE_TAG doesn't match package.json version $version (expected v$version)"
+              exit 1
+            fi
+            if [ "$RELEASE_IS_PRERELEASE" != "$prerelease" ]; then
+              echo "::error::The GitHub release's pre-release flag is $RELEASE_IS_PRERELEASE, but $version means $prerelease"
+              exit 1
+            fi
+            mode=existing
+          else
+            mode=dry
+          fi
+          echo "$version → dist-tag $tag ($mode)"
+          {
+            echo "mode=$mode"
+            echo "version=$version"
+            echo "tag=$tag"
+          } >> "$GITHUB_OUTPUT"
+
+      # Scripts are skipped: the build is the only one, and it runs where it's needed
+      - name: Install dependencies
+        if: steps.mode.outputs.mode != 'skip'
+        run: npm ci --ignore-scripts
+
+      - name: Typecheck
+        if: steps.mode.outputs.mode != 'skip'
+        run: npm run typecheck
+
+      - name: Test
+        if: steps.mode.outputs.mode != 'skip'
+        run: npm test
+
+      # Fails when .github/release-notes.md wasn't written for this version
+      - name: Check the release notes
+        if: steps.mode.outputs.mode == 'create' || steps.mode.outputs.mode == 'dry'
+        run: |
+          node scripts/release.mjs notes --out "$RUNNER_TEMP/release-notes.md"
+          cat "$RUNNER_TEMP/release-notes.md"
+
+      - name: Pack the tarball
+        if: steps.mode.outputs.mode != 'skip'
+        run: |
+          npm run build
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
+
+      # The demo, an app on Next.js with Turbopack, on the tarball as an app installs it:
+      # Vite once missed a stylesheet Turbopack refused (9.1.0's forms.css)
+      - name: Next.js consumer check (the demo on the tarball)
+        if: steps.mode.outputs.mode != 'skip'
+        working-directory: magic-pill-demo
+        env:
+          VERSION: ${{ steps.mode.outputs.version }}
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: |
+          npm ci
+          npm install --no-save "$RUNNER_TEMP/magic-pill-$VERSION.tgz"
+          installed="$(node -p "require('./node_modules/magic-pill/package.json').version")"
+          if [ "$installed" != "$VERSION" ]; then
+            echo "::error::The demo got magic-pill $installed, not the tarball's $VERSION"
+            exit 1
+          fi
+          npm run lint
+          npm run build
+
+  stage:
+    name: Stage on npm
+    needs: check
+    if: needs.check.outputs.mode != 'skip'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # Required for npm Trusted Publishing (OIDC), no token needed
+    outputs:
+      command: ${{ steps.command.outputs.command }}
     steps:
       # Third-party actions are pinned to full commit SHAs because this job can mint
       # an npm publish credential (id-token: write). Dependabot keeps the pins current.
@@ -51,84 +193,42 @@ jobs:
       - name: Install dependencies
         run: npm ci --ignore-scripts
 
-      - name: Typecheck
-        run: npm run typecheck
-
-      - name: Test
-        run: npm test
-
-      # Pre-release versions (9.0.0-next.1…) go to the `next` dist-tag, so
-      # `latest` doesn't move; npm refuses a pre-release without --tag anyway.
-      # On a release, the GitHub tag and its "pre-release" box must match package.json.
-      - name: Pick the npm dist-tag
-        id: dist-tag
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
-          RELEASE_IS_PRERELEASE: ${{ github.event.release.prerelease }}
-        run: |
-          version="$(node -p "require('./package.json').version")"
-          case "$version" in
-            *-*) tag=next; prerelease=true ;;
-            *) tag=latest; prerelease=false ;;
-          esac
-          if [ "$EVENT_NAME" = "release" ]; then
-            if [ "$RELEASE_TAG" != "v$version" ]; then
-              echo "::error::Release tag $RELEASE_TAG doesn't match package.json version $version (expected v$version)"
-              exit 1
-            fi
-            if [ "$RELEASE_IS_PRERELEASE" != "$prerelease" ]; then
-              echo "::error::The GitHub release's pre-release flag is $RELEASE_IS_PRERELEASE, but $version means $prerelease"
-              exit 1
-            fi
-          fi
-          echo "$version → dist-tag $tag"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-
       - name: Build and dry-run stage
-        if: github.event_name == 'workflow_dispatch'
+        if: needs.check.outputs.mode == 'dry'
         env:
-          DIST_TAG: ${{ steps.dist-tag.outputs.tag }}
+          DIST_TAG: ${{ needs.check.outputs.tag }}
         run: npm stage publish --dry-run --tag "$DIST_TAG"
 
       - name: Build and stage on npm (approve with 2FA to publish)
-        if: github.event_name == 'release'
+        if: needs.check.outputs.mode != 'dry'
         id: stage
         shell: bash # with pipefail: a failed stage fails the step, despite the tee
         env:
-          DIST_TAG: ${{ steps.dist-tag.outputs.tag }}
+          DIST_TAG: ${{ needs.check.outputs.tag }}
         run: |
           npm stage publish --provenance --tag "$DIST_TAG" 2>&1 | tee stage.log
           id="$(grep -oE 'staged with id [0-9a-f-]+' stage.log | awk '{print $4}' | tail -1)"
+          if [ -z "$id" ]; then
+            echo "::error::Staged, but no stage id in npm's output: find it with \`npm stage list magic-pill\`"
+            exit 1
+          fi
           echo "id=$id" >> "$GITHUB_OUTPUT"
-      # The command the maintainer runs to publish it. A stable release also
-      # moves `next` to it, unless `next` is a pre-release of a later version
-      # (e.g. 10.0.0-next.1 while 9.2.1 ships): npm can't make a tag follow
-      # another, and this job can't move one (its credential only stages; a
-      # dist-tag needs the maintainer's 2FA), so it's part of the same command.
+
+      # The command the maintainer runs to publish it (scripts/release-lib.mjs, approveCommand)
       - name: Say what to run to publish it
-        if: github.event_name == 'release'
+        if: needs.check.outputs.mode != 'dry'
+        id: command
         env:
-          DIST_TAG: ${{ steps.dist-tag.outputs.tag }}
+          VERSION: ${{ needs.check.outputs.version }}
           STAGE_ID: ${{ steps.stage.outputs.id }}
         run: |
-          version="$(node -p "require('./package.json').version")"
           next="$(npm view magic-pill dist-tags.next 2>/dev/null || true)"
-          command="npm stage approve $STAGE_ID"
-          if [ "$DIST_TAG" = "latest" ] && node -e '
-            const [next, version] = process.argv.slice(1);
-            const parts = (v) => v.split("-")[0].split(".").map(Number);
-            const a = next ? parts(next) : [0, 0, 0];
-            const b = parts(version);
-            const i = a.findIndex((n, k) => n !== b[k]);
-            process.exit(i === -1 || a[i] < b[i] ? 0 : 1);
-          ' "$next" "$version"; then
-            command="$command && npm dist-tag add magic-pill@$version next"
-          fi
-          echo "To publish $version (\`next\` is ${next:-not set}), run in your own terminal:"
+          command="$(node scripts/release.mjs approve --stage-id "$STAGE_ID" --next "$next")"
+          echo "command=$command" >> "$GITHUB_OUTPUT"
+          echo "To publish $VERSION (\`next\` is ${next:-not set}), run in your own terminal:"
           echo "  $command"
           {
-            echo "### To publish $version"
+            echo "### To publish $VERSION"
             echo
             echo "In your own terminal (2FA). \`next\` is ${next:-not set} now."
             echo
@@ -136,3 +236,61 @@ jobs:
             echo "$command"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  github-release:
+    name: Make the GitHub release
+    needs: [check, stage]
+    if: needs.check.outputs.mode == 'create'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the tag and the release
+      pull-requests: write # the comment on the version PR
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      # Re-running the job after a failure finds the release already made and goes on
+      - name: Make the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "v$VERSION is already released on GitHub"
+            exit 0
+          fi
+          node scripts/release.mjs notes --out "$RUNNER_TEMP/release-notes.md"
+          flags=()
+          case "$VERSION" in *-*) flags+=(--prerelease) ;; esac
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "v$VERSION" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" "${flags[@]}"
+
+      # A GitHub notification for the maintainer, with the command to run
+      - name: Comment on the version PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+          COMMAND: ${{ needs.stage.outputs.command }}
+        run: |
+          pr="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[0].number // empty')"
+          if [ -z "$pr" ]; then
+            echo "No PR for $GITHUB_SHA: the command is in the run's summary"
+            exit 0
+          fi
+          {
+            echo "**$VERSION is staged on npm** and released on GitHub: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/v$VERSION"
+            echo
+            echo "To publish it, in your own terminal (2FA):"
+            echo
+            echo '```'
+            echo "$COMMAND"
+            echo '```'
+          } > comment.md
+          gh pr comment "$pr" --body-file comment.md
