@@ -320,7 +320,7 @@ pill().endElectron(id); // it goes back into the pill
 | `orbitalsOpenOn` | `"press-hover"` | What opens an electron's orbitals: a long press, or hovering it with a mouse; `"press"`, a long press only; `"tap"`, a tap, with a first orbital going back. |
 | `orbitalLabels` | `true` | The orbital under the finger, the pointer or the focus shows its label next to it, in a small pill of the electron's look (its theme and colours). |
 | `orbitalsStayOpen` | `true` | They stay open after one of them runs (Pause becomes Resume in place). |
-| `orbitalsMore` | `"fade"` | How a wheel of orbitals says there are more past its ends: the orbital at such an end is faded (it's still there to tap); `"dots"` adds small dots by it, one per orbital past it (up to three); `"count"` adds a small pill with how many, which turns the wheel a page that way when pressed. |
+| `orbitalsMore` | `"peek"` | How a wheel of orbitals says there are more past its ends: the next one peeks out faintly where there's room; `"dots"`, small dots by the end orbital instead, one per orbital past it (up to three); `"count"`, a small pill there with how many, which turns the wheel a page that way when pressed. |
 
 **Orbitals** are an electron's quick actions, small round pills that bud out of its centre with the goo, one after the other, and fold back into it (quicker, the other way round):
 

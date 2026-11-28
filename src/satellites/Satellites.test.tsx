@@ -437,14 +437,14 @@ describe("an electron's orbitals as a wheel", () => {
     expect(pills()[0].style.opacity).toBe("0");
   });
 
-  it("says how many are past an end: faded ends, dots with orbitalsMore=\"dots\"", () => {
+  it("says how many are past an end with dots (orbitalsMore=\"dots\"), the ones on the arc as they are", () => {
     render(<App orbitalsMore="dots" />);
     start(eight());
     act(() => void link().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true })));
     advance(400);
     const shown = pills().filter((pill) => Number(pill.style.opacity) > 0).length;
-    // The last one on the arc faded: more past it
-    expect(Number(pills()[shown - 1].style.opacity)).toBeCloseTo(0.45);
+    // No fading at the ends (the user preferred the wheel as it was): the last one on the arc shows fully
+    expect(pills()[shown - 1].style.opacity).toBe("1");
     const dots = (end: string) => document.querySelector<HTMLElement>(`[data-mp="orbital-dots"][data-end="${end}"]`)!;
     expect(dots("high").children).toHaveLength(Math.min(3, 8 - shown));
     expect(dots("high").style.opacity).toBe("1");

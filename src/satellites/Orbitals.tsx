@@ -140,7 +140,7 @@ export function Orbitals({
       rtl: getComputedStyle(root).direction === "rtl",
     });
     // With dots or a count past the ends, the next ones don't peek out there too
-    if (host.orbitalsMore !== "fade") orbit.current = { ...orbit.current, peek: { low: false, high: false } };
+    if (host.orbitalsMore !== "peek") orbit.current = { ...orbit.current, peek: { low: false, high: false } };
     surface.current = getComputedStyle(element).backgroundColor;
     return read;
   };
@@ -156,7 +156,7 @@ export function Orbitals({
       pill.style.left = `${spot.x - pill.offsetWidth / 2}px`;
       pill.style.top = `${spot.y - pill.offsetHeight / 2}px`;
       if (current.wheel) {
-        pill.style.opacity = String(spot.shown * spot.edge);
+        pill.style.opacity = String(spot.shown);
         pill.style.scale = String((0.6 + 0.4 * spot.shown) * (api.current.hot === index ? 1.12 : 1));
         pill.style.pointerEvents = spot.shown < 0.5 || closing.current ? "none" : "auto";
       } else {
@@ -171,7 +171,7 @@ export function Orbitals({
 
   // Dots or a count by each end that has more; gone while they close
   const placeMarkers = (current: Orbit) => {
-    if (host.orbitalsMore === "fade") return;
+    if (host.orbitalsMore === "peek") return;
     const counts = hiddenPast(current, turn.current);
     if (counts.low !== lastPast.current.low || counts.high !== lastPast.current.high) {
       lastPast.current = counts;

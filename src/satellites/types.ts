@@ -26,10 +26,10 @@ export type NearestToPill = "electrons" | "actions";
 export type OrbitalsOpenOn = "press-hover" | "press" | "tap";
 
 /**
- * How a wheel of orbitals says there are more past its ends: the orbitals at
- * the ends faded, plus small dots, or a count that turns the wheel.
+ * How a wheel of orbitals says there are more past its ends: the next one
+ * peeking out where there's room, small dots, or a count that turns the wheel.
  */
-export type OrbitalsMore = "fade" | "dots" | "count";
+export type OrbitalsMore = "peek" | "dots" | "count";
 
 /** The host, as its satellites see it. */
 export interface SatelliteHost {
