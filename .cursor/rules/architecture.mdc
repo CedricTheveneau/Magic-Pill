@@ -153,9 +153,11 @@ src/
 - **vitest.config.mts** / **vitest.setup.ts**
   - Purpose: The test setup (jsdom, cleanup, real timers between tests)
 - **.github/workflows/**
-  - `ci.yml`: typecheck, tests, build and output checks on every supported Node version, plus a dependency audit.
+  - `ci.yml`: typecheck, tests, build and output checks on every supported Node version, plus a dependency audit. Also started by hand on a version PR's branch (see below).
   - `pages.yml`: lints, builds and deploys the demo.
-  - `publish.yml`: releases through npm **staged publishing** (pre-releases under the `next` tag: `next.N` while features are being built, `rc.N` once only fixes remain). Never publish directly with `npm publish`, and never rename this file: the npm trusted publisher is tied to it.
+  - `publish.yml`: releases through npm **staged publishing** (pre-releases under the `next` tag: `next.N` while features are being built, `rc.N` once only fixes remain). Never publish directly with `npm publish`, and never rename this file: the npm trusted publisher is tied to it. It runs when a version PR merges (package.json's version changed on main): checks, the Next.js consumer check on the tarball, stages the version, makes the GitHub release from `.github/release-notes.md` and comments the `npm stage approve` command on the PR.
+  - `prepare-release.yml`: run by hand (`kind`: next, rc or stable; `bump` from a stable version; or `version`): opens the version PR (`scripts/release.mjs prepare`: package.json, the lockfile, the CHANGELOG dated for a stable version, a draft of the notes). The logic is in `scripts/release-lib.mjs`, tested in `scripts/release.test.mjs`.
+  - The only manual steps of a release: run `prepare-release.yml`, edit the notes and merge the version PR, approve the staged version with 2FA.
 - **README.md**
   - Purpose: Gives detailed information regarding the project, how to set it up and use it
   - Rules:
