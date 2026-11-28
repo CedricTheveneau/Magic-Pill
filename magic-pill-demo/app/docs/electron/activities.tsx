@@ -106,8 +106,7 @@ function uploadElectron(current: Upload): ElectronOptions {
     valueText: `${Math.floor(current.done / 10) * 10}%${current.paused ? ", paused" : ""}`,
     progress: current.done / 100,
     href: UPLOAD_PAGE.href,
-    // It's done: no need to go back into the pill
-    ending: "pop",
+    // How it ends (back into the pill, or a pop) follows the settings card's electronEnding
     orbitals: [
       {
         id: "pause",
