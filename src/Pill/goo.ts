@@ -92,7 +92,7 @@ export function tuckedOffset(anchor: Box, moving: Box, start = 1): Tucked {
   let scale = start;
   if (!fits(moving.width, anchor.width)) scale = Math.min(scale, anchor.width / moving.width);
   if (!fits(moving.height, anchor.height)) scale = Math.min(scale, anchor.height / moving.height);
-  scale = Math.max(0.2, scale);
+  scale = Math.max(0.1, scale);
   const sideways = Math.abs(dx) / (anchor.width / 2 + moving.width / 2) >= Math.abs(dy) / (anchor.height / 2 + moving.height / 2);
   if (sideways) {
     const sign = Math.sign(dx) || 1;
@@ -415,13 +415,27 @@ export interface BudItem {
   from?: Inside;
   /** It's seen the whole way (the page's actions moving out of the pill): no fade */
   opaque?: boolean;
+  /**
+   * A droplet (an electron, the page's actions): seen the whole way, small at first and growing
+   * to its size, its content showing once it has; going back, the same played the other way
+   */
+  droplet?: boolean;
 }
 
-/** Inside the anchor at its nearest edge, as a flag goes into its sidebar (`--mp-electron-start`). */
+/** The size an electron and the page's actions start at as they come out (a droplet), unless `--mp-electron-start` says */
+export const DROPLET = 0.15;
+/** A droplet's size on its way out: drawn out small, then growing to its size; going back, the same backwards */
+const DROPLET_GROW = "cubic-bezier(0.6, 0, 0.35, 1)";
+const DROPLET_SHRINK = "cubic-bezier(0.65, 0, 0.4, 1)";
+
+/**
+ * Inside the anchor at its nearest edge, as a flag goes into its sidebar, at `--mp-electron-start` of
+ * its size (`start` by default). `at`: where the anchor is going, if it's moving.
+ */
 export const atEdgeOf =
-  (anchor: HTMLElement, at?: () => Box): Inside =>
+  (anchor: HTMLElement, at?: () => Box, start = 1): Inside =>
   (rect, element) =>
-    tuckedOffset(at?.() ?? anchor.getBoundingClientRect(), rect, readNumber(getComputedStyle(element), "--mp-electron-start", 1));
+    tuckedOffset(at?.() ?? anchor.getBoundingClientRect(), rect, readNumber(getComputedStyle(element), "--mp-electron-start", start));
 
 /** Inside the anchor at a point of the screen (where a pill closing to a circle ends), small. */
 export const atPoint =
@@ -443,7 +457,8 @@ const budding = new WeakMap<HTMLElement, () => void>();
 export function playOrbit(electron: HTMLElement, items: BudItem[], kind: "open" | "close", timing: { duration: number }): () => void {
   for (const { element } of items) {
     budding.get(element)?.();
-    for (const animation of element.getAnimations?.() ?? []) if (animation.id === SPLIT) animation.cancel();
+    // (a droplet's content too)
+    for (const animation of element.getAnimations?.({ subtree: true }) ?? []) if (animation.id === SPLIT) animation.cancel();
   }
   if (timing.duration <= 0 || prefersReducedMotion() || typeof electron.animate !== "function" || items.length === 0) return () => {};
 
@@ -455,7 +470,7 @@ export function playOrbit(electron: HTMLElement, items: BudItem[], kind: "open" 
   const longest = Math.max(...items.map(({ delay }) => delay)) + timing.duration;
 
   // Each one from inside the anchor, small and see-through, to its spot (or back)
-  for (const { element, delay, shown = 1, from = atPoint(cx, cy), opaque = false } of items) {
+  for (const { element, delay, shown = 1, from = atPoint(cx, cy), droplet = false, opaque = droplet } of items) {
     if (shown <= 0) continue;
     const rect = element.getBoundingClientRect();
     const start = from(rect, element);
@@ -466,10 +481,13 @@ export function playOrbit(electron: HTMLElement, items: BudItem[], kind: "open" 
     // Opaque once out of the electron (and until it's back in): it shows only outside it
     const frames: Frame[] = kind === "open" ? [inside, { ...out, offset: 0.35 }, out] : [out, { ...out, offset: 0.65 }, inside];
     const options: KeyframeAnimationOptions = { id: SPLIT, duration: timing.duration, delay, fill: kind === "open" ? "backwards" : "forwards" };
-    // Opacity and position on their own curves: the overshoot is the position's
+    // Opacity and position on their own curves: the overshoot is the position's. A droplet is drawn
+    // out small, attached by the neck, growing as it goes, and comes free once it has nearly its size
+    // (the other way round going back): its position follows its size
     const ends = (kind === "open" ? [inside, out] : [out, inside]).map(({ translate, scale }) => ({ translate, scale }));
+    const curve = droplet ? (kind === "open" ? DROPLET_GROW : DROPLET_SHRINK) : easing;
     try {
-      element.animate(ends, { ...options, easing });
+      element.animate(ends, { ...options, easing: curve });
     } catch {
       element.animate(ends, { ...options, easing: POP });
     }
@@ -478,6 +496,11 @@ export function playOrbit(electron: HTMLElement, items: BudItem[], kind: "open" 
     } else if (kind === "close") {
       // Seen the whole way, and gone as it gets there (what it went into shows it from then on)
       element.animate([{ opacity: shown }, { opacity: shown, offset: 0.85 }, { opacity: 0 }], { ...options, easing: "linear" });
+    }
+    if (droplet) {
+      // Its content once it's grown to its size; going back, gone before it shrinks
+      const content = kind === "open" ? [{ opacity: 0 }, { opacity: 0, offset: 0.7 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0, offset: 0.3 }, { opacity: 0 }];
+      for (const child of element.children) (child as HTMLElement).animate(content, { ...options, easing: "linear" });
     }
   }
   const stop = playNecks([electron, ...items.filter(({ shown = 1 }) => shown > 0).map(({ element }) => element)], longest);

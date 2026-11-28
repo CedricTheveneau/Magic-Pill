@@ -15,7 +15,7 @@ import {
 } from "react";
 
 import Pill from "../Pill/Pill";
-import { atEdgeOf, atPoint, playNecks, playOrbit, type Inside } from "../Pill/goo";
+import { atEdgeOf, atPoint, DROPLET, playNecks, playOrbit, SPLIT, type Inside } from "../Pill/goo";
 import { cancel, EXIT, MORPH, MOVE } from "../Pill/morph";
 import { PillProgress } from "../Pill/PillProgress";
 import type { PillPlacement, PillPresence } from "../Pill/types";
@@ -79,8 +79,35 @@ function alongBox(atom: HTMLElement, vertical: boolean): AlongBox {
  * Out of the anchor (or back into it) with the goo, drawing itself the whole
  * way, as the orbitals do: from inside it at its nearest edge by default.
  */
-const bud = (anchor: HTMLElement, element: HTMLElement, kind: "split" | "join", delay: number, duration: number, from?: Inside, opaque = false) =>
-  playOrbit(anchor, [{ element, delay, from: from ?? atEdgeOf(anchor), opaque }], kind === "split" ? "open" : "close", { duration });
+/** Out of the anchor from a point inside it, or back into it there (seen the whole way: `opaque`). */
+const bud = (anchor: HTMLElement, element: HTMLElement, kind: "split" | "join", delay: number, duration: number, from: Inside, opaque = false) =>
+  playOrbit(anchor, [{ element, delay, from, opaque }], kind === "split" ? "open" : "close", { duration });
+
+/** The host sliding along its edge (to keep the group where its placement says): from this offset to its spot. */
+interface Slide {
+  x: number;
+  y: number;
+  duration: number;
+}
+
+/**
+ * Out of the anchor's edge as a droplet, growing to its size and then showing its content, or back
+ * into it the same way played backwards. `at`: where the anchor is going, if it's moving; `slide`:
+ * how it gets there, which a droplet coming out follows while it's still attached (from its edge
+ * where it is to its edge where it goes), or it would come out where the anchor no longer is.
+ */
+function drop(anchor: HTMLElement, element: HTMLElement, kind: "split" | "join", delay: number, duration: number, at?: () => Box, slide?: Slide) {
+  const stop = playOrbit(anchor, [{ element, delay, from: atEdgeOf(anchor, at, DROPLET), droplet: true }], kind === "split" ? "open" : "close", { duration });
+  if (slide && kind === "split" && !prefersReducedMotion() && typeof element.animate === "function") {
+    element.animate([{ translate: `${slide.x}px ${slide.y}px` }, { translate: "0px 0px" }], {
+      id: SPLIT,
+      duration: slide.duration,
+      easing: "ease-in-out",
+      composite: "add",
+    });
+  }
+  return stop;
+}
 
 /** The screen's length along the host's edge, less its offsets. */
 const mainRoom = (vertical: boolean, offset: number) =>
@@ -482,10 +509,13 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
     const vector = (shift: number, onSide: boolean) => (onSide ? { x: 0, y: shift } : { x: shift, y: 0 });
     const was = vector(previous.shift, previous.vertical);
     const now = vector(trip.shift, vertical);
+    // The host's slide in this pass, if any: a droplet coming out of it follows it while it's attached
+    let slide: Slide | undefined;
     if (!settling && (Math.abs(was.x - now.x) > 0.5 || Math.abs(was.y - now.y) > 0.5)) {
       if (trip.shift) root.style.setProperty("translate", `${now.x}px ${now.y}px`);
       else root.style.removeProperty("translate");
       if (moving) {
+        slide = { x: was.x - now.x, y: was.y - now.y, duration: timings.change };
         root.animate([{ translate: `${was.x - now.x}px ${was.y - now.y}px` }, { translate: "0px 0px" }], {
           id: SHIFT,
           duration: timings.change,
@@ -506,7 +536,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
     const rejoin = (id: string, element: HTMLElement, then: () => void) => {
       rejoining.current.add(id);
       const { exit } = durations(element);
-      bud(root, element, "join", 0, exit);
+      drop(root, element, "join", 0, exit);
       setTimeout(() => {
         rejoining.current.delete(id);
         then();
@@ -633,7 +663,8 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
           // At their size as they are now: turned while they were in, they don't grow from their old shape
           cancel(atomElement, MORPH, true);
           cancel(atomElement, MOVE);
-          bud(root, atomElement, "split", 0, durations(atomElement).enter, fromInside, !!fromInside);
+          if (fromInside) bud(root, atomElement, "split", 0, durations(atomElement).enter, fromInside, true);
+          else drop(root, atomElement, "split", 0, durations(atomElement).enter, hostAt, slide);
         } else if (moving && (was === "compact" || was === "rest") && Number.isFinite(from.left) && Number.isFinite(from.top)) {
           // Moving with the group (gathered or spread, another one coming or going): it slides there
           if (Math.abs(from.left - left) > 0.5 || Math.abs(from.top - top) > 0.5) {
@@ -661,7 +692,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         } else if (tucked) {
           bud(root, atomElement, "join", 0, Math.max(exit, fade + durations(atomElement).change), hostCentre());
         } else {
-          bud(root, atomElement, "join", fade, exit, atEdgeOf(root, hostAt));
+          drop(root, atomElement, "join", fade, exit, hostAt);
         }
         spots.current.delete(ACTIONS);
       }
@@ -679,7 +710,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         element.style.left = `${box.left}px`;
         element.style.top = `${box.top}px`;
         rows.current.set(electron.id, String(crossOf(box)));
-        bud(root, element, "split", 0, durations(element).enter);
+        drop(root, element, "split", 0, durations(element).enter, hostAt, slide);
         return;
       }
       const moved = was === "compact" && spots.current.has(electron.id) && spots.current.get(electron.id) !== spotOf(box);
@@ -720,7 +751,8 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         const before = out[index - 1];
         const neighbour = before ? elements.current.get(before.electron.id) : undefined;
         const anchor = neighbour && before && nextTo(boxes[before.electron.id], box, gap) ? neighbour : root;
-        bud(anchor, element, "split", 0, durations(element).enter);
+        if (anchor === root) drop(root, element, "split", 0, durations(element).enter, hostAt, slide);
+        else drop(anchor, element, "split", 0, durations(element).enter);
       } else if (moving && placed && (Math.abs(from.left - box.left) > 0.5 || Math.abs(from.top - box.top) > 0.5)) {
         slides.push({ element, from: vertical ? from.top : from.left, to: vertical ? box.top : box.left });
         element.animate([{ translate: `${from.left - box.left}px ${from.top - box.top}px` }, { translate: "0px 0px" }], {
@@ -756,7 +788,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
           // For a notification (or a trip): with the host as it closes, into its centre, where it ends as a circle
           bud(root, element, "join", 0, Math.max(exit, fade + change), hostCentre());
         } else {
-          bud(root, element, "join", fade, exit, atEdgeOf(root, hostAt));
+          drop(root, element, "join", fade, exit, hostAt);
         }
       }
       for (const entry of entries) presences.current.set(entry.electron.id, entry.presence);

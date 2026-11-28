@@ -342,7 +342,7 @@ pill().electron({
 
 **How it behaves:**
 - **Short of room** (the pill and its electrons wider than the screen), a navbar folds its labels first (`labels="auto"`, its default); if they still don't fit, the last ones go beside the pill, one row towards the page, like the ladder. There they make a row of their own, clear of each other and on the screen, wrapping into a further row as a last resort.
-- It comes out of the pill and goes back into it as the orbitals do, drawing itself the whole way (its glass too), the goo's neck under it, on the split's tokens (`--mp-duration-split`, `--mp-duration-join`, `--mp-ease-split`, `--mp-goo`, `--mp-electron-start`, see [Styling](#styling)); `--mp-electron-gap` (`--mp-gap` by default) keeps it apart from the pill. With reduced motion, it fades.
+- It comes out of the pill as a droplet, drawn out small on the goo's neck, growing to its size as it comes free, then showing its content, and goes back into it the same way played backwards, drawing itself the whole way (its glass too), on the split's tokens (`--mp-duration-split`, `--mp-duration-join`, `--mp-ease-split`, `--mp-goo`, `--mp-electron-start`, see [Styling](#styling)); `--mp-electron-gap` (`--mp-gap` by default) keeps it apart from the pill. With reduced motion, it fades.
 - While a notification has the pill (or it travels to another placement), it goes into the pill's centre as the pill closes to a circle, and comes out once the pill has grown back. Changing sides or rows, it goes back in, the pill waiting until it is, then comes out at its new spot as the pill moves. Two satellites passing each other melt together as they meet.
 - It's a link (or a button, or an image for neither) named after its `label` and `valueText`, with its own focus ring.
 
@@ -667,7 +667,7 @@ An `<img>` keeps its file's colours: `currentColor` only reaches inline SVGs and
 | `--mp-duration-split` / `--mp-duration-join` | `--mp-duration-enter` / `--mp-duration-exit`: a sidebar's flag coming out of the sidebar and going back |
 | `--mp-ease-split` | `bouncy`: the split's curve, `bouncy`, `pop`, `smooth` or any CSS easing (the join is always smooth) |
 | `--mp-goo` | `12`: how sticky the split is, the blur behind the neck in px. `0`: a plain split, no neck |
-| `--mp-electron-start` | `1`: the size a flag or an electron starts at as it comes out. `1`: full size, hidden behind the pill's edge. Lower: it starts small and grows on its way out |
+| `--mp-electron-start` | The size a flag, an electron or the page's actions start at as they come out of the pill's edge. A flag: `1`, full size, hidden behind the pill's edge. An electron and the page's actions: `0.15`, a droplet drawn out of the pill, growing to its size, then showing its content (and the same played backwards going back in) |
 | `--mp-electron-gap` | `--mp-gap`: between the pill and its electrons (beta) |
 | `--mp-progress-size` / `--mp-progress-width` | `3.375rem` / `3.5`: `PillProgress`'s ring, and its stroke |
 | `--mp-scale-origin` | `center`: where the pill pops in from and scales out to (e.g. `bottom` to come out of the edge) |
