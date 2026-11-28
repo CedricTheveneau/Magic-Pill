@@ -444,6 +444,17 @@ export function Orbitals({
     };
   }, [hasItems, tap, host.orbitalsOpenOn, host.placement, electron.id]);
 
+  // Out (until they're back in): the electron above them, so that they come out from behind it and
+  // go back in behind it, instead of over what it shows (still above the goo's necks, under them all)
+  useIsomorphicLayoutEffect(() => {
+    const element = getElement();
+    if (!ring || !element) return;
+    element.style.zIndex = "calc(var(--mp-z-index, 50) + 1)";
+    return () => {
+      element.style.zIndex = "var(--mp-z-index, 50)";
+    };
+  }, [ring !== null]);
+
   // Open: aria-expanded on the electron; a tap away closes them; a mouse leaving them, if hovering opened them
   useEffect(() => {
     const link = getElement()?.querySelector<HTMLElement>('[data-mp="electron"]');

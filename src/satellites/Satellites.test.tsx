@@ -375,6 +375,20 @@ describe("an electron's orbitals", () => {
     expect(menu()).toBeNull();
   });
 
+  it("come out from behind the electron and go back in behind it (the electron above them while they're out)", () => {
+    render(<App />);
+    start(timer());
+    expect(electron()!.style.zIndex).toBe("var(--mp-z-index, 50)");
+    longPress();
+    expect(electron()!.style.zIndex).toBe("calc(var(--mp-z-index, 50) + 1)");
+    act(() => void document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })));
+    // Still above them while they go back in
+    expect(electron()!.style.zIndex).toBe("calc(var(--mp-z-index, 50) + 1)");
+    advance(1000);
+    expect(menu()).toBeNull();
+    expect(electron()!.style.zIndex).toBe("var(--mp-z-index, 50)");
+  });
+
   it("closes when the electron tucks in", () => {
     render(<App />);
     start(timer());
