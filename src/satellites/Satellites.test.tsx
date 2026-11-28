@@ -194,6 +194,36 @@ describe("the satellites' electrons", () => {
     expect(electron()?.dataset.presence).toBe("compact");
   });
 
+  it("doesn't keep squeezing the host once the screen gets narrower (a phone turned back upright)", async () => {
+    // The host: 300 px, 240 with its labels folded, never wider than the screen leaves it beside the
+    // satellites' room. An electron (72 px) and the actions (184 px, or 72 px turned across)
+    const room = (element: HTMLElement) => window.innerWidth - 48 - (Number.parseFloat(element.style.getPropertyValue("--_mp-shift-x")) || 0);
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.satellite === "actions") return this.dataset.orientation === "vertical" ? 72 : 184;
+      if (this.dataset.satellite) return 72;
+      if (this.dataset.mp !== "pill") return 0;
+      const natural = this.querySelector('[data-mp="navbar"][data-folded]') ? 240 : 300;
+      return Math.max(72, Math.min(natural, room(this)));
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.satellite === "actions") return this.dataset.orientation === "vertical" ? 184 : 72;
+      return this.dataset.mp === "pill" ? 72 : 0;
+    });
+    vi.stubGlobal("innerWidth", 1200);
+    vi.stubGlobal("innerHeight", 800);
+    render(<App />);
+    start({ label: "Focus timer", href: "/focus" });
+    act(() => pill().setActions([{ icon: <span>✎</span>, label: "Write" }, { icon: <span>✓</span>, label: "Done" }]));
+    for (let step = 0; step < 10; step++) await act(async () => void vi.advanceTimersByTime(100));
+    // Wide: all in the pill's row
+    expect(host().style.getPropertyValue("--_mp-shift-x")).toBe("288px");
+    vi.stubGlobal("innerWidth", 390);
+    act(() => void window.dispatchEvent(new Event("resize")));
+    for (let step = 0; step < 20; step++) await act(async () => void vi.advanceTimersByTime(100));
+    // Narrow: they no longer all fit, and the host keeps at least its folded width
+    expect(host().offsetWidth).toBeGreaterThanOrEqual(240);
+  });
+
   it("leaves the ladder's shift alone when the host travels to a side", async () => {
     // On a side, the zone's ladder (Pill/zone.ts) uses the property the satellites use for their room
     // beside a horizontal host: cleaning their own up once the host had left, they removed the ladder's

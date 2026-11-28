@@ -132,26 +132,33 @@ function otherPills(root: HTMLElement): Box[] {
 }
 
 /**
- * The host as it will be open, for the satellites' plan on its way to another placement: a circle
- * then, or growing again (72 px wide, everything would seem to fit beside it): its size open (on a
- * copy), from where it is by its placement's alignment (centred, or kept at its start or its end).
+ * The host's box at another size than it has now, from where it is by its placement's alignment
+ * (centred, or kept at its start or its end; against its side of the screen across it).
  */
-function openHost(root: HTMLElement, placement: PillPlacement, vertical: boolean, rtl: boolean): { host: Box; hostMin?: number } {
-  // Closed, or opening again (its size animating): what it is open, on a copy
+function alignedBox(root: HTMLElement, placement: PillPlacement, vertical: boolean, rtl: boolean, { width, height }: { width: number; height: number }): Box {
   const box = { left: root.offsetLeft, top: root.offsetTop, width: root.offsetWidth, height: root.offsetHeight };
-  const { width, height } = openSize(root);
   const along = (start: number, size: number, open: number, align: string) =>
     align === "start" ? start : align === "end" ? start + size - open : start + size / 2 - open / 2;
   if (vertical) {
     // Down the screen, centred; across, against its side of the screen
     const left = placement === "right" ? box.left + box.width - width : box.left;
-    return { host: { left, top: along(box.top, box.height, height, "centre"), width, height } };
+    return { left, top: along(box.top, box.height, height, "centre"), width, height };
   }
   // A -start or -end placement keeps that edge (the right one for -start in a right-to-left page)
   const edge = placement.endsWith("-start") ? "start" : placement.endsWith("-end") ? "end" : "centre";
   const aligned = edge === "centre" ? edge : (edge === "end") !== rtl ? "end" : "start";
   const top = placement.startsWith("bottom") ? box.top + box.height - height : box.top;
-  return { host: { left: along(box.left, box.width, width, aligned), top, width, height }, hostMin: foldedWidth(root) };
+  return { left: along(box.left, box.width, width, aligned), top, width, height };
+}
+
+/**
+ * The host as it will be open, for the satellites' plan on its way to another placement: a circle
+ * then, or growing again (72 px wide, everything would seem to fit beside it): its size open, on a
+ * copy, where it opens.
+ */
+function openHost(root: HTMLElement, placement: PillPlacement, vertical: boolean, rtl: boolean): { host: Box; hostMin?: number } {
+  const host = alignedBox(root, placement, vertical, rtl, openSize(root));
+  return vertical ? { host } : { host, hostMin: foldedWidth(root) };
 }
 
 function ElectronContent({ electron }: { electron: Electron }): ReactNode {
@@ -381,9 +388,14 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
             ...(host.actionsWheel ? { wheel: actionsBox.current.wheel } : {}),
           }
         : undefined;
+    // Shorter than with its labels folded, the host is squeezed by the room they took the time before
+    // (a phone turned back upright): planned at that length, or they'd seem to fit and keep squeezing it
+    const squeezed = !vertical && hostMin.current !== undefined && root.offsetWidth < hostMin.current - 0.5;
     const input = {
       viewport: { width: document.documentElement.clientWidth || window.innerWidth, height: window.innerHeight },
-      host: { left: root.offsetLeft, top: root.offsetTop, width: root.offsetWidth, height: root.offsetHeight },
+      host: squeezed
+        ? alignedBox(root, placement, vertical, style.direction === "rtl", { width: hostMin.current!, height: root.offsetHeight })
+        : { left: root.offsetLeft, top: root.offsetTop, width: root.offsetWidth, height: root.offsetHeight },
       hostMin: vertical ? undefined : hostMin.current,
       placement,
       vertical,
@@ -582,7 +594,8 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         const length = layout.actionsShown !== undefined ? wheel.action + (layout.actionsShown - 1) * wheel.step : undefined;
         if (length !== wheelLength) setWheelLength(length);
       }
-      if (box && atomOut && settled && !rejoining.current.has(ACTIONS) && !holding) {
+      // (not to a new spot in a pass following a resize: through the host, once it has settled)
+      if (box && atomOut && settled && !rejoining.current.has(ACTIONS) && !holding && (animate || !moved)) {
         // By the edge that faces the host: an action's label opening on hover grows away from it
         const before = alongOf(box) < hostAlong;
         const width = atomElement.offsetWidth || box.width;
@@ -678,8 +691,10 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         });
         return;
       }
-      // Another one is going back in: this one waits with the host
-      if (holding) return;
+      // Another one is going back in: this one waits with the host. And a pass following a resize
+      // (a phone turned) leaves one with a new spot where it is: the next one, once it has settled,
+      // takes it there through the host
+      if (holding || (moved && !animate)) return;
       spots.current.set(electron.id, spotOf(box));
       // From where it was placed, not where an animation (a split, a slide) has it now
       const from = { left: Number.parseFloat(element.style.left), top: Number.parseFloat(element.style.top) };
