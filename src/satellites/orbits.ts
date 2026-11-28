@@ -32,6 +32,11 @@ export interface OrbitSpot {
   angle: number;
   /** How much of it shows: 1 on the arc, less past a wheel's ends, 0 out of sight */
   shown: number;
+  /**
+   * Its opacity at an end of a wheel's arc with more past it, faded to say so
+   * (1 elsewhere): only how it looks, it's still there to tap
+   */
+  edge: number;
 }
 
 export interface Orbit {
@@ -60,24 +65,69 @@ export interface Orbit {
 /** How far a wheel can turn: from 0 to this many orbitals. */
 export const wheelEnd = (orbit: Orbit) => Math.max(0, orbit.count - orbit.visible);
 
+/** How faint the orbital at an end of a wheel's arc gets, with a whole one past it */
+const EDGE_FADE = 0.55;
+
+/** Orbital `index`'s slot on the arc (0 to visible − 1 on it), mirrored in a right-to-left page. */
+const slotOf = (orbit: Orbit, index: number, turn: number) =>
+  orbit.rtl ? orbit.visible - 1 - index + turn : index - turn;
+
+/**
+ * How many orbitals are past each end of a wheel's arc, turned by `turn`:
+ * `low` past its first slot, `high` past its last one.
+ */
+export function hiddenPast(orbit: Orbit, turn = 0): { low: number; high: number } {
+  const past = { low: 0, high: 0 };
+  if (!orbit.wheel) return past;
+  for (let index = 0; index < orbit.count; index++) {
+    const slot = slotOf(orbit, index, turn);
+    if (slot < -0.5) past.low++;
+    else if (slot > orbit.visible - 0.5) past.high++;
+  }
+  return past;
+}
+
+/**
+ * A point by an end of the arc (its first slot, low, or its last one, high):
+ * `along` px past it on the orbit, `outward` px further from the electron.
+ */
+export function pastEnd(orbit: Orbit, end: "low" | "high", along: number, outward = 0): { x: number; y: number; angle: number } {
+  const degrees = (along / orbit.radius) * (180 / Math.PI);
+  const angle = end === "low" ? orbit.first - degrees : orbit.first + (orbit.visible - 1) * orbit.step + degrees;
+  const radius = orbit.radius + outward;
+  return { x: orbit.x + Math.cos(radians(angle)) * radius, y: orbit.y + Math.sin(radians(angle)) * radius, angle };
+}
+
 /**
  * Where orbital `index` is with the wheel turned by `turn` orbitals: on the
  * arc's slots, fading out past either end (the next one peeks out at a
  * fifth), mirrored in a right-to-left page (the first one on the right).
+ * The ones at an end with more past it are faded too.
  */
 export function spotOn(orbit: Orbit, index: number, turn = 0): OrbitSpot {
   const { count, visible } = orbit;
-  const slot = orbit.rtl ? count - 1 - index + turn - (count - visible) : index - turn;
+  const slot = slotOf(orbit, index, turn);
   const angle = orbit.first + slot * orbit.step;
   const past = slot < 0 ? -slot : slot > visible - 1 ? slot - (visible - 1) : 0;
   // Past an end with a clear spot, the next one peeks out at a fifth; elsewhere, it's gone by the next slot
   const peeks = slot < 0 ? orbit.peek.low : orbit.peek.high;
   const shown = orbit.wheel ? Math.min(1, Math.max(0, 1 - past / (peeks ? 1.25 : 1))) : 1;
+  // How much of an orbital is past each end (0 to 1), and how close this one is to that end
+  let edge = 1;
+  if (orbit.wheel) {
+    const lowest = slotOf(orbit, orbit.rtl ? count - 1 : 0, turn);
+    const highest = slotOf(orbit, orbit.rtl ? 0 : count - 1, turn);
+    const beyondLow = Math.min(1, Math.max(0, -lowest));
+    const beyondHigh = Math.min(1, Math.max(0, highest - (visible - 1)));
+    if (slot >= 0 && slot < 1) edge *= 1 - EDGE_FADE * beyondLow * (1 - slot);
+    if (slot <= visible - 1 && slot > visible - 2) edge *= 1 - EDGE_FADE * beyondHigh * (slot - (visible - 2));
+  }
   return {
     x: orbit.x + Math.cos(radians(angle)) * orbit.radius,
     y: orbit.y + Math.sin(radians(angle)) * orbit.radius,
     angle,
     shown,
+    edge,
   };
 }
 

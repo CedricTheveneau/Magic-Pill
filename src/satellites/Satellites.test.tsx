@@ -379,6 +379,39 @@ describe("an electron's orbitals as a wheel", () => {
     expect(pills()[0].style.opacity).toBe("0");
   });
 
+  it("says how many are past an end: faded ends, dots with orbitalsMore=\"dots\"", () => {
+    render(<App orbitalsMore="dots" />);
+    start(eight());
+    act(() => void link().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true })));
+    advance(400);
+    const shown = pills().filter((pill) => Number(pill.style.opacity) > 0).length;
+    // The last one on the arc faded: more past it
+    expect(Number(pills()[shown - 1].style.opacity)).toBeCloseTo(0.45);
+    const dots = (end: string) => document.querySelector<HTMLElement>(`[data-mp="orbital-dots"][data-end="${end}"]`)!;
+    expect(dots("high").children).toHaveLength(Math.min(3, 8 - shown));
+    expect(dots("high").style.opacity).toBe("1");
+    expect(dots("low").style.opacity).toBe("0");
+  });
+
+  it("turns a page towards an end when its count is pressed (orbitalsMore=\"count\"), staying open", () => {
+    render(<App orbitalsMore="count" />);
+    start(eight());
+    act(() => void link().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true })));
+    advance(400);
+    const count = (end: string) => document.querySelector<HTMLElement>(`[data-satellite="orbital-more"][data-end="${end}"]`)!;
+    const shown = pills().filter((pill) => Number(pill.style.opacity) > 0).length;
+    expect(count("high").textContent).toBe(`+${8 - shown}`);
+    expect(count("high").querySelector("button")!.getAttribute("aria-hidden")).toBe("true");
+    act(() => {
+      count("high").dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      count("high").querySelector("button")!.click();
+    });
+    advance(400);
+    expect(document.querySelector('[role="menu"]')).not.toBeNull();
+    expect(pills()[0].style.opacity).toBe("0");
+    expect(count("low").textContent).toBe(`+${Math.max(1, shown - 1)}`);
+  });
+
   it("stays open when the mouse leaves it", () => {
     render(<App />);
     start(eight());

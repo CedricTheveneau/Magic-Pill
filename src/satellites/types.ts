@@ -25,6 +25,12 @@ export type NearestToPill = "electrons" | "actions";
 /** What opens an electron's orbitals: a long press or hovering it with a mouse, a long press only, or a tap. */
 export type OrbitalsOpenOn = "press-hover" | "press" | "tap";
 
+/**
+ * How a wheel of orbitals says there are more past its ends: the orbitals at
+ * the ends faded, plus small dots, or a count that turns the wheel.
+ */
+export type OrbitalsMore = "fade" | "dots" | "count";
+
 /** The host, as its satellites see it. */
 export interface SatelliteHost {
   name: string;
@@ -45,6 +51,7 @@ export interface SatelliteHost {
   arrange: SatelliteArrangement;
   orbitalsOpenOn: OrbitalsOpenOn;
   orbitalLabels: boolean;
+  orbitalsMore: OrbitalsMore;
   orbitalsStayOpen: boolean;
   actionsStyle: ActionsStyle;
   actionsSide: ActionsSide;

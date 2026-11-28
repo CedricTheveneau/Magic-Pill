@@ -20,6 +20,7 @@ export type {
   ElectronLine,
   ElectronSide,
   NearestToPill,
+  OrbitalsMore,
   OrbitalsOpenOn,
   PillSatellites,
   SatelliteArrangement,
