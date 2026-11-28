@@ -124,6 +124,29 @@ describe("playSplit", () => {
     expect(overlay.style.width).not.toBe("100%");
   });
 
+  it("comes out as a droplet: small, on the droplet's curve, unless --mp-ease-split picks another", () => {
+    const { anchor, moving } = pills();
+    playSplit(anchor, moving, "split", { delay: 0, duration: 40 });
+    const [frames, options] = animate.mock.calls.find(([keyframes]) => "scale" in keyframes[0])!;
+    expect(Number(frames[0].scale)).toBeCloseTo(DROPLET);
+    expect(options.easing).toBe("cubic-bezier(0.6, 0, 0.35, 1)");
+    animate.mockClear();
+    moving.style.setProperty("--mp-ease-split", "smooth");
+    playSplit(anchor, moving, "split", { delay: 0, duration: 40 });
+    const [, chosen] = animate.mock.calls.find(([keyframes]) => "scale" in keyframes[0])!;
+    expect(chosen.easing).not.toBe("cubic-bezier(0.6, 0, 0.35, 1)");
+  });
+
+  it("a join fades its content from where it is (faded already, it doesn't show again)", () => {
+    const { anchor, moving } = pills();
+    const content = document.createElement("span");
+    content.style.opacity = "0";
+    moving.append(content);
+    playSplit(anchor, moving, "join", { delay: 0, duration: 40 });
+    const [frames] = animate.mock.calls.find(([keyframes]) => "opacity" in keyframes[0])!;
+    expect(frames[0].opacity).toBe(0);
+  });
+
   it("a join waits for its delay before it moves", async () => {
     const { anchor, moving } = pills();
     playSplit(anchor, moving, "join", { delay: 60, duration: 40 });
