@@ -119,8 +119,11 @@ const PROBES = [
     // 28.56 kB with the actions turning through a circle, keeping clear of the other pills on the
     // screen (avoidPills: the other side, turned, fewer), and following the placement the host is shown at,
     // 29.49 kB with a wheel of orbitals saying there are more past its ends (orbitalsMore: the end ones
-    // faded, dots, or a count that turns the wheel)
-    budget: 29.75 * KB,
+    // faded, dots, or a count that turns the wheel),
+    // 30.46 kB with the host keeping its room and spot through a trip (planned open, on copies), the
+    // droplet out of the pill and back, the satellites collapsing to move with the group, and their
+    // new spots through the pill when the screen changes
+    budget: 30.75 * KB,
   },
 ];
 const STYLESHEETS = [

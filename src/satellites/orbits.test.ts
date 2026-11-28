@@ -151,25 +151,6 @@ describe("the wheel", () => {
     expect(orbit.visible).toBe(3);
   });
 
-  it("fades the ones at an end with more past it, only how they look", () => {
-    const orbit = corner();
-    const last = orbit.visible - 1;
-    // At rest: more past the last slot, none before the first
-    expect(spotOn(orbit, 0).edge).toBe(1);
-    expect(spotOn(orbit, last).edge).toBeCloseTo(0.45);
-    expect(spotOn(orbit, last).shown).toBe(1);
-    expect(spotOn(orbit, 1).edge).toBe(1);
-    // Turned by one: the first slot has one before it now
-    expect(spotOn(orbit, 1, 1).edge).toBeCloseTo(0.45);
-    // Turned to its end: none past the last slot
-    const end = wheelEnd(orbit);
-    expect(spotOn(orbit, 7, end).edge).toBe(1);
-    // Half-way through a turn, half as much
-    expect(spotOn(orbit, 1, 0.5).edge).toBeCloseTo(1 - 0.55 * 0.5 * 0.5);
-    // Not a wheel: nothing to fade
-    expect(spotOn(planOrbit(input()), 0).edge).toBe(1);
-  });
-
   it("counts the ones past each end, mirrored in a right-to-left page", () => {
     const orbit = corner();
     const shown = orbit.visible;

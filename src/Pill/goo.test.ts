@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { dropShadow, gooAmount, playSplit, splitEasing, springEasing, tuckedOffset } from "./goo";
+import { atEdgeOf, DROPLET, dropShadow, gooAmount, playOrbit, playSplit, splitEasing, springEasing, tuckedOffset } from "./goo";
 
 describe("the curves", () => {
   it("bouncy is a spring that overshoots and settles at 1", () => {
@@ -158,5 +158,54 @@ describe("playSplit", () => {
     playSplit(anchor, moving, "split", { delay: 0, duration: 40 });
     expect(animate).not.toHaveBeenCalled();
     expect(document.querySelector('[data-mp="goo"]')).toBeNull();
+  });
+});
+
+describe("playOrbit, a droplet", () => {
+  let animate: ReturnType<typeof vi.fn>;
+  beforeEach(() => {
+    animate = vi.fn(() => ({ id: "", cancel() {} }));
+    Object.defineProperty(HTMLElement.prototype, "animate", { value: animate, configurable: true, writable: true });
+  });
+  afterEach(() => {
+    delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+    document.body.innerHTML = "";
+  });
+
+  const pills = () => {
+    const anchor = document.createElement("div");
+    const moving = document.createElement("div");
+    const content = document.createElement("span");
+    moving.append(content);
+    document.body.append(anchor, moving);
+    vi.spyOn(anchor, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, width: 300, height: 72 } as DOMRect);
+    vi.spyOn(moving, "getBoundingClientRect").mockReturnValue({ left: 316, top: 0, width: 72, height: 72 } as DOMRect);
+    return { anchor, moving, content };
+  };
+  const calls = (element: HTMLElement) => animate.mock.contexts.flatMap((context, index) => (context === element ? [animate.mock.calls[index]] : []));
+
+  it("starts small at the anchor's edge, seen the whole way, and shows its content once grown", () => {
+    const { anchor, moving, content } = pills();
+    playOrbit(anchor, [{ element: moving, delay: 0, from: atEdgeOf(anchor, undefined, DROPLET), droplet: true }], "open", { duration: 500 });
+    const [[motion]] = calls(moving).filter(([frames]) => "scale" in frames[0]);
+    expect(Number(motion[0].scale)).toBeCloseTo(DROPLET);
+    expect(motion[1]).toMatchObject({ translate: "0px 0px" });
+    // Opaque: no fade of its own; its content waits until it has grown
+    expect(calls(moving).some(([frames]) => "opacity" in frames[0])).toBe(false);
+    const [[shown]] = calls(content);
+    expect(shown[0]).toMatchObject({ opacity: 0 });
+    expect(shown[1]).toMatchObject({ opacity: 0, offset: 0.7 });
+    expect(shown[2]).toMatchObject({ opacity: 1 });
+  });
+
+  it("goes back the other way: its content first, then smaller into the edge, gone as it gets there", () => {
+    const { anchor, moving, content } = pills();
+    playOrbit(anchor, [{ element: moving, delay: 0, from: atEdgeOf(anchor, undefined, DROPLET), droplet: true }], "close", { duration: 300 });
+    const [[motion]] = calls(moving).filter(([frames]) => "scale" in frames[0]);
+    expect(Number(motion[1].scale)).toBeCloseTo(DROPLET);
+    const [[gone]] = calls(content);
+    expect(gone[1]).toMatchObject({ opacity: 0, offset: 0.3 });
+    const [[fade]] = calls(moving).filter(([frames]) => "opacity" in frames[0]);
+    expect(fade.at(-1)).toMatchObject({ opacity: 0 });
   });
 });

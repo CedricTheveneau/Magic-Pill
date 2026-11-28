@@ -165,8 +165,8 @@ export function useZone(
     return () => {
       observer?.disconnect();
       rungs.splice(rungs.indexOf(rung), 1);
-      element.style.removeProperty(SHIFTS.x);
-      element.style.removeProperty(SHIFTS.y);
+      // Only its own axis: across a top or bottom pill, the property is its satellites' room
+      element.style.removeProperty(axisOf(zone).shift);
       arrange(zone, () => travel(element));
     };
   }, [rootRef, zone]);

@@ -116,10 +116,10 @@ export interface MagicPillProps
   /** The label of the orbital under the finger, the pointer or the focus shows next to it. Default true (beta). */
   orbitalLabels?: boolean;
   /**
-   * How a wheel of orbitals says there are more past its ends: the orbitals
-   * at the ends faded (`"fade"`, default), plus small dots, one per orbital
-   * past it, up to three (`"dots"`), or a count that turns the wheel when
-   * pressed (`"count"`) (beta).
+   * How a wheel of orbitals says there are more past its ends: the next one
+   * peeking out faintly where there's room (`"peek"`, default), small dots by
+   * the end orbital, one per orbital past it, up to three (`"dots"`), or a
+   * count that turns the wheel a page when pressed (`"count"`) (beta).
    */
   orbitalsMore?: OrbitalsMore;
   /** Orbitals stay open after one of them runs. Default true (beta). */
@@ -252,7 +252,7 @@ const MagicPill = forwardRef<HTMLElement, MagicPillProps>(function MagicPill(
     arrange = "gather",
     orbitalsOpenOn = "press-hover",
     orbitalLabels = true,
-    orbitalsMore = "fade",
+    orbitalsMore = "peek",
     orbitalsStayOpen = true,
     actionsStyle = "detached",
     actionsSide = "start",

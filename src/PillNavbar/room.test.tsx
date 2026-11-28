@@ -148,6 +148,20 @@ describe("a navbar's labels at rest", () => {
     expect(isFolded()).toBe(true);
   });
 
+  it("decides for the pill open while it's a circle (on its way to another placement), so that it opens at its size", () => {
+    // Open, the pill has room for the label; as a circle, none
+    layOutWith(300);
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockImplementation(function (this: Element) {
+      return (this as HTMLElement).dataset?.presence === "rest" ? 40 : 300;
+    });
+    render(
+      <Pill presence="rest">
+        <PillNavbar items={items} pathname="/" />
+      </Pill>,
+    );
+    expect(isFolded()).toBe(false);
+  });
+
   it("keeps it open with labels=\"current\", even without room", () => {
     layOutWith(180);
     renderWith("current");

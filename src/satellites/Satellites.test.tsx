@@ -166,6 +166,99 @@ describe("the satellites' electrons", () => {
     }
   });
 
+  it("keeps the host's room and spot with its satellites through a trip, to open there at its size", async () => {
+    // A 300 × 72 host and a 72 px electron after it, at the bottom of a 1200 px screen: the electron's room
+    // (88 px) and the group's shift. They used to go while the electron was tucked in for the trip, the
+    // host opening wide at the screen's centre, then shrinking and sliding as the electron came out
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.satellite ? 72 : this.dataset.mp === "pill" ? 300 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.mp === "pill" ? 72 : 0;
+    });
+    vi.stubGlobal("innerWidth", 1200);
+    vi.stubGlobal("innerHeight", 800);
+    const { rerender } = render(<App />);
+    start({ label: "Focus timer", href: "/focus" });
+    await act(async () => void vi.advanceTimersByTime(100));
+    const room = host().style.getPropertyValue("--_mp-shift-x");
+    const spot = host().style.getPropertyValue("translate");
+    expect(room).toBe("88px");
+    rerender(<App placement="top" />);
+    for (let step = 0; step < 20; step++) {
+      await act(async () => void vi.advanceTimersByTime(100));
+      expect(host().style.getPropertyValue("--_mp-shift-x")).toBe(room);
+      expect(host().style.getPropertyValue("translate")).toBe(spot);
+    }
+    expect(host().dataset.placement).toBe("top");
+    expect(electron()?.dataset.presence).toBe("compact");
+  });
+
+  it("doesn't keep squeezing the host once the screen gets narrower (a phone turned back upright)", async () => {
+    // The host: 300 px, 240 with its labels folded, never wider than the screen leaves it beside the
+    // satellites' room. An electron (72 px) and the actions (184 px, or 72 px turned across)
+    const room = (element: HTMLElement) => window.innerWidth - 48 - (Number.parseFloat(element.style.getPropertyValue("--_mp-shift-x")) || 0);
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.satellite === "actions") return this.dataset.orientation === "vertical" ? 72 : 184;
+      if (this.dataset.satellite) return 72;
+      if (this.dataset.mp !== "pill") return 0;
+      const natural = this.querySelector('[data-mp="navbar"][data-folded]') ? 240 : 300;
+      return Math.max(72, Math.min(natural, room(this)));
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.satellite === "actions") return this.dataset.orientation === "vertical" ? 184 : 72;
+      return this.dataset.mp === "pill" ? 72 : 0;
+    });
+    vi.stubGlobal("innerWidth", 1200);
+    vi.stubGlobal("innerHeight", 800);
+    render(<App />);
+    start({ label: "Focus timer", href: "/focus" });
+    act(() => pill().setActions([{ icon: <span>✎</span>, label: "Write" }, { icon: <span>✓</span>, label: "Done" }]));
+    for (let step = 0; step < 10; step++) await act(async () => void vi.advanceTimersByTime(100));
+    // Wide: all in the pill's row
+    expect(host().style.getPropertyValue("--_mp-shift-x")).toBe("288px");
+    vi.stubGlobal("innerWidth", 390);
+    act(() => void window.dispatchEvent(new Event("resize")));
+    for (let step = 0; step < 20; step++) await act(async () => void vi.advanceTimersByTime(100));
+    // Narrow: they no longer all fit, and the host keeps at least its folded width
+    expect(host().offsetWidth).toBeGreaterThanOrEqual(240);
+  });
+
+  it("collapses the satellites to move with the group: the actions to a circle, an electron to a droplet", async () => {
+    // A 300 px host on a 1200 px screen, the actions (128 px) before it, an electron after it: a second
+    // electron makes the group gather again, everything moving 44 px
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.satellite === "actions") return this.dataset.presence === "rest" ? 72 : 128;
+      if (this.dataset.satellite) return 72;
+      return this.dataset.mp === "pill" ? 300 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.mp === "pill" ? 72 : 0;
+    });
+    vi.stubGlobal("innerWidth", 1200);
+    vi.stubGlobal("innerHeight", 800);
+    const animate = vi.fn((..._args: unknown[]) => ({ id: "", cancel() {}, finished: Promise.resolve(), playState: "finished" }));
+    Object.defineProperty(HTMLElement.prototype, "animate", { value: animate, configurable: true, writable: true });
+    try {
+      render(<App />);
+      start({ label: "Focus timer", href: "/focus" });
+      act(() => pill().setActions([{ icon: <span>✎</span>, label: "Write" }, { icon: <span>✓</span>, label: "Done" }]));
+      for (let step = 0; step < 10; step++) await act(async () => void vi.advanceTimersByTime(100));
+      const first = electron()!;
+      animate.mockClear();
+      start({ id: "upload", label: "Upload", href: "/notes" });
+      await act(async () => void vi.advanceTimersByTime(10));
+      const actions = document.querySelector<HTMLElement>('[data-satellite="actions"]')!;
+      expect(actions.dataset.presence).toBe("rest");
+      const hop = animate.mock.contexts.flatMap((context, index) => (context === first ? [animate.mock.calls[index][0] as Keyframe[]] : []));
+      expect(hop.some((frames) => frames[1]?.offset === 0.3 && Number(frames[1]?.scale) < 0.5)).toBe(true);
+      for (let step = 0; step < 20; step++) await act(async () => void vi.advanceTimersByTime(100));
+      expect(actions.dataset.presence).toBe("compact");
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+    }
+  });
+
   it("leaves the ladder's shift alone when the host travels to a side", async () => {
     // On a side, the zone's ladder (Pill/zone.ts) uses the property the satellites use for their room
     // beside a horizontal host: cleaning their own up once the host had left, they removed the ladder's
@@ -317,6 +410,20 @@ describe("an electron's orbitals", () => {
     expect(menu()).toBeNull();
   });
 
+  it("come out from behind the electron and go back in behind it (the electron above them while they're out)", () => {
+    render(<App />);
+    start(timer());
+    expect(electron()!.style.zIndex).toBe("var(--mp-z-index, 50)");
+    longPress();
+    expect(electron()!.style.zIndex).toBe("calc(var(--mp-z-index, 50) + 1)");
+    act(() => void document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })));
+    // Still above them while they go back in
+    expect(electron()!.style.zIndex).toBe("calc(var(--mp-z-index, 50) + 1)");
+    advance(1000);
+    expect(menu()).toBeNull();
+    expect(electron()!.style.zIndex).toBe("var(--mp-z-index, 50)");
+  });
+
   it("closes when the electron tucks in", () => {
     render(<App />);
     start(timer());
@@ -379,14 +486,14 @@ describe("an electron's orbitals as a wheel", () => {
     expect(pills()[0].style.opacity).toBe("0");
   });
 
-  it("says how many are past an end: faded ends, dots with orbitalsMore=\"dots\"", () => {
+  it("says how many are past an end with dots (orbitalsMore=\"dots\"), the ones on the arc as they are", () => {
     render(<App orbitalsMore="dots" />);
     start(eight());
     act(() => void link().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true })));
     advance(400);
     const shown = pills().filter((pill) => Number(pill.style.opacity) > 0).length;
-    // The last one on the arc faded: more past it
-    expect(Number(pills()[shown - 1].style.opacity)).toBeCloseTo(0.45);
+    // No fading at the ends (the user preferred the wheel as it was): the last one on the arc shows fully
+    expect(pills()[shown - 1].style.opacity).toBe("1");
     const dots = (end: string) => document.querySelector<HTMLElement>(`[data-mp="orbital-dots"][data-end="${end}"]`)!;
     expect(dots("high").children).toHaveLength(Math.min(3, 8 - shown));
     expect(dots("high").style.opacity).toBe("1");
