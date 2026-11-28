@@ -20,7 +20,7 @@ import { cancel, EXIT, MORPH, MOVE } from "../Pill/morph";
 import { PillProgress } from "../Pill/PillProgress";
 import type { PillPlacement, PillPresence } from "../Pill/types";
 import { findActiveIndex } from "../PillNavbar/matchPath";
-import { foldedWidth } from "../PillNavbar/room";
+import { foldedWidth, openSize } from "../PillNavbar/room";
 import { NO_ELECTRONS, type Electron } from "../store/store";
 import { useIsomorphicLayoutEffect } from "../utils/react";
 import { prefersReducedMotion } from "../utils/timing";
@@ -42,6 +42,8 @@ const SIDE_PLACEMENTS = new Set(["left", "right"]);
 interface AlongBox {
   width: number;
   height: number;
+  /** Measured along a sidebar (a column) or along a top or bottom pill (a row) */
+  vertical: boolean;
   /** How many there are, the pill's length with one, what each next one adds, and one action's length */
   wheel: { count: number; first: number; step: number; action: number };
 }
@@ -70,7 +72,7 @@ function alongBox(atom: HTMLElement, vertical: boolean): AlongBox {
   const step = actions.length > 1 ? Math.abs(along(actions[1]) - along(actions[0])) : action;
   const length = vertical ? height : width;
   copy.remove();
-  return { width, height, wheel: { count: actions.length, first: length - Math.max(0, actions.length - 1) * step, step, action } };
+  return { width, height, vertical, wheel: { count: actions.length, first: length - Math.max(0, actions.length - 1) * step, step, action } };
 }
 
 /**
@@ -127,6 +129,29 @@ function otherPills(root: HTMLElement): Box[] {
     if (width > 0 && height > 0) boxes.push({ left, top, width, height });
   }
   return boxes;
+}
+
+/**
+ * The host as it will be open, for the satellites' plan on its way to another placement: a circle
+ * then, or growing again (72 px wide, everything would seem to fit beside it): its size open (on a
+ * copy), from where it is by its placement's alignment (centred, or kept at its start or its end).
+ */
+function openHost(root: HTMLElement, placement: PillPlacement, vertical: boolean, rtl: boolean): { host: Box; hostMin?: number } {
+  // Closed, or opening again (its size animating): what it is open, on a copy
+  const box = { left: root.offsetLeft, top: root.offsetTop, width: root.offsetWidth, height: root.offsetHeight };
+  const { width, height } = openSize(root);
+  const along = (start: number, size: number, open: number, align: string) =>
+    align === "start" ? start : align === "end" ? start + size - open : start + size / 2 - open / 2;
+  if (vertical) {
+    // Down the screen, centred; across, against its side of the screen
+    const left = placement === "right" ? box.left + box.width - width : box.left;
+    return { host: { left, top: along(box.top, box.height, height, "centre"), width, height } };
+  }
+  // A -start or -end placement keeps that edge (the right one for -start in a right-to-left page)
+  const edge = placement.endsWith("-start") ? "start" : placement.endsWith("-end") ? "end" : "centre";
+  const aligned = edge === "centre" ? edge : (edge === "end") !== rtl ? "end" : "start";
+  const top = placement.startsWith("bottom") ? box.top + box.height - height : box.top;
+  return { host: { left: along(box.left, box.width, width, aligned), top, width, height }, hostMin: foldedWidth(root) };
 }
 
 function ElectronContent({ electron }: { electron: Electron }): ReactNode {
@@ -191,11 +216,15 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
   // The host travels to another placement (or turns) through the circle: the satellites tuck in
   // meanwhile, and come out at its new place once it's open again
   const [travelling, setTravelling] = useState(false);
+  // From the trip's start until they're out again (they wait for the host to have grown back):
+  // "ending" once they may come out, over once they have
+  const afterTrip = useRef<false | "trip" | "ending">(false);
   const spot = `${host.placement} ${host.vertical}`;
   const lastSpot = useRef(spot);
   useIsomorphicLayoutEffect(() => {
     if (lastSpot.current === spot) return;
     lastSpot.current = spot;
+    afterTrip.current = "trip";
     setTravelling(true);
   }, [spot]);
   useEffect(() => {
@@ -243,6 +272,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
     if (wanted || !holding.current) return;
     const release = () => {
       holding.current = false;
+      if (afterTrip.current) afterTrip.current = "ending";
       refresh();
     };
     const morphs = (root?.getAnimations?.() ?? []).filter((animation) => animation.id === MORPH);
@@ -282,8 +312,9 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
   const actionsBox = useRef<AlongBox | null>(null);
   const across = useRef(actionsAcross);
   across.current = actionsAcross;
-  const presenceOf = ({ electron, leaving }: Shown): PillPresence => {
-    if (leaving || tucked) return "hidden";
+  // `tuck`: whether they're tucked in (false: where they'd be once out again)
+  const presenceOf = ({ electron, leaving }: Shown, tuck = tucked): PillPresence => {
+    if (leaving || tuck) return "hidden";
     const onOrigin =
       electron.input.hideOnOrigin !== false &&
       electron.origin !== undefined &&
@@ -294,7 +325,8 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
 
   const elements = useRef(new Map<string, HTMLElement>());
   const presences = useRef(new Map<string, PillPresence>());
-  const applied = useRef({ shift: 0, reserve: 0 });
+  // What the host was given: its shift along its edge (down it, for a sidebar) and their room beside it
+  const applied = useRef<{ shift: number; reserve: number; vertical: boolean; placement?: PillPlacement }>({ shift: 0, reserve: 0, vertical: false });
   // How short the host gets with its navbar's labels folded, measured after each render
   const hostMin = useRef<number | undefined>(undefined);
   // The row each electron was in: one that changes rows moves there, even while following the host
@@ -331,27 +363,32 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         : (host.actionsOrientation === "vertical") === vertical
           ? ("along" as const)
           : ("across" as const);
-    const layout = planSatellites({
+    const sized = (list: typeof entries) =>
+      list.map(({ electron }) => {
+        const element = elements.current.get(electron.id)!;
+        return { id: electron.id, width: element.offsetWidth || 72, height: element.offsetHeight || 72 };
+      });
+    // Along the pill as it is now: measured along a sidebar, a row along a bottom pill is the other way round
+    const otherAxis = !!actionsBox.current && actionsBox.current.vertical !== vertical;
+    const actionsInput = (shown: boolean) =>
+      shown && actionsBox.current
+        ? {
+            width: otherAxis ? actionsBox.current.height : actionsBox.current.width,
+            height: otherAxis ? actionsBox.current.width : actionsBox.current.height,
+            side: host.actionsSide,
+            turn,
+            ...(host.actionsWheel ? { wheel: actionsBox.current.wheel } : {}),
+          }
+        : undefined;
+    const input = {
       viewport: { width: document.documentElement.clientWidth || window.innerWidth, height: window.innerHeight },
       host: { left: root.offsetLeft, top: root.offsetTop, width: root.offsetWidth, height: root.offsetHeight },
       hostMin: vertical ? undefined : hostMin.current,
       placement,
       vertical,
       rtl: style.direction === "rtl",
-      electrons: out.map(({ electron }) => {
-        const element = elements.current.get(electron.id)!;
-        return { id: electron.id, width: element.offsetWidth || 72, height: element.offsetHeight || 72 };
-      }),
-      actions:
-        atomOut && actionsBox.current
-          ? {
-              width: actionsBox.current.width,
-              height: actionsBox.current.height,
-              side: host.actionsSide,
-              turn,
-              ...(host.actionsWheel ? { wheel: actionsBox.current.wheel } : {}),
-            }
-          : undefined,
+      electrons: sized(out),
+      actions: actionsInput(!!atomOut),
       nearest: host.nearestToPill,
       side: host.electronSide,
       line: host.electronLine,
@@ -359,7 +396,21 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       gap,
       offset,
       obstacles: host.avoidPills ? otherPills(root) : undefined,
-    });
+    };
+    const layout = planSatellites(input);
+    // On a trip through the circle (tucked in meanwhile), the host keeps the room and the spot it will
+    // have with its satellites out at its new placement: it opens there at its size, and they come out
+    // with nothing else moving (it used to open wide, then shrink at once and slide as they came out)
+    // Out again (not tucked in this render) after it: the trip is over
+    if (!tucked && afterTrip.current === "ending") afterTrip.current = false;
+    const trip = afterTrip.current
+      ? planSatellites({
+          ...input,
+          ...openHost(root, placement, vertical, style.direction === "rtl"),
+          electrons: sized(entries.filter((entry) => presenceOf(entry, false) !== "hidden" && elements.current.get(entry.electron.id))),
+          actions: actionsInput(detached && !!actions && !!atomElement),
+        })
+      : layout;
     // In the pill itself, with a wheel: cut short to the room the pill has, at the divider
     if (animate && host.actionsStyle === "inside") {
       const track = root.querySelector<HTMLElement>('[data-mp="actions"][data-inside]');
@@ -409,13 +460,20 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
     const holding = startsRejoin || rejoining.current.size > 0;
 
     // The host moves to keep the group where its placement says, and leaves the satellites their room
+    // From the shift it had to the new one, even onto the other axis (a sidebar now): a placement's
+    // move through the circle was measured with the old one still there, so it goes on from it
     const previous = applied.current;
-    if (!holding && Math.abs(layout.shift - previous.shift) > 0.5) {
-      const along = (value: number) => (vertical ? `0px ${value}px` : `${value}px 0px`);
-      if (layout.shift) root.style.setProperty("translate", along(layout.shift));
+    // At a new placement, the first pass that moves it is one that animates (a pass following a
+    // resize, at once, may come first: the host would jump there)
+    const settling = holding || (!animate && previous.placement !== undefined && previous.placement !== placement);
+    const vector = (shift: number, onSide: boolean) => (onSide ? { x: 0, y: shift } : { x: shift, y: 0 });
+    const was = vector(previous.shift, previous.vertical);
+    const now = vector(trip.shift, vertical);
+    if (!settling && (Math.abs(was.x - now.x) > 0.5 || Math.abs(was.y - now.y) > 0.5)) {
+      if (trip.shift) root.style.setProperty("translate", `${now.x}px ${now.y}px`);
       else root.style.removeProperty("translate");
       if (moving) {
-        root.animate([{ translate: along(previous.shift - layout.shift) }, { translate: "0px 0px" }], {
+        root.animate([{ translate: `${was.x - now.x}px ${was.y - now.y}px` }, { translate: "0px 0px" }], {
           id: SHIFT,
           duration: timings.change,
           easing: "ease-in-out",
@@ -423,11 +481,13 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         });
       }
     }
-    if (!holding && !vertical && layout.reserve !== previous.reserve) {
-      if (layout.reserve) root.style.setProperty("--_mp-shift-x", `${layout.reserve}px`);
-      else root.style.removeProperty("--_mp-shift-x");
-    }
-    if (!holding) applied.current = { shift: layout.shift, reserve: layout.reserve };
+    // Their room only beside a horizontal host; on a side, the property is the zone's ladder's (Pill/zone.ts)
+    // (set again if it went: the zone clears it as the host changes placement)
+    const reserve = vertical ? 0 : trip.reserve;
+    const room = root.style.getPropertyValue("--_mp-shift-x");
+    if (!settling && reserve && room !== `${reserve}px`) root.style.setProperty("--_mp-shift-x", `${reserve}px`);
+    else if (!settling && !reserve && previous.reserve && room === `${previous.reserve}px`) root.style.removeProperty("--_mp-shift-x");
+    if (!settling) applied.current = { shift: trip.shift, reserve, vertical, placement };
 
     // Back into the host now, out again at its new spot once it's in
     const rejoin = (id: string, element: HTMLElement, then: () => void) => {
@@ -697,14 +757,21 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       clearTimeout(settle);
       observer?.disconnect();
       window.removeEventListener("resize", follow);
-      root.style.removeProperty("translate");
-      // Their room beside a horizontal host, if it's still theirs: on a side, the ladder of the
-      // zone (Pill/zone.ts) sets the same property, maybe already for the host's new placement
-      const { reserve } = applied.current;
-      if (reserve && root.style.getPropertyValue("--_mp-shift-x") === `${reserve}px`) root.style.removeProperty("--_mp-shift-x");
-      applied.current = { shift: 0, reserve: 0 };
     };
   }, [host.rootRef, placement, !!shownActions]);
+
+  // The satellites gone: the host gets its own spot back, and their room (if it's still theirs: on a
+  // side, the zone's ladder sets the same property)
+  useEffect(() => {
+    const root = host.rootRef.current;
+    return () => {
+      if (!root) return;
+      root.style.removeProperty("translate");
+      const { reserve } = applied.current;
+      if (reserve && root.style.getPropertyValue("--_mp-shift-x") === `${reserve}px`) root.style.removeProperty("--_mp-shift-x");
+      applied.current = { shift: 0, reserve: 0, vertical: false };
+    };
+  }, [host.rootRef]);
 
   // The ones that ended leave the page once they've gone
   const leavingIds = entries.filter((entry) => entry.leaving).map((entry) => entry.electron.id);

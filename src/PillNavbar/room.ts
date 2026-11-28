@@ -13,9 +13,20 @@ const ACTION = '[data-mp="action"]';
 /** Which labels a navbar shows at rest. */
 export type NavLabels = "current" | "closed" | "auto";
 
-/** A copy of the pill with its navbar, laid out next to it, hidden, to measure. Removed by the caller. */
-function layOutCopy(pill: HTMLElement, prepare: (navbar: HTMLElement) => void): { copy: HTMLElement; navbar: HTMLElement } | null {
+/**
+ * A copy of the pill (and its navbar, if it has one), laid out next to it, hidden, to measure.
+ * Removed by the caller. `free`: without the room its satellites take beside it (what they plan
+ * with: measured within it, the pill would only seem to fit what they left it the time before).
+ */
+function layOutCopy(
+  pill: HTMLElement,
+  prepare: (navbar: HTMLElement) => void = () => {},
+  free = false,
+): { copy: HTMLElement; navbar: HTMLElement | null } {
   const copy = pill.cloneNode(false) as HTMLElement;
+  // On a side, the property is the ladder's (Pill/zone.ts), not the satellites'
+  const side = copy.dataset.placement === "left" || copy.dataset.placement === "right";
+  if (free && !side) copy.style.removeProperty("--_mp-shift-x");
   // Measured open: closed to a circle (on its way to another placement), the pill has no room, and a
   // label folded then would still be folded when it opens again, unfolding once it has (a jump)
   if (copy.dataset.presence === "rest" || copy.dataset.presence === "hidden") copy.dataset.presence = "compact";
@@ -28,9 +39,10 @@ function layOutCopy(pill: HTMLElement, prepare: (navbar: HTMLElement) => void): 
     node.removeAttribute("name");
   });
   const navbar = copy.querySelector<HTMLElement>('[data-mp="navbar"]');
-  if (!navbar) return null;
-  navbar.removeAttribute("data-tight");
-  prepare(navbar);
+  if (navbar) {
+    navbar.removeAttribute("data-tight");
+    prepare(navbar);
+  }
   // At its full length: on screen, a label with no room is cut short
   copy.querySelectorAll<HTMLElement>('[data-mp="navbar"], [data-mp="actions"], [data-mp="action"]').forEach((node) => {
     node.style.flexShrink = "0";
@@ -51,13 +63,12 @@ export function fitsWith(navbar: HTMLElement, item: Element | null, { unfold = f
   const pill = navbar.closest<HTMLElement>('[data-mp="pill"]');
   if (!pill) return true;
   const index = item ? [...navbar.querySelectorAll(ACTION)].indexOf(item) : -1;
-  const laidOut = layOutCopy(pill, (copied) => {
-    if (unfold) copied.removeAttribute("data-folded");
-    if (index >= 0) copied.querySelectorAll(ACTION)[index]?.setAttribute("data-expanded", "");
+  const { copy, navbar: copied } = layOutCopy(pill, (laidOut) => {
+    if (unfold) laidOut.removeAttribute("data-folded");
+    if (index >= 0) laidOut.querySelectorAll(ACTION)[index]?.setAttribute("data-expanded", "");
   });
-  if (!laidOut) return true;
-  const fits = isInside(laidOut.navbar, laidOut.copy);
-  laidOut.copy.remove();
+  const fits = !copied || isInside(copied, copy);
+  copy.remove();
   return fits;
 }
 
@@ -69,11 +80,22 @@ export function fitsWith(navbar: HTMLElement, item: Element | null, { unfold = f
 export function foldedWidth(pill: HTMLElement): number {
   const navbar = pill.querySelector<HTMLElement>('[data-mp="navbar"]');
   if (!navbar || navbar.dataset.labels === "current") return pill.offsetWidth;
-  const laidOut = layOutCopy(pill, (copied) => copied.setAttribute("data-folded", ""));
-  if (!laidOut) return pill.offsetWidth;
-  const width = laidOut.copy.offsetWidth;
-  laidOut.copy.remove();
+  const { copy } = layOutCopy(pill, (copied) => copied.setAttribute("data-folded", ""), true);
+  const width = copy.offsetWidth;
+  copy.remove();
   return width;
+}
+
+/**
+ * How big the pill is open, laid out on a copy: what a pill closed to a
+ * circle (on its way to another placement) opens to. The satellites ask,
+ * to give it its room and its spot before it opens.
+ */
+export function openSize(pill: HTMLElement): { width: number; height: number } {
+  const { copy } = layOutCopy(pill, undefined, true);
+  const size = { width: copy.offsetWidth, height: copy.offsetHeight };
+  copy.remove();
+  return size;
 }
 
 /** Whether the navbar ends before the pill's padding does. */

@@ -608,14 +608,13 @@ export function animateMove(element: HTMLElement, from: DOMRect) {
   const shift = `${from.left - start.left}px ${from.top - start.top}px`;
   const { fade, change } = readMorphTimings(element);
   const options: KeyframeAnimationOptions = { id: MOVE, duration: fade + change, easing: EASING };
-  element.animate(
-    [
-      { translate: shift, ...(resized && sized(from)) },
-      { translate: "0px 0px", ...(resized && sized(to)) },
-    ],
-    options,
-  );
-  if (resized) hold(options);
+  // Added to the pill's own translate (its satellites' shift, which may change on the way, with a
+  // shift of their own added too): replacing it, the pill travelled without it, then jumped by it
+  element.animate([{ translate: shift }, { translate: "0px 0px" }], { ...options, composite: "add" });
+  if (resized) {
+    element.animate([sized(from), sized(to)], options);
+    hold(options);
+  }
 }
 
 /**

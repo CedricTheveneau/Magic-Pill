@@ -166,6 +166,34 @@ describe("the satellites' electrons", () => {
     }
   });
 
+  it("keeps the host's room and spot with its satellites through a trip, to open there at its size", async () => {
+    // A 300 × 72 host and a 72 px electron after it, at the bottom of a 1200 px screen: the electron's room
+    // (88 px) and the group's shift. They used to go while the electron was tucked in for the trip, the
+    // host opening wide at the screen's centre, then shrinking and sliding as the electron came out
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.satellite ? 72 : this.dataset.mp === "pill" ? 300 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.mp === "pill" ? 72 : 0;
+    });
+    vi.stubGlobal("innerWidth", 1200);
+    vi.stubGlobal("innerHeight", 800);
+    const { rerender } = render(<App />);
+    start({ label: "Focus timer", href: "/focus" });
+    await act(async () => void vi.advanceTimersByTime(100));
+    const room = host().style.getPropertyValue("--_mp-shift-x");
+    const spot = host().style.getPropertyValue("translate");
+    expect(room).toBe("88px");
+    rerender(<App placement="top" />);
+    for (let step = 0; step < 20; step++) {
+      await act(async () => void vi.advanceTimersByTime(100));
+      expect(host().style.getPropertyValue("--_mp-shift-x")).toBe(room);
+      expect(host().style.getPropertyValue("translate")).toBe(spot);
+    }
+    expect(host().dataset.placement).toBe("top");
+    expect(electron()?.dataset.presence).toBe("compact");
+  });
+
   it("leaves the ladder's shift alone when the host travels to a side", async () => {
     // On a side, the zone's ladder (Pill/zone.ts) uses the property the satellites use for their room
     // beside a horizontal host: cleaning their own up once the host had left, they removed the ladder's

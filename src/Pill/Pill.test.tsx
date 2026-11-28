@@ -247,7 +247,9 @@ describe("Pill", () => {
       delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
     });
 
-    const moves = () => animate.mock.calls.filter(([, options]) => options?.id === "mp-move");
+    // The move itself (added to the pill's own translate), and its resizing on the way (on its own)
+    const moves = () => animate.mock.calls.filter(([keyframes, options]) => options?.id === "mp-move" && "translate" in keyframes[0]);
+    const resizes = () => animate.mock.calls.filter(([keyframes, options]) => options?.id === "mp-move" && "width" in keyframes[0]);
 
     it("travels at full size with moveThroughCircle={false}, from where it was", () => {
       // Arrange
@@ -273,9 +275,12 @@ describe("Pill", () => {
       rerender(<Pill placement="left" moveThroughCircle={false}>content</Pill>);
 
       // Assert
-      const [[keyframes]] = moves();
-      expect(keyframes[0]).toMatchObject({ width: "300px", height: "72px" });
-      expect(keyframes[1]).toMatchObject({ width: "72px", height: "220px", translate: "0px 0px" });
+      const [[sizes]] = resizes();
+      expect(sizes[0]).toMatchObject({ width: "300px", height: "72px" });
+      expect(sizes[1]).toMatchObject({ width: "72px", height: "220px" });
+      const [[keyframes, options]] = moves();
+      expect(keyframes[1]).toMatchObject({ translate: "0px 0px" });
+      expect(options).toMatchObject({ composite: "add" });
     });
 
     describe("through the circle (the default)", () => {
