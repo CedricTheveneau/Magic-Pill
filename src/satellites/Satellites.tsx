@@ -113,6 +113,22 @@ const nextTo = (a: Box, b: Box, gap: number) => {
 };
 
 /** What an electron shows: the ring and its value or icon, the value alone, or the app's own. */
+/**
+ * The other pills on the screen (a sidebar, a help pill…), for the satellites to keep clear of:
+ * the fixed ones that show, not the host, nor what's in it, nor any satellite (inline pills).
+ */
+function otherPills(root: HTMLElement): Box[] {
+  const boxes: Box[] = [];
+  for (const element of document.querySelectorAll<HTMLElement>('[data-mp="pill"][data-placement]')) {
+    const { placement, presence } = element.dataset;
+    if (placement === "inline" || placement === "overlay" || presence === "hidden") continue;
+    if (element === root || root.contains(element) || element.contains(root)) continue;
+    const { left, top, width, height } = element.getBoundingClientRect();
+    if (width > 0 && height > 0) boxes.push({ left, top, width, height });
+  }
+  return boxes;
+}
+
 function ElectronContent({ electron }: { electron: Electron }): ReactNode {
   const { input } = electron;
   if (input.render) return input.render();
@@ -342,6 +358,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       arrange: host.arrange,
       gap,
       offset,
+      obstacles: host.avoidPills ? otherPills(root) : undefined,
     });
     // In the pill itself, with a wheel: cut short to the room the pill has, at the divider
     if (animate && host.actionsStyle === "inside") {

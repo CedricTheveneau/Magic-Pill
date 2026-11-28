@@ -51,6 +51,8 @@ export interface SatelliteHost {
   actionsOrientation: ActionsOrientation;
   actionsWheel: boolean;
   nearestToPill: NearestToPill;
+  /** Keep clear of the other pills on the screen */
+  avoidPills: boolean;
   actionsLabel: string;
 }
 

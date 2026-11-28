@@ -133,6 +133,12 @@ export interface MagicPillProps
   actionsWheel?: boolean;
   /** On a side they share, the page's actions are nearer the pill (default), or the electrons (beta). */
   nearestToPill?: NearestToPill;
+  /**
+   * The satellites keep clear of the other pills on the screen (a sidebar, a
+   * help pill): over one, the page's actions go to the other side, then turn
+   * across, then (with `actionsWheel`) show fewer. Default true (beta).
+   */
+  avoidPills?: boolean;
   /** The page's actions' accessible name. Default "Page actions" (beta). */
   actionsLabel?: string;
 }
@@ -244,6 +250,7 @@ const MagicPill = forwardRef<HTMLElement, MagicPillProps>(function MagicPill(
     actionsOrientation = "auto",
     actionsWheel = false,
     nearestToPill = "actions",
+    avoidPills = true,
     actionsLabel = "Page actions",
     placement = "bottom",
     orientation,
@@ -490,6 +497,7 @@ const MagicPill = forwardRef<HTMLElement, MagicPillProps>(function MagicPill(
         actionsOrientation,
         actionsWheel,
         nearestToPill,
+        avoidPills,
         actionsLabel,
       }
     : undefined;
