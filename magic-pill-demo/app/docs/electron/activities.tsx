@@ -1,10 +1,10 @@
 "use client";
-// The docs' two background activities: a focus timer and an upload. They live
+// The docs' background activities: a focus timer, an upload and some music. They live
 // here, outside any page, so that they keep running while you go elsewhere in
 // the site: the electron is how you keep them in reach.
 import { pill, type ElectronOptions } from "magic-pill";
 
-import { CrossIcon, PauseIcon, PlayIcon, PlusIcon, SkipIcon, StopIcon, UploadIcon } from "../../icons";
+import { CopyIcon, CrossIcon, HeartIcon, PauseIcon, PlayIcon, PlusIcon, PreviousIcon, SearchIcon, SkipIcon, StopIcon, UploadIcon } from "../../icons";
 
 /**
  * Where each one goes back to: pages of their own, as an app's timer would
@@ -13,6 +13,7 @@ import { CrossIcon, PauseIcon, PlayIcon, PlusIcon, SkipIcon, StopIcon, UploadIco
  */
 export const TIMER_PAGE = { href: "/", name: "the Playground" };
 export const UPLOAD_PAGE = { href: "/templates/", name: "Templates" };
+export const MUSIC_PAGE = { href: "/building-blocks/", name: "Building blocks" };
 
 const FOCUS = 25 * 60;
 const BREAK = 5 * 60;
@@ -142,4 +143,83 @@ export function startUpload() {
   }, 400);
   upload = { id: "docs-upload", done: 0, paused: false, interval };
   pill().electron(uploadElectron(upload));
+}
+
+// Some music: a player with more quick actions than fit around its electron, so
+// that its orbitals make a wheel (and the settings' orbitalsMore shows)
+const SONGS = ["Blue Hour", "Paper Boats", "Late Trains"];
+const SONG = 3 * 60;
+
+interface Music {
+  id: string;
+  song: number;
+  played: number;
+  playing: boolean;
+  liked: Set<number>;
+  interval: ReturnType<typeof setInterval>;
+}
+let music: Music | null = null;
+
+function musicElectron(current: Music): ElectronOptions {
+  const title = SONGS[current.song];
+  const liked = current.liked.has(current.song);
+  const say = (message: string) => pill().notify({ message, duration: 2500 });
+  return {
+    id: current.id,
+    label: `${title}${current.playing ? "" : ", paused"}`,
+    value: time(current.played),
+    valueText: `${title}, ${Math.floor(current.played / 60)} minute${current.played >= 120 ? "s" : ""} in`,
+    progress: current.played / SONG,
+    href: MUSIC_PAGE.href,
+    orbitals: [
+      { id: "previous", icon: <PreviousIcon />, label: "Previous song", onClick: () => changeMusic((m) => ({ song: (m.song + SONGS.length - 1) % SONGS.length, played: 0 })) },
+      {
+        id: "play",
+        icon: current.playing ? <PauseIcon /> : <PlayIcon />,
+        label: current.playing ? "Pause" : "Play",
+        onClick: () => changeMusic((m) => ({ playing: !m.playing })),
+      },
+      { id: "next", icon: <SkipIcon />, label: "Next song", onClick: () => changeMusic((m) => ({ song: (m.song + 1) % SONGS.length, played: 0 })) },
+      {
+        id: "like",
+        icon: <HeartIcon />,
+        label: liked ? "Unlike" : "Like",
+        onClick: () => changeMusic((m) => {
+          const next = new Set(m.liked);
+          if (liked) next.delete(m.song);
+          else next.add(m.song);
+          return { liked: next };
+        }),
+      },
+      { id: "add", icon: <PlusIcon />, label: "Add to a playlist", onClick: () => say(`${title} is in your playlist`) },
+      { id: "search", icon: <SearchIcon />, label: "Find a song", onClick: () => say("Search isn't part of this demo") },
+      { id: "share", icon: <CopyIcon />, label: "Copy its link", onClick: () => say("Link copied (not really: it's a demo)") },
+      { id: "stop", icon: <StopIcon />, label: "Stop the music", onClick: stopMusic },
+    ],
+  };
+}
+
+function changeMusic(patch: (current: Music) => Partial<Music>) {
+  if (!music) return;
+  music = { ...music, ...patch(music) };
+  pill().updateElectron(music.id, musicElectron(music));
+}
+
+/** Plays some music (or does nothing if it plays already). */
+export function startMusic() {
+  if (music) return;
+  const interval = setInterval(() => {
+    if (!music || !music.playing) return;
+    if (music.played + 1 >= SONG) return changeMusic((m) => ({ song: (m.song + 1) % SONGS.length, played: 0 }));
+    changeMusic((m) => ({ played: m.played + 1 }));
+  }, 1000);
+  music = { id: "docs-music", song: 0, played: 0, playing: true, liked: new Set(), interval };
+  pill().electron(musicElectron(music));
+}
+
+export function stopMusic() {
+  if (!music) return;
+  clearInterval(music.interval);
+  pill().endElectron(music.id);
+  music = null;
 }

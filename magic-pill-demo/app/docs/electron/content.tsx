@@ -6,7 +6,7 @@ import { ELECTRON_DEFAULTS, useElectronSettings, type ElectronSettings } from ".
 import { ChecksIcon, FormIcon, PlusIcon, SearchIcon } from "../../icons";
 import { Example } from "../_components/example";
 import { DocsHeader, DocsSection, Notes, PageLinks, Reference } from "../_components/text";
-import { TIMER_PAGE, UPLOAD_PAGE, startFocus, startUpload } from "./activities";
+import { MUSIC_PAGE, TIMER_PAGE, UPLOAD_PAGE, startFocus, startMusic, startUpload } from "./activities";
 
 const PAGE_ACTIONS: PillActionItem[] = [
   { icon: <FormIcon />, label: "Write" },
@@ -32,11 +32,13 @@ const CHOICES = [
   { key: "orbitalsOpenOn", legend: "Orbitals open with", prop: "orbitalsOpenOn", options: [["press-hover", "A long press or hovering"], ["press", "A long press"], ["tap", "A tap"]] },
   { key: "orbitalLabels", legend: "Orbitals' labels", prop: "orbitalLabels", options: yesNo("Shown", "Hidden") },
   { key: "orbitalsStayOpen", legend: "After an orbital runs", prop: "orbitalsStayOpen", options: yesNo("They stay open", "They close") },
+  { key: "orbitalsMore", legend: "More orbitals past a wheel's ends", prop: "orbitalsMore", options: [["peek", "The next one peeks out"], ["dots", "Dots"], ["count", "A count, to turn it"]] },
   { key: "actionsStyle", legend: "The page's actions", prop: "actionsStyle", options: [["detached", "A pill of their own"], ["inside", "In the pill"]] },
   { key: "actionsSide", legend: "Their side", prop: "actionsSide", options: [["start", "Start"], ["end", "End"], ["beside", "Beside"]] },
   { key: "actionsOrientation", legend: "Their orientation", prop: "actionsOrientation", options: [["auto", "Automatic"], ["horizontal", "Horizontal"], ["vertical", "Vertical"]] },
   { key: "actionsWheel", legend: "Short of room", prop: "actionsWheel", options: yesNo("What fits shows, the rest in a wheel", "They turn across") },
   { key: "nearestToPill", legend: "Nearer the pill", prop: "nearestToPill", options: [["actions", "The actions"], ["electrons", "The electrons"]] },
+  { key: "avoidPills", legend: "Other pills on the screen", prop: "avoidPills", options: yesNo("They keep clear of them", "They may cover them") },
   { key: "labels", legend: "The navbar's labels", prop: "labels (PillNavbar)", options: [["auto", "Automatic"], ["current", "The current page's"], ["closed", "None"]] },
 ] as Choice<keyof ElectronSettings>[];
 
@@ -120,7 +122,7 @@ pill().endElectron(id); // it goes back into the pill`}
   value: "12%",
   progress: 0.12,
   href: "/notes",
-  ending: "pop", // done: it scales out instead of going back in
+  ending: "pop", // done: it scales out instead of going back in (here, the settings' electronEnding decides)
 });`}
           >
             <p>
@@ -145,6 +147,23 @@ pill().endElectron(id); // it goes back into the pill`}
               Long-press the timer, keep pressing, slide to one and release to run it. With a mouse, hovering opens them
               too. The keyboard: the arrow pointing away from the edge, then the arrows. They stay open after an action
               (Pause becomes Resume).
+            </p>
+          </Example>
+          <Example
+            title="A wheel of orbitals"
+            notify={startMusic}
+            tryLabel="Play some music"
+            code={`pill().electron({
+  label: "Blue Hour",
+  value: "0:42",
+  progress: 42 / 180,
+  orbitals: [previous, play, next, like, addToPlaylist, search, share, stop],
+});`}
+          >
+            <p>
+              Eight don’t fit around it: they make a wheel, turned with a drag along it, the mouse wheel or the arrow keys.
+              How it says there are more past its ends is <code>orbitalsMore</code>, in the settings: the next one peeking
+              out, dots, or a count that turns it a page when pressed. Its page is {MUSIC_PAGE.name}.
             </p>
           </Example>
         </div>
@@ -227,8 +246,10 @@ import { satellites } from "magic-pill/satellites";
               ["`keepElectronsOut` / `electronEnding`", "`false` / `\"join\"`"],
               ["`orbitalsOpenOn`", "`\"press-hover\"` (or `\"press\"`, `\"tap\"`)"],
               ["`orbitalLabels` / `orbitalsStayOpen`", "`true` / `true`"],
+              ["`orbitalsMore`", "`\"peek\"` (or `\"dots\"`, `\"count\"`)"],
               ["`actionsStyle` / `actionsSide` / `actionsOrientation`", "`\"detached\"` / `\"start\"` / `\"auto\"`"],
               ["`actionsWheel` / `nearestToPill`", "`false` / `\"actions\"` (or `\"electrons\"`)"],
+              ["`avoidPills`", "`true`"],
               ["`actionsLabel`", "`\"Page actions\"`"],
             ]}
           />
@@ -237,7 +258,7 @@ import { satellites } from "magic-pill/satellites";
             rows={[
               ["`--mp-duration-split` / `--mp-duration-join`", "The enter and exit durations"],
               ["`--mp-ease-split`", "`bouncy` (or `pop`, `smooth`, any easing)"],
-              ["`--mp-goo` / `--mp-electron-start`", "`12` (`0`: no neck) / `1`"],
+              ["`--mp-goo` / `--mp-electron-start`", "`12` (`0`: no neck) / `0.15` (a droplet)"],
               ["`--mp-electron-gap`", "`--mp-gap`"],
               ["`--mp-orbital-size` / `--mp-orbital-distance` / `--mp-orbital-spread`", "an action's size / `0.875rem` / `auto`"],
               ["`--mp-orbital-stagger` / `--mp-hover-delay` / `--mp-long-press`", "`30ms` / `300ms` / `450ms`"],
