@@ -1,0 +1,135 @@
+name: Prepare a release
+
+# Step 1 of a release: run this workflow (Actions → Prepare a release → Run workflow).
+# It opens the version PR: package.json and the lockfile bumped, the CHANGELOG dated
+# for a stable version, and a first draft of the release notes in
+# .github/release-notes.md, to edit in the PR. Merging the PR is step 2: publish.yml
+# then checks, stages the version on npm and makes the GitHub release.
+# Step 3: approve the staged version with 2FA, the command the run gives.
+#
+# Versions, from 9.4.0-next.2:  next → 9.4.0-next.3,  rc → 9.4.0-rc.1,  stable → 9.4.0.
+# From a stable version, `bump` says which version comes next (9.4.0, minor: 9.5.0-next.1).
+# `version` sets it by hand (e.g. 10.0.0-next.1 while 9.4 is in beta).
+#
+# A PR opened by this workflow's token doesn't start the CI on its own (GitHub doesn't let
+# a workflow's token trigger others), so the last step starts CI and the release checks
+# (publish.yml's dry run, with the Next.js consumer check) on its branch.
+
+on:
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: 'next (a pre-release), rc (a release candidate) or stable'
+        type: choice
+        options: [next, rc, stable]
+        required: true
+      bump:
+        description: 'From a stable version only: which number goes up'
+        type: choice
+        options: [minor, patch, major]
+        default: minor
+      version:
+        description: 'Or the version itself (optional, e.g. 10.0.0-next.1)'
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prepare-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Open the version PR
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the version branch
+      pull-requests: write # open the version PR
+      actions: write # start CI and the release checks on it
+    steps:
+      - name: Only from main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Run this workflow on main (it ran on $GITHUB_REF)"
+          exit 1
+
+      # The history and the tags: the notes compare with the previous release's CHANGELOG.
+      # The credentials stay for the push; this job runs no dependency's code (no install).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Bump the version, date the CHANGELOG, draft the notes
+        id: version
+        env:
+          KIND: ${{ inputs.kind }}
+          BUMP: ${{ inputs.bump }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          latest="$(npm view magic-pill dist-tags.latest 2>/dev/null || true)"
+          version="$(node scripts/release.mjs prepare --kind "$KIND" --bump "$BUMP" --version "$VERSION" --latest "$latest")"
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "::error::v$version is already tagged"
+            exit 1
+          fi
+          if [ -n "$(npm view "magic-pill@$version" version 2>/dev/null || true)" ]; then
+            echo "::error::magic-pill@$version is already on npm"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "branch=chore/magic-pill_release-$version" >> "$GITHUB_OUTPUT"
+
+      - name: Push the version branch
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          BRANCH: ${{ steps.version.outputs.branch }}
+        run: |
+          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
+            echo "::error::$BRANCH already exists: merge or close its PR and delete the branch first"
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git add package.json package-lock.json CHANGELOG.md .github/release-notes.md
+          git commit -m "chore(magic-pill): release $VERSION"
+          git push origin "$BRANCH"
+
+      - name: Open the version PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          BRANCH: ${{ steps.version.outputs.branch }}
+        run: |
+          case "$VERSION" in
+            *-*) tag=next; changelog='Pre-release: the CHANGELOG keeps its Unreleased section.' ;;
+            *) tag=latest; changelog="The CHANGELOG's Unreleased section is now [$VERSION], dated today: add its one-line summary under the heading, like the previous versions'." ;;
+          esac
+          cat > pr-body.md <<EOF
+          Version $VERSION, for npm's \`$tag\` tag.
+
+          - \`package.json\` and the lockfile: $VERSION.
+          - $changelog
+          - **The release notes:** a first draft in \`.github/release-notes.md\`, from the CHANGELOG. Edit it here before merging (the opening line, grouping the entries): it becomes the GitHub release's text.
+
+          **Merging this PR** starts the release (\`publish.yml\`): typecheck, tests, the Next.js consumer check on the tarball, then the version is staged on npm and the GitHub release \`v$VERSION\` is made. The run's summary, and a comment here, give the command to publish it with 2FA (\`npm stage approve …\`).
+
+          CI and the release checks were started on this branch by the workflow that opened this PR; they show in the checks below.
+          EOF
+          gh pr create --base main --head "$BRANCH" --title "chore(magic-pill): release $VERSION" --body-file pr-body.md
+
+      - name: Start CI and the release checks on the branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.version.outputs.branch }}
+        run: |
+          gh workflow run ci.yml --ref "$BRANCH"
+          gh workflow run publish.yml --ref "$BRANCH"
