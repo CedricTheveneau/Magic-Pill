@@ -26,7 +26,7 @@ import { useIsomorphicLayoutEffect } from "../utils/react";
 import { prefersReducedMotion } from "../utils/timing";
 import { VISUALLY_HIDDEN } from "../utils/visuallyHidden";
 import { planSatellites, type Box } from "./layout";
-import { durations, toPixels } from "./measure";
+import { durations, otherPills, toPixels } from "./measure";
 import { Orbitals } from "./Orbitals";
 import { ActionList, useHostActions } from "./Actions";
 import type { SatelliteHost } from "./types";
@@ -144,22 +144,6 @@ const nextTo = (a: Box, b: Box, gap: number) => {
 };
 
 /** What an electron shows: the ring and its value or icon, the value alone, or the app's own. */
-/**
- * The other pills on the screen (a sidebar, a help pill…), for the satellites to keep clear of:
- * the fixed ones that show, not the host, nor what's in it, nor any satellite (inline pills).
- */
-function otherPills(root: HTMLElement): Box[] {
-  const boxes: Box[] = [];
-  for (const element of document.querySelectorAll<HTMLElement>('[data-mp="pill"][data-placement]')) {
-    const { placement, presence } = element.dataset;
-    if (placement === "inline" || placement === "overlay" || presence === "hidden") continue;
-    if (element === root || root.contains(element) || element.contains(root)) continue;
-    const { left, top, width, height } = element.getBoundingClientRect();
-    if (width > 0 && height > 0) boxes.push({ left, top, width, height });
-  }
-  return boxes;
-}
-
 /**
  * The host's box at another size than it has now, from where it is by its placement's alignment
  * (centred, or kept at its start or its end; against its side of the screen across it).
