@@ -129,8 +129,11 @@
       /* Half the one-line pill's height: round ends on a one-line pill, a
          rounded rectangle when it grows taller (a wrapped message, a panel).
          The browser shrinks it while the pill is smaller, so the size
-         animation (morph.ts) keeps the corners right at every frame */
-      border-radius: calc(var(--_mp-rest-size) / 2);
+         animation (morph.ts) keeps the corners right at every frame.
+         --mp-radius makes them smaller: a rounded rectangle at any size (a
+         sidebar, a toolbox). The circle at rest stays a circle (see below) */
+      --_mp-radius: var(--mp-radius, calc(var(--_mp-rest-size) / 2));
+      border-radius: var(--_mp-radius);
       background: var(--_mp-surface);
       color: var(--_mp-on-surface);
       box-shadow: var(--mp-shadow, 0 0.5rem 0.5rem rgb(20 20 20 / 0.45));
@@ -201,6 +204,7 @@
       /* A circle: both axes clamped, whatever the hidden content would need.
          It shrinks once the content has faded out */
       &[data-presence="rest"] {
+        --_mp-radius: calc(var(--_mp-rest-size) / 2);
         inline-size: var(--_mp-rest-size);
         max-inline-size: var(--_mp-rest-size);
         max-block-size: var(--_mp-rest-size);
@@ -306,6 +310,11 @@
         &[data-presence="hidden"] {
           scale: 1;
         }
+      }
+
+      /* An electron and its orbitals are circles whatever --mp-radius says */
+      &:is([data-satellite="electron"], [data-satellite="orbital"]) {
+        --_mp-radius: calc(var(--_mp-rest-size) / 2);
       }
 
       /* An electron's orbitals: small round pills, the size of an action. The
