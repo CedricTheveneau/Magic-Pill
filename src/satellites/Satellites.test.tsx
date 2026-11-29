@@ -2,6 +2,7 @@ import { act, render } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import MagicPill from "../MagicPill/MagicPill";
+import Pill from "../Pill/Pill";
 import { PillNavbar } from "../PillNavbar/PillNavbar";
 import { getStore, pill, resetStores, type ElectronOptions } from "../store/store";
 import { satellites, usePillActions } from "./index";
@@ -528,6 +529,59 @@ describe("an electron's orbitals as a wheel", () => {
     act(() => void document.dispatchEvent(Object.assign(new Event("pointermove"), { clientX: 10, clientY: 10 })));
     advance(1000);
     expect(document.querySelector('[role="menu"]')).not.toBeNull();
+  });
+});
+
+describe("an electron's orbitals and the other pills", () => {
+  // A sidebar pill above the electron, where its orbitals would open
+  const SIDEBAR = { left: 700, top: 540, width: 200, height: 100 };
+
+  beforeEach(() => {
+    resetStores();
+    vi.useFakeTimers();
+    // jsdom has no layout: the navbar, the electron on its right, and the sidebar over them
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const box = (left: number, top: number, width: number, height: number) =>
+        ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
+      const element = this as HTMLElement;
+      if (element.dataset?.placement === "right") return box(SIDEBAR.left, SIDEBAR.top, SIDEBAR.width, SIDEBAR.height);
+      if (element.dataset?.satellite === "electron") return box(728, 672, 72, 72);
+      if (element.dataset?.mp === "pill" && !element.dataset.satellite) return box(200, 672, 500, 72);
+      return box(0, 0, 0, 0);
+    });
+  });
+
+  // The centres of the orbitals that show (jsdom gives them no size: left and top are their centres)
+  const shownCentres = () =>
+    [...document.querySelectorAll<HTMLElement>('[data-satellite="orbital"]')]
+      .filter((orbital) => orbital.style.opacity !== "0")
+      .map((orbital) => ({ x: Number.parseFloat(orbital.style.left), y: Number.parseFloat(orbital.style.top) }));
+  const inSidebar = ({ x, y }: { x: number; y: number }, margin = 0) =>
+    x > SIDEBAR.left - margin && x < SIDEBAR.left + SIDEBAR.width + margin && y > SIDEBAR.top - margin && y < SIDEBAR.top + SIDEBAR.height + margin;
+  const open = (avoidPills: boolean) => {
+    render(
+      <>
+        <App avoidPills={avoidPills} />
+        <Pill placement="right" aria-label="Sidebar">
+          Sidebar
+        </Pill>
+      </>,
+    );
+    start({ label: "Focus timer", href: "/focus", orbitals: [1, 2, 3, 4].map((n) => ({ icon: <span>{n}</span>, label: `Action ${n}` })) });
+    const link = electron()!.querySelector<HTMLElement>('[data-mp="electron"]')!;
+    act(() => void link.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true })));
+    advance(400);
+  };
+
+  it("turn away from them with avoidPills (the default), showing what fits clear of them", () => {
+    open(true);
+    expect(shownCentres().length).toBeGreaterThan(0);
+    expect(shownCentres().some((centre) => inSidebar(centre, 20))).toBe(false);
+  });
+
+  it("may go over them with avoidPills={false}", () => {
+    open(false);
+    expect(shownCentres().some((centre) => inSidebar(centre))).toBe(true);
   });
 });
 
