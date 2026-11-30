@@ -271,7 +271,7 @@ describe("PillDate", () => {
 
     // Assert
     expect(cell("Aujourd'hui")).toBeDefined();
-    expect(cell("mercredi 25 novembre 2026")).toBeDefined();
+    expect(cell("Mercredi 25 novembre 2026")).toBeDefined();
   });
 });
 
