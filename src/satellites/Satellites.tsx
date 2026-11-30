@@ -817,8 +817,10 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         spots.current.delete(entry.electron.id);
         if (ending === "pop") continue; // the stylesheet scales it out
         const { fade, change, exit } = durations(element);
-        if (tucked && !entry.leaving) {
-          // For a notification (or a trip): with the host as it closes, into its centre, where it ends as a circle
+        if (tucked) {
+          // For a notification (or a trip): with the host as it closes, into its centre, where it ends as a circle.
+          // One that ends then too (an upload that ends with a notification): its edge is gone by the time it
+          // gets there, so it shrank on its own, away from the circle, as if it popped
           bud(root, element, "join", 0, Math.max(exit, fade + change), hostCentre());
         } else {
           drop(root, element, "join", fade, exit, hostAt);

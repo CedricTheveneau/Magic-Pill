@@ -7,6 +7,13 @@ import { PillNavbar } from "../PillNavbar/PillNavbar";
 import { getStore, pill, resetStores, type ElectronOptions } from "../store/store";
 import { satellites, usePillActions } from "./index";
 import type { PillActionItem } from "../store/store";
+import { playOrbit } from "../Pill/goo";
+
+// The goo, watched: which way a satellite goes back into the host
+vi.mock("../Pill/goo", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../Pill/goo")>();
+  return { ...actual, playOrbit: vi.fn(actual.playOrbit) };
+});
 
 const FADE = 150;
 const CHANGE = 250;
@@ -110,6 +117,20 @@ describe("the satellites' electrons", () => {
 
     rerender(<App keepElectronsOut />);
     expect(electron()?.dataset.presence).toBe("compact");
+  });
+
+  it("ending as a notification comes, goes into the host's centre with it, as one kept does, not to its edge", () => {
+    render(<App />);
+    const id = start({ label: "Upload", href: "/upload" });
+    vi.mocked(playOrbit).mockClear();
+    act(() => {
+      pill().endElectron(id);
+      pill().notify({ message: "Your file is uploaded" });
+    });
+    const joins = vi.mocked(playOrbit).mock.calls.filter(([, items, kind]) => kind === "close" && items[0]?.element === electron());
+    expect(joins).toHaveLength(1);
+    // Into the centre (a bud from a point), not a droplet into the edge, which is gone by then
+    expect(joins[0][1][0].droplet).toBeFalsy();
   });
 
   it("leaves when it ends, and goes from the page once it has gone", () => {
