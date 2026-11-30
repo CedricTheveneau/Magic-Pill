@@ -411,18 +411,19 @@ describe("an electron's orbitals", () => {
     expect(menu()).toBeNull();
   });
 
-  it("come out from behind the electron and go back in behind it (the electron above them while they're out)", () => {
+  it("come out from behind the electron and go back in behind it, the electron itself under the host", () => {
     render(<App />);
     start(timer());
-    expect(electron()!.style.zIndex).toBe("var(--mp-z-index, 50)");
+    // Under the host: it comes out from behind it and goes back in behind it
+    expect(electron()!.style.zIndex).toBe("calc(var(--mp-z-index, 50) - 1)");
     longPress();
-    expect(electron()!.style.zIndex).toBe("calc(var(--mp-z-index, 50) + 1)");
+    // Its orbitals under it, the whole time (an electron ending from one goes back in behind the host)
+    expect(menu()!.style.zIndex).toBe("calc(var(--mp-z-index, 50) - 2)");
+    expect(electron()!.style.zIndex).toBe("calc(var(--mp-z-index, 50) - 1)");
     act(() => void document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })));
-    // Still above them while they go back in
-    expect(electron()!.style.zIndex).toBe("calc(var(--mp-z-index, 50) + 1)");
     advance(1000);
     expect(menu()).toBeNull();
-    expect(electron()!.style.zIndex).toBe("var(--mp-z-index, 50)");
+    expect(electron()!.style.zIndex).toBe("calc(var(--mp-z-index, 50) - 1)");
   });
 
   it("closes when the electron tucks in", () => {

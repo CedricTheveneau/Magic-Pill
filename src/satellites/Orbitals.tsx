@@ -24,7 +24,8 @@ import { durations, otherPills, toPixels } from "./measure";
 import { hiddenPast, orbitalAt, pastEnd, planOrbit, spotOn, wheelEnd, type Orbit } from "./orbits";
 import type { SatelliteHost } from "./types";
 
-const MENU_STYLE = { position: "fixed", inset: 0, pointerEvents: "none", zIndex: "var(--mp-z-index, 50)" } as CSSProperties;
+// Under their electron (itself under the host): they come out from behind it and go back in behind it
+const MENU_STYLE = { position: "fixed", inset: 0, pointerEvents: "none", zIndex: "calc(var(--mp-z-index, 50) - 2)" } as CSSProperties;
 const ORBITAL_STYLE = { position: "fixed", left: 0, top: 0, margin: 0, pointerEvents: "auto" } as CSSProperties;
 const LABEL_STYLE = { position: "fixed", left: 0, top: 0 } as CSSProperties;
 // A wheel's "more" past each end (orbitalsMore): faded in once the orbitals are out
@@ -447,17 +448,6 @@ export function Orbitals({
       link.removeEventListener("contextmenu", onContextMenu);
     };
   }, [hasItems, tap, host.orbitalsOpenOn, host.placement, electron.id]);
-
-  // Out (until they're back in): the electron above them, so that they come out from behind it and
-  // go back in behind it, instead of over what it shows (still above the goo's necks, under them all)
-  useIsomorphicLayoutEffect(() => {
-    const element = getElement();
-    if (!ring || !element) return;
-    element.style.zIndex = "calc(var(--mp-z-index, 50) + 1)";
-    return () => {
-      element.style.zIndex = "var(--mp-z-index, 50)";
-    };
-  }, [ring !== null]);
 
   // Open: aria-expanded on the electron; a tap away closes them; a mouse leaving them, if hovering opened them
   useEffect(() => {

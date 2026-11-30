@@ -226,9 +226,34 @@ describe("playOrbit, a droplet", () => {
     playOrbit(anchor, [{ element: moving, delay: 0, from: atEdgeOf(anchor, undefined, DROPLET), droplet: true }], "close", { duration: 300 });
     const [[motion]] = calls(moving).filter(([frames]) => "scale" in frames[0]);
     expect(Number(motion[1].scale)).toBeCloseTo(DROPLET);
+    // From where it is (no first keyframe): faded already as the pill closed, it doesn't show again first
     const [[gone]] = calls(content);
-    expect(gone[1]).toMatchObject({ opacity: 0, offset: 0.3 });
+    expect(gone[0]).toMatchObject({ opacity: 0, offset: 0.3 });
+    expect(gone.some((frame: Keyframe) => frame.opacity === 1)).toBe(false);
     const [[fade]] = calls(moving).filter(([frames]) => "opacity" in frames[0]);
     expect(fade.at(-1)).toMatchObject({ opacity: 0 });
+  });
+
+  it("goes under its anchor while it buds and joins, then back to its own level", () => {
+    const { anchor, moving } = pills();
+    anchor.style.zIndex = "50";
+    moving.style.zIndex = "50";
+    vi.useFakeTimers();
+    try {
+      playOrbit(anchor, [{ element: moving, delay: 0, droplet: true }], "open", { duration: 300 });
+      expect(moving.style.zIndex).toBe("49");
+      vi.advanceTimersByTime(300);
+      expect(moving.style.zIndex).toBe("50");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves a pill already under its anchor at its level", () => {
+    const { anchor, moving } = pills();
+    anchor.style.zIndex = "50";
+    moving.style.zIndex = "49";
+    playOrbit(anchor, [{ element: moving, delay: 0, droplet: true }], "close", { duration: 300 });
+    expect(moving.style.zIndex).toBe("49");
   });
 });
