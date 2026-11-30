@@ -77,11 +77,12 @@ export function fitsWith(navbar: HTMLElement, item: Element | null, { unfold = f
  * if it has no navbar that can fold them (`labels="current"`). The
  * satellites ask, to know whether an electron fits next to it.
  */
-export function foldedWidth(pill: HTMLElement): number {
+export function foldedWidth(pill: HTMLElement, { content = false } = {}): number {
   const navbar = pill.querySelector<HTMLElement>('[data-mp="navbar"]');
   if (!navbar || navbar.dataset.labels === "current") return pill.offsetWidth;
   const { copy } = layOutCopy(pill, (copied) => copied.setAttribute("data-folded", ""), true);
-  const width = copy.offsetWidth;
+  // `content`: its content's length, past the pill's largest size if it goes past it
+  const width = content ? Math.max(copy.offsetWidth, copy.scrollWidth + (Number.parseFloat(getComputedStyle(copy).paddingRight) || 0)) : copy.offsetWidth;
   copy.remove();
   return width;
 }
@@ -96,7 +97,9 @@ export function unfoldedWidth(pill: HTMLElement): number | undefined {
   const navbar = pill.querySelector<HTMLElement>('[data-mp="navbar"]');
   if (!navbar || navbar.dataset.labels !== "auto") return undefined;
   const { copy } = layOutCopy(pill, (copied) => copied.removeAttribute("data-folded"), true);
-  const width = copy.offsetWidth;
+  // Its content's length, past the pill's largest size if it goes past it (it would be cut short)
+  const style = getComputedStyle(copy);
+  const width = Math.max(copy.offsetWidth, copy.scrollWidth + (Number.parseFloat(style.paddingRight) || 0));
   copy.remove();
   return width;
 }
@@ -113,11 +116,18 @@ export function openSize(pill: HTMLElement): { width: number; height: number } {
   return size;
 }
 
-/** Whether the navbar ends before the pill's padding does. */
+/**
+ * Whether the navbar ends before the pill's padding does, with what's beside it in the pill too (the
+ * page's actions after a divider): nothing of the pill's content runs past it. The navbar alone used
+ * to be measured against the whole pill, and squeezed by the actions next to it
+ */
 function isInside(navbar: HTMLElement, pill: HTMLElement): boolean {
   const style = getComputedStyle(pill);
   const room = pill.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
-  return navbar.scrollWidth <= room + 1;
+  const beside = [...pill.children].filter((child) => child !== navbar && !child.contains(navbar) && child.getAttribute("data-mp") !== "panel");
+  const others = beside.reduce((sum, child) => sum + (child as HTMLElement).offsetWidth, 0);
+  const gaps = beside.length * (parseFloat(style.columnGap) || 0);
+  return navbar.scrollWidth + others + gaps <= room + 1;
 }
 
 const isHorizontal = (navbar: HTMLElement) => {

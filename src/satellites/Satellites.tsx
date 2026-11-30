@@ -119,10 +119,12 @@ const mainRoom = (vertical: boolean, offset: number) =>
 
 /**
  * The length of the page's actions inside the pill when they must be cut
- * short to leave it `room` (undefined: all of them fit). `least`: how short
- * the host gets with its navbar's labels folded.
+ * short to leave it `room` (undefined: all of them fit). `length`: how long
+ * the host is, its actions as they are now, with its navbar's current page's
+ * label open when it folds by itself: the navbar keeps its room first, and
+ * the actions show what fits, the rest in their wheel.
  */
-function insideWheelLength(track: HTMLElement, root: HTMLElement, vertical: boolean, room: number, least?: number): number | undefined {
+function insideWheelLength(track: HTMLElement, root: HTMLElement, vertical: boolean, room: number, length?: number, folded?: number): number | undefined {
   const actions = [...track.children] as HTMLElement[];
   if (actions.length < 2) return undefined;
   const along = (element: HTMLElement) => (vertical ? element.offsetTop : element.offsetLeft);
@@ -130,9 +132,11 @@ function insideWheelLength(track: HTMLElement, root: HTMLElement, vertical: bool
   const step = Math.abs(along(actions[1]) - along(actions[0]));
   const all = action + (actions.length - 1) * step;
   const now = vertical ? track.clientHeight : track.clientWidth;
-  const host = vertical ? root.offsetHeight : Math.min(root.offsetWidth, least ?? Infinity);
-  // What the pill holds besides them, and what that leaves them
-  const left = room - (host - now);
+  // What the pill holds besides them, and what that leaves them: not even one action beside the navbar
+  // with its label open, it folds (`folded`: the host's length so)
+  const leftWith = (host: number) => room - (host - now);
+  const open = vertical ? root.offsetHeight : (length ?? root.offsetWidth);
+  const left = !vertical && folded !== undefined && leftWith(open) < action ? leftWith(Math.min(open, folded)) : leftWith(open);
   if (left >= all - 0.5 || step <= 0) return undefined;
   const fit = Math.max(1, Math.min(actions.length, 1 + Math.floor((left - action) / step)));
   return action + (fit - 1) * step;
@@ -464,7 +468,11 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
     if (animate && host.actionsStyle === "inside") {
       const track = root.querySelector<HTMLElement>('[data-mp="actions"][data-inside]');
       if (track) {
-        const length = host.actionsWheel ? insideWheelLength(track, root, vertical, mainRoom(vertical, offset) - layout.reserve, hostMin.current) : undefined;
+        // (the navbar first: the host with its label open, if it folds by itself; else as short as it gets)
+        const hostLength = hostOpen.current ?? (hostMin.current !== undefined ? Math.min(root.offsetWidth, hostMin.current) : undefined);
+        const length = host.actionsWheel
+          ? insideWheelLength(track, root, vertical, mainRoom(vertical, offset) - layout.reserve, hostLength, vertical ? undefined : foldedWidth(root, { content: true }))
+          : undefined;
         if (length === undefined) {
           track.removeAttribute("data-wheel");
           track.style.removeProperty("--_mp-wheel-length");
