@@ -699,7 +699,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         } else if (moving && (was === "compact" || was === "rest") && Number.isFinite(from.left) && Number.isFinite(from.top)) {
           // A little further (the host resizing), or resized where they are: they slide there, at their
           // old size growing (or shrinking) to the new one on the way, so both their edges move together
-          if (withHost && placedLast && moving) {
+          if (withHost && placedLast) {
             atomElement.animate(
               [
                 { width: `${placedLast.width}px`, height: `${placedLast.height}px` },
