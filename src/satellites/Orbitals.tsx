@@ -24,7 +24,8 @@ import { durations, otherPills, toPixels } from "./measure";
 import { hiddenPast, orbitalAt, pastEnd, planOrbit, spotOn, wheelEnd, type Orbit } from "./orbits";
 import type { SatelliteHost } from "./types";
 
-const MENU_STYLE = { position: "fixed", inset: 0, pointerEvents: "none", zIndex: "var(--mp-z-index, 50)" } as CSSProperties;
+// Under their electron (itself under the host): they come out from behind it and go back in behind it
+const MENU_STYLE = { position: "fixed", inset: 0, pointerEvents: "none", zIndex: "calc(var(--mp-z-index, 50) - 2)" } as CSSProperties;
 const ORBITAL_STYLE = { position: "fixed", left: 0, top: 0, margin: 0, pointerEvents: "auto" } as CSSProperties;
 const LABEL_STYLE = { position: "fixed", left: 0, top: 0 } as CSSProperties;
 // A wheel's "more" past each end (orbitalsMore): faded in once the orbitals are out
@@ -448,17 +449,6 @@ export function Orbitals({
     };
   }, [hasItems, tap, host.orbitalsOpenOn, host.placement, electron.id]);
 
-  // Out (until they're back in): the electron above them, so that they come out from behind it and
-  // go back in behind it, instead of over what it shows (still above the goo's necks, under them all)
-  useIsomorphicLayoutEffect(() => {
-    const element = getElement();
-    if (!ring || !element) return;
-    element.style.zIndex = "calc(var(--mp-z-index, 50) + 1)";
-    return () => {
-      element.style.zIndex = "var(--mp-z-index, 50)";
-    };
-  }, [ring !== null]);
-
   // Open: aria-expanded on the electron; a tap away closes them; a mouse leaving them, if hovering opened them
   useEffect(() => {
     const link = getElement()?.querySelector<HTMLElement>('[data-mp="electron"]');
@@ -641,7 +631,7 @@ export function Orbitals({
             data-satellite="orbital"
             data-index={index}
             data-hot={hot === index ? "" : undefined}
-            style={ORBITAL_STYLE}
+            style={host.tokens ? { ...host.tokens, ...ORBITAL_STYLE } : ORBITAL_STYLE}
             onPointerEnter={(event) => {
               // Still on its way out of the electron (it starts under the pointer): not yet
               const moving = (event.currentTarget as HTMLElement).getAnimations?.().some((animation) => animation.id === SPLIT && animation.playState === "running");
@@ -693,7 +683,7 @@ export function Orbitals({
             presence="compact"
             data-satellite="orbital-more"
             data-end={end}
-            style={MARKER_STYLE}
+            style={host.tokens ? { ...host.tokens, ...MARKER_STYLE } : MARKER_STYLE}
           >
             {/* The arrow keys turn the wheel for the keyboard: a pointer's shortcut */}
             <button type="button" tabIndex={-1} aria-hidden="true" onClick={() => turnPage(end)}>
@@ -712,7 +702,7 @@ export function Orbitals({
           presence="compact"
           aria-hidden="true"
           data-satellite="orbital-label"
-          style={LABEL_STYLE}
+          style={host.tokens ? { ...host.tokens, ...LABEL_STYLE } : LABEL_STYLE}
         >
           {items[hot].label}
         </Pill>

@@ -9,6 +9,7 @@ import { getStore, pill, resetStores, type NotifyInput } from "../store/store";
 import { usePillQueue } from "../store/usePillQueue";
 import { resetInputModality } from "../utils/inputModality";
 import CheckIcon from "../icons/CheckIcon";
+import type { PillSatellites, SatelliteHost } from "../satellites/types";
 import HelpIcon from "../icons/HelpIcon";
 
 // The stylesheet's default timings, which the host falls back to in jsdom
@@ -869,5 +870,30 @@ describe("MagicPill", () => {
     expect(screen.getByRole("status").textContent).toBe(`${first} +1`);
     act(() => getStore("main").clear());
     expect(screen.getByRole("status").textContent).toBe("empty");
+  });
+});
+
+describe("the page's actions' wheel", () => {
+  beforeEach(() => resetStores());
+
+  it("is on by default in the pill (the navbar keeps its room), off in a pill of their own, and the app's say wins", () => {
+    // Arrange: satellites that only report what the host asks of them
+    const seen: boolean[] = [];
+    const Layer = ({ host }: { host: SatelliteHost }) => {
+      seen.push(host.actionsWheel);
+      return null;
+    };
+    const satellites: PillSatellites = { Layer, Inside: () => null };
+    const last = () => seen[seen.length - 1];
+
+    // Act + Assert
+    const { rerender } = render(<MagicPill satellites={satellites} actionsStyle="inside" />);
+    expect(last()).toBe(true);
+    rerender(<MagicPill satellites={satellites} actionsStyle="detached" />);
+    expect(last()).toBe(false);
+    rerender(<MagicPill satellites={satellites} actionsStyle="inside" actionsWheel={false} />);
+    expect(last()).toBe(false);
+    rerender(<MagicPill satellites={satellites} actionsStyle="detached" actionsWheel />);
+    expect(last()).toBe(true);
   });
 });

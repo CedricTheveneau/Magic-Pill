@@ -36,7 +36,7 @@ const CHOICES = [
   { key: "actionsStyle", legend: "The page's actions", prop: "actionsStyle", options: [["detached", "A pill of their own"], ["inside", "In the pill"]] },
   { key: "actionsSide", legend: "Their side", prop: "actionsSide", options: [["start", "Start"], ["end", "End"], ["beside", "Beside"]] },
   { key: "actionsOrientation", legend: "Their orientation", prop: "actionsOrientation", options: [["auto", "Automatic"], ["horizontal", "Horizontal"], ["vertical", "Vertical"]] },
-  { key: "actionsWheel", legend: "Short of room", prop: "actionsWheel", options: yesNo("What fits shows, the rest in a wheel", "They turn across") },
+  { key: "actionsWheel", legend: "Short of room", prop: "actionsWheel", options: [["auto", "Automatic (in the pill, a wheel)"], [true, "What fits shows, the rest in a wheel"], [false, "They turn across"]] },
   { key: "nearestToPill", legend: "Nearer the pill", prop: "nearestToPill", options: [["actions", "The actions"], ["electrons", "The electrons"]] },
   { key: "avoidPills", legend: "Other pills on the screen", prop: "avoidPills", options: yesNo("They keep clear of them", "They may cover them") },
   { key: "labels", legend: "The navbar's labels", prop: "labels (PillNavbar)", options: [["auto", "Automatic"], ["current", "The current page's"], ["closed", "None"]] },
@@ -248,7 +248,7 @@ import { satellites } from "magic-pill/satellites";
               ["`orbitalLabels` / `orbitalsStayOpen`", "`true` / `true`"],
               ["`orbitalsMore`", "`\"peek\"` (or `\"dots\"`, `\"count\"`)"],
               ["`actionsStyle` / `actionsSide` / `actionsOrientation`", "`\"detached\"` / `\"start\"` / `\"auto\"`"],
-              ["`actionsWheel` / `nearestToPill`", "`false` / `\"actions\"` (or `\"electrons\"`)"],
+              ["`actionsWheel` / `nearestToPill`", "`true` in the pill, `false` on its own / `\"actions\"` (or `\"electrons\"`)"],
               ["`avoidPills`", "`true`"],
               ["`actionsLabel`", "`\"Page actions\"`"],
             ]}

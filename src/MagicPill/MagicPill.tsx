@@ -136,7 +136,8 @@ export interface MagicPillProps
   /**
    * Short of room, the page's actions show what fits and turn the rest in a
    * wheel (a mouse wheel, a drag, the arrow keys), instead of turning across.
-   * Default false (beta).
+   * Default: true in the pill (`actionsStyle="inside"`: the navbar keeps its
+   * room), false in a pill of their own (beta).
    */
   actionsWheel?: boolean;
   /** On a side they share, the page's actions are nearer the pill (default), or the electrons (beta). */
@@ -257,7 +258,7 @@ const MagicPill = forwardRef<HTMLElement, MagicPillProps>(function MagicPill(
     actionsStyle = "detached",
     actionsSide = "start",
     actionsOrientation = "auto",
-    actionsWheel = false,
+    actionsWheel: actionsWheelProp,
     nearestToPill = "actions",
     avoidPills = true,
     actionsLabel = "Page actions",
@@ -476,6 +477,7 @@ const MagicPill = forwardRef<HTMLElement, MagicPillProps>(function MagicPill(
     };
 
   // What the satellites see of the host (magic-pill/satellites)
+  // (its satellites take the tokens set in its style)
   const satelliteHost: SatelliteHost | undefined = satellites
     ? {
         name,
@@ -493,6 +495,7 @@ const MagicPill = forwardRef<HTMLElement, MagicPillProps>(function MagicPill(
         linkComponent,
         variant,
         theme: rest.theme,
+        tokens: hostTokens(rest.style),
         electronSide,
         electronLine,
         keepElectronsOut,
@@ -505,7 +508,8 @@ const MagicPill = forwardRef<HTMLElement, MagicPillProps>(function MagicPill(
         actionsStyle,
         actionsSide,
         actionsOrientation,
-        actionsWheel,
+        // In the pill, a wheel unless the app says otherwise: the navbar keeps its room
+        actionsWheel: actionsWheelProp ?? actionsStyle === "inside",
         nearestToPill,
         avoidPills,
         actionsLabel,
@@ -631,5 +635,13 @@ const MagicPill = forwardRef<HTMLElement, MagicPillProps>(function MagicPill(
     </>
   );
 });
+
+
+/** The tokens (`--mp-*`) in a style, for the satellites: undefined when there are none. */
+function hostTokens(style: CSSProperties | undefined): CSSProperties | undefined {
+  if (!style) return undefined;
+  const entries = Object.entries(style).filter(([name]) => name.startsWith("--mp-"));
+  return entries.length > 0 ? (Object.fromEntries(entries) as CSSProperties) : undefined;
+}
 
 export default MagicPill;

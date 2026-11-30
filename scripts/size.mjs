@@ -66,8 +66,9 @@ const PROBES = [
     // 13.88 kB with the exit played by script, 14.23 kB with placement changes through the circle,
     // 14.62 kB with notifications in rows, 16.33 kB with cards and the flag, 18.48 kB with the goo,
     // 18.88 kB with the electrons' part of the store and the host, 19.11 kB with the page's actions' part,
-    // 19.33 kB with the goo's overlay bounded to its two pills
-    budget: 19.5 * KB,
+    // 19.33 kB with the goo's overlay bounded to its two pills, 19.50 kB with --mp-radius,
+    // 19.51 kB with the modal taking the focus itself (no ring on its first button)
+    budget: 19.75 * KB,
   },
   {
     name: "Everything",
@@ -124,8 +125,12 @@ const PROBES = [
     // faded, dots, or a count that turns the wheel),
     // 30.46 kB with the host keeping its room and spot through a trip (planned open, on copies), the
     // droplet out of the pill and back, the satellites collapsing to move with the group, and their
-    // new spots through the pill when the screen changes
-    budget: 30.75 * KB,
+    // new spots through the pill when the screen changes,
+    // 30.87 kB with satellites joining behind the pill, the ending electron tucking in with a
+    // notification, rows told from the host's edge, and the page's actions resizing where they are,
+    // 31.25 kB with planning from the host open or folded, the host's tokens, and the actions in the
+    // pill leaving the navbar its room
+    budget: 31.75 * KB,
   },
 ];
 const STYLESHEETS = [

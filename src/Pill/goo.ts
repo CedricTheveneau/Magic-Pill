@@ -157,6 +157,18 @@ let overlays = 0;
 
 const SVG = "http://www.w3.org/2000/svg";
 
+/**
+ * The z-index a pill is drawn at: its own, or the one of the nearest element around it that has one
+ * (an orbital's menu). 50 (the library's default) when none says.
+ */
+function stackLevel(element: HTMLElement): number {
+  for (let node: HTMLElement | null = element; node; node = node.parentElement) {
+    const level = Number.parseInt(getComputedStyle(node).zIndex, 10);
+    if (Number.isFinite(level)) return level;
+  }
+  return 50;
+}
+
 /** The overlay: a filter (blur, threshold, the anchor's inside cut out, a fill, a shadow) and two shapes. */
 function createOverlay(zIndex: number, color: string, shadow: Shadow | null) {
   const id = `mp-goo-${++overlays}`;
@@ -482,6 +494,24 @@ export function playOrbit(electron: HTMLElement, items: BudItem[], kind: "open" 
   const cy = centre.top + centre.height / 2;
   const longest = Math.max(...items.map(({ delay }) => delay)) + timing.duration;
 
+  // Under the anchor the whole way: it comes out from behind it and goes back in behind it, never
+  // drawn over it (an electron out of the one next to it: both at the same level otherwise)
+  const anchorLevel = stackLevel(electron);
+  const lowered: [HTMLElement, string][] = [];
+  for (const { element } of items) {
+    if (stackLevel(element) < anchorLevel) continue;
+    lowered.push([element, element.style.zIndex]);
+    element.style.zIndex = String(anchorLevel - 1);
+  }
+  let restored = false;
+  const restore = () => {
+    if (restored) return;
+    restored = true;
+    clearTimeout(timer);
+    for (const [element, zIndex] of lowered) element.style.zIndex = zIndex;
+  };
+  const timer = lowered.length > 0 ? setTimeout(restore, longest) : undefined;
+
   // Each one from inside the anchor, small and see-through, to its spot (or back)
   for (const { element, delay, shown = 1, from = atPoint(cx, cy), droplet = false, opaque = droplet } of items) {
     if (shown <= 0) continue;
@@ -511,14 +541,16 @@ export function playOrbit(electron: HTMLElement, items: BudItem[], kind: "open" 
       element.animate([{ opacity: shown }, { opacity: shown, offset: 0.85 }, { opacity: 0 }], { ...options, easing: "linear" });
     }
     if (droplet) {
-      // Its content once it's grown to its size; going back, gone before it shrinks
-      const content = kind === "open" ? [{ opacity: 0 }, { opacity: 0, offset: 0.7 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0, offset: 0.3 }, { opacity: 0 }];
+      // Its content once it's grown to its size; going back, gone before it shrinks, from where it
+      // is (no first keyframe): faded already as the pill closed, it doesn't show again first
+      const content = kind === "open" ? [{ opacity: 0 }, { opacity: 0, offset: 0.7 }, { opacity: 1 }] : [{ opacity: 0, offset: 0.3 }, { opacity: 0 }];
       for (const child of element.children) (child as HTMLElement).animate(content, { ...options, easing: "linear" });
     }
   }
   const stop = playNecks([electron, ...items.filter(({ shown = 1 }) => shown > 0).map(({ element }) => element)], longest);
   const stopAll = () => {
     stop();
+    restore();
     for (const { element } of items) if (budding.get(element) === stopAll) budding.delete(element);
   };
   for (const { element } of items) budding.set(element, stopAll);
@@ -543,7 +575,9 @@ export function playNecks(pills: HTMLElement[], duration: number): () => void {
   const root = document.createElement("div");
   root.setAttribute("data-mp", "goo");
   root.setAttribute("aria-hidden", "true");
-  root.style.cssText = `position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:${(Number.parseInt(style.zIndex, 10) || 50) - 1};`;
+  // Under every pill it joins (an electron is under its host, its orbitals under it)
+  const level = Math.min(...pills.map(stackLevel)) - 1;
+  root.style.cssText = `position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:${level};`;
   const svg = document.createElementNS(SVG, "svg");
   svg.setAttribute("width", "0");
   svg.setAttribute("height", "0");

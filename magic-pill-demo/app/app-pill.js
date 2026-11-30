@@ -49,7 +49,7 @@ export function AppPill() {
       actionsStyle={electron.actionsStyle}
       actionsSide={electron.actionsSide}
       actionsOrientation={electron.actionsOrientation}
-      actionsWheel={electron.actionsWheel}
+      actionsWheel={electron.actionsWheel === "auto" ? undefined : electron.actionsWheel}
       nearestToPill={electron.nearestToPill}
       avoidPills={electron.avoidPills}
       orbitalsMore={electron.orbitalsMore}
