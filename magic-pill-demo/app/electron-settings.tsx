@@ -21,7 +21,8 @@ export interface ElectronSettings {
   actionsStyle: NonNullable<MagicPillProps["actionsStyle"]>;
   actionsSide: NonNullable<MagicPillProps["actionsSide"]>;
   actionsOrientation: NonNullable<MagicPillProps["actionsOrientation"]>;
-  actionsWheel: boolean;
+  /** "auto": the library's default (a wheel in the pill, turning across in a pill of their own) */
+  actionsWheel: "auto" | boolean;
   nearestToPill: NonNullable<MagicPillProps["nearestToPill"]>;
   avoidPills: boolean;
   orbitalsMore: NonNullable<MagicPillProps["orbitalsMore"]>;
@@ -42,7 +43,7 @@ export const ELECTRON_DEFAULTS: ElectronSettings = {
   actionsStyle: "detached",
   actionsSide: "start",
   actionsOrientation: "auto",
-  actionsWheel: false,
+  actionsWheel: "auto",
   nearestToPill: "actions",
   avoidPills: true,
   orbitalsMore: "peek",
