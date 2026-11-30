@@ -1,3 +1,4 @@
+import type React from "react";
 import { act, render } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -131,6 +132,18 @@ describe("the satellites' electrons", () => {
     expect(joins).toHaveLength(1);
     // Into the centre (a bud from a point), not a droplet into the edge, which is gone by then
     expect(joins[0][1][0].droplet).toBeFalsy();
+  });
+
+  it("takes the tokens set in the host's style (the adaptive glass, the light following the pointer…)", () => {
+    render(<App style={{ "--mp-adaptive": 1, "--mp-light-follow": 1, color: "red" } as React.CSSProperties} />);
+    start({ label: "Focus timer", href: "/focus" });
+    const style = electron()!.style;
+    expect(style.getPropertyValue("--mp-adaptive")).toBe("1");
+    expect(style.getPropertyValue("--mp-light-follow")).toBe("1");
+    // Only the tokens: the rest of the host's style is its own
+    expect(style.color).toBe("");
+    // Still placed by the satellites
+    expect(style.position).toBe("fixed");
   });
 
   it("leaves when it ends, and goes from the page once it has gone", () => {

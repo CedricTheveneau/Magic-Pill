@@ -476,6 +476,7 @@ const MagicPill = forwardRef<HTMLElement, MagicPillProps>(function MagicPill(
     };
 
   // What the satellites see of the host (magic-pill/satellites)
+  // (its satellites take the tokens set in its style)
   const satelliteHost: SatelliteHost | undefined = satellites
     ? {
         name,
@@ -493,6 +494,7 @@ const MagicPill = forwardRef<HTMLElement, MagicPillProps>(function MagicPill(
         linkComponent,
         variant,
         theme: rest.theme,
+        tokens: hostTokens(rest.style),
         electronSide,
         electronLine,
         keepElectronsOut,
@@ -631,5 +633,13 @@ const MagicPill = forwardRef<HTMLElement, MagicPillProps>(function MagicPill(
     </>
   );
 });
+
+
+/** The tokens (`--mp-*`) in a style, for the satellites: undefined when there are none. */
+function hostTokens(style: CSSProperties | undefined): CSSProperties | undefined {
+  if (!style) return undefined;
+  const entries = Object.entries(style).filter(([name]) => name.startsWith("--mp-"));
+  return entries.length > 0 ? (Object.fromEntries(entries) as CSSProperties) : undefined;
+}
 
 export default MagicPill;
