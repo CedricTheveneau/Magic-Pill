@@ -7,6 +7,15 @@ import css from "./styles.css?raw";
 describe("styles.css", () => {
   const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, "");
 
+  it("keeps the keyboard focus rings of actions, electrons and orbitals over an app's own global rule, in --mp-focus-ring", () => {
+    // Assert: important, so an unlayered `:focus-visible { outline: … }` doesn't replace them
+    for (const item of ["action", "orbital", "electron"]) {
+      const rule = new RegExp(`\\[data-mp="${item}"\\]:focus-visible\\s*{([^}]*)}`).exec(withoutComments)?.[1] ?? "";
+      expect(rule).toMatch(/outline:[^;]*var\(--mp-focus-ring[^;]*!important/);
+      expect(rule).toMatch(/outline-offset:[^;]*!important/);
+    }
+  });
+
   it("loads nothing from the network: no @import, no url() (L10, R12)", () => {
     // Assert
     expect(withoutComments).not.toMatch(/@import/);

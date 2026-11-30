@@ -661,6 +661,7 @@ An `<img>` keeps its file's colours: `currentColor` only reaches inline SVGs and
 | `--mp-card-width` | `12.5rem`: a sidebar's notification card, at the least (it keeps the sidebar's width if that's wider) |
 | `--mp-radius` | Half the one-line pill's height: the pill's corners. Smaller makes a rounded rectangle at any size (a sidebar, a toolbox); a pill closed to a circle, an electron and its orbitals stay round |
 | `--mp-radius-panel` / `--mp-shadow` | `2.5rem` / a soft drop shadow |
+| `--mp-focus-ring` | The keyboard focus ring's colour on the pill's actions, an electron and its orbitals: the text's colour by default. Drawn by the stylesheet even over an app's own global `:focus-visible` rule, which would draw it outside the item, where the pill hides it |
 | `--mp-offset` / `--mp-z-index` | `1.5rem` from the viewport edges (plus safe areas) / `50` |
 | `--mp-backdrop` / `--mp-backdrop-blur` | the overlay's backdrop: `rgb(20 20 20 / 0.4)` / no blur |
 | `--mp-duration-enter` / `--mp-duration-change` / `--mp-duration-exit` | `500ms` / `250ms` / `300ms` |
