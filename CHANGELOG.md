@@ -15,7 +15,7 @@
 - The split's tokens, for a sidebar's flag: `--mp-duration-split` and `--mp-duration-join` (the enter and exit durations by default), `--mp-ease-split` (`bouncy`, the default, `pop`, `smooth` or any CSS easing), `--mp-goo` (`12`; `0` for no neck) and `--mp-electron-start` (`0.15`, a droplet)
 
 ### Fixed
-- A pill whose content changes size while it resizes (a navbar folding its labels for the room it has, once a panel has closed) gets to its size smoothly, instead of jumping to it as the animation ends
+- A pill closing its panel goes to its size in one motion when its navbar folds its labels for the room it has: it shrank, then jumped as the labels folded. The navbar decides as the pill's presence changes, and the pill measures where it's going as it ends up (on a copy with no transitions); if its content still changes size meanwhile (a label opening under the pointer), it gets there smoothly instead of jumping
 - Opening an electron's orbitals no longer stutters: each orbital's goo ran an SVG filter over the whole screen; it now only covers the two pills it joins (60 frames a second where it fell to about 30, with frames of up to 180 ms)
 - Two electrons given an empty `id` are two electrons, instead of one flickering between them
 - The page's actions grow away from the pill when an action's label opens on hover, instead of over it

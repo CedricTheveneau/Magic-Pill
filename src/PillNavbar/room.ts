@@ -8,6 +8,8 @@
 // the pill has no room for it, e.g. next to an electron).
 import { useEffect, type RefObject } from "react";
 
+import { useIsomorphicLayoutEffect } from "../utils/react";
+
 const ACTION = '[data-mp="action"]';
 
 /** Which labels a navbar shows at rest. */
@@ -22,6 +24,7 @@ function layOutCopy(
   pill: HTMLElement,
   prepare: (navbar: HTMLElement) => void = () => {},
   free = false,
+  presence?: string,
 ): { copy: HTMLElement; navbar: HTMLElement | null } {
   const copy = pill.cloneNode(false) as HTMLElement;
   // On a side, the property is the ladder's (Pill/zone.ts), not the satellites'
@@ -30,6 +33,8 @@ function layOutCopy(
   // Measured open: closed to a circle (on its way to another placement), the pill has no room, and a
   // label folded then would still be folded when it opens again, unfolding once it has (a jump)
   if (copy.dataset.presence === "rest" || copy.dataset.presence === "hidden") copy.dataset.presence = "compact";
+  // At the presence it's going to, if asked (it may still show the last one's)
+  if (presence !== undefined && presence !== "rest" && presence !== "hidden") copy.dataset.presence = presence;
   for (const child of pill.children) {
     if (child.getAttribute("data-mp") !== "panel") copy.append(child.cloneNode(true));
   }
@@ -59,14 +64,19 @@ function layOutCopy(
  * even if it's folded). Laid out on a copy, removed before anything is
  * painted: the labels on screen may be moving, and the app's own styles count.
  */
-export function fitsWith(navbar: HTMLElement, item: Element | null, { unfold = false } = {}): boolean {
+export function fitsWith(navbar: HTMLElement, item: Element | null, { unfold = false, presence }: { unfold?: boolean; presence?: string } = {}): boolean {
   const pill = navbar.closest<HTMLElement>('[data-mp="pill"]');
   if (!pill) return true;
   const index = item ? [...navbar.querySelectorAll(ACTION)].indexOf(item) : -1;
-  const { copy, navbar: copied } = layOutCopy(pill, (laidOut) => {
-    if (unfold) laidOut.removeAttribute("data-folded");
-    if (index >= 0) laidOut.querySelectorAll(ACTION)[index]?.setAttribute("data-expanded", "");
-  });
+  const { copy, navbar: copied } = layOutCopy(
+    pill,
+    (laidOut) => {
+      if (unfold) laidOut.removeAttribute("data-folded");
+      if (index >= 0) laidOut.querySelectorAll(ACTION)[index]?.setAttribute("data-expanded", "");
+    },
+    false,
+    presence,
+  );
   const fits = !copied || isInside(copied, copy);
   copy.remove();
   return fits;
@@ -115,7 +125,18 @@ const isHorizontal = (navbar: HTMLElement) => {
  * the keyboard) has no room for its label next to the open ones, and
  * `data-folded` while the current page's label folds at rest (`labels`).
  */
-export function useRoom(ref: RefObject<HTMLElement | null>, labels: NavLabels = "auto") {
+export function useRoom(ref: RefObject<HTMLElement | null>, labels: NavLabels = "auto", presence?: string) {
+  // As the pill's presence changes (a panel closing): folded or not at once, in the same commit,
+  // before the pill (a parent: its layout effects come after) measures the size it's going to.
+  // Decided a frame later, the label folded once the pill had got there, which then jumped (or,
+  // settling, took a second step)
+  useIsomorphicLayoutEffect(() => {
+    const navbar = ref.current;
+    if (!navbar || labels !== "auto" || presence === undefined) return;
+    if (isHorizontal(navbar) && !fitsWith(navbar, null, { unfold: true, presence })) navbar.setAttribute("data-folded", "");
+    else navbar.removeAttribute("data-folded");
+  }, [presence]);
+
   useEffect(() => {
     const navbar = ref.current;
     if (!navbar) return;
