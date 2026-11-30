@@ -977,7 +977,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
             presence={presence}
             data-satellite="electron"
             data-ending={leaving && ending === "pop" ? "pop" : undefined}
-            style={ELECTRON_STYLE}
+            style={host.tokens ? { ...host.tokens, ...ELECTRON_STYLE } : ELECTRON_STYLE}
           >
             <ElectronBody electron={electron} host={host} />
           </Pill>
@@ -998,7 +998,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
           role="group"
           aria-label={host.actionsLabel}
           data-satellite="actions"
-          style={ELECTRON_STYLE}
+          style={host.tokens ? { ...host.tokens, ...ELECTRON_STYLE } : ELECTRON_STYLE}
         >
           <ActionList items={shownActions} host={host} wheel={wheelLength} />
         </Pill>

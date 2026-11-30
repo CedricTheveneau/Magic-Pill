@@ -631,7 +631,7 @@ export function Orbitals({
             data-satellite="orbital"
             data-index={index}
             data-hot={hot === index ? "" : undefined}
-            style={ORBITAL_STYLE}
+            style={host.tokens ? { ...host.tokens, ...ORBITAL_STYLE } : ORBITAL_STYLE}
             onPointerEnter={(event) => {
               // Still on its way out of the electron (it starts under the pointer): not yet
               const moving = (event.currentTarget as HTMLElement).getAnimations?.().some((animation) => animation.id === SPLIT && animation.playState === "running");
@@ -683,7 +683,7 @@ export function Orbitals({
             presence="compact"
             data-satellite="orbital-more"
             data-end={end}
-            style={MARKER_STYLE}
+            style={host.tokens ? { ...host.tokens, ...MARKER_STYLE } : MARKER_STYLE}
           >
             {/* The arrow keys turn the wheel for the keyboard: a pointer's shortcut */}
             <button type="button" tabIndex={-1} aria-hidden="true" onClick={() => turnPage(end)}>
@@ -702,7 +702,7 @@ export function Orbitals({
           presence="compact"
           aria-hidden="true"
           data-satellite="orbital-label"
-          style={LABEL_STYLE}
+          style={host.tokens ? { ...host.tokens, ...LABEL_STYLE } : LABEL_STYLE}
         >
           {items[hot].label}
         </Pill>
