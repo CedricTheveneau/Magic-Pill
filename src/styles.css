@@ -661,9 +661,13 @@
         --_mp-action-rim: var(--mp-close-rim, color-mix(in srgb, var(--_mp-on-surface) 48%, transparent));
       }
 
+      /* Keyboard focus rings (--mp-focus-ring: their colour). Important, so an
+         app's own global :focus-visible rule (unlayered, so it would win)
+         doesn't replace them: drawn in its colour outside the item, the ring
+         was the pill's colour or clipped by it (an electron's, in the demo) */
       & [data-mp="action"]:focus-visible {
-        outline: 2px solid var(--_mp-on-surface);
-        outline-offset: 2px;
+        outline: 2px solid var(--mp-focus-ring, var(--_mp-on-surface)) !important;
+        outline-offset: 2px !important;
       }
 
       /* An electron: all of the circle is a link back to where it came from.
@@ -715,13 +719,13 @@
       }
 
       & [data-mp="orbital"]:focus-visible {
-        outline: 2px solid currentColor;
-        outline-offset: -4px;
+        outline: 2px solid var(--mp-focus-ring, currentColor) !important;
+        outline-offset: -4px !important;
       }
 
       & [data-mp="electron"]:focus-visible {
-        outline: 2px solid var(--_mp-on-surface);
-        outline-offset: -5px;
+        outline: 2px solid var(--mp-focus-ring, var(--_mp-on-surface)) !important;
+        outline-offset: -5px !important;
       }
 
       & [data-mp="electron-value"] {
