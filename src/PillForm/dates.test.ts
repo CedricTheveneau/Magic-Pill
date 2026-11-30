@@ -96,7 +96,7 @@ describe("values", () => {
 
   it.each([
     ["date", "2026-12-24", "December 24, 2026", "24 décembre 2026"],
-    ["month", "2026-12", "December 2026", "décembre 2026"],
+    ["month", "2026-12", "December 2026", "Décembre 2026"],
     ["time", "19:30", "7:30 PM", "19:30"],
     ["datetime-local", "2026-12-24T19:30", "Dec 24, 2026, 7:30 PM", "24 déc. 2026, 19:30"],
   ] as [DateType, string, string, string][])("of a %s are written as they are there", (type, value, english, french) => {
@@ -106,6 +106,13 @@ describe("values", () => {
     // Assert
     expect(plain(formatValue(value, type, "en-US"))).toBe(english);
     expect(plain(formatValue(value, type, "fr-FR"))).toBe(french);
+  });
+
+  it("start with a capital where the language writes its days and months in lowercase", () => {
+    // Assert
+    expect(formatValue("2026-12-24", "date", "fr-FR", { dateStyle: "full" })).toBe("Jeudi 24 décembre 2026");
+    expect(formatValue("2026-12-01", "date", "fr-FR", { month: "short" })).toBe("Déc.");
+    expect(formatValue("2026-12-24", "date", "fr-FR", { weekday: "long" })).toBe("Jeudi");
   });
 
   it("of a week are written as its days, and any of them as asked", () => {
