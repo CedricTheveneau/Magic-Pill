@@ -482,6 +482,26 @@ describe("Pill", () => {
       expect(pill().dataset.presence).toBe("compact");
     });
 
+    it("focuses the dialog itself as it opens, not its first button, which browsers would ring after a click", () => {
+      // Arrange: as browsers do, showModal() focuses the first button
+      showModal.mockImplementationOnce(function (this: HTMLDialogElement) {
+        this.setAttribute("open", "");
+        this.querySelector("button")?.focus();
+      });
+
+      // Act
+      render(
+        <Pill placement="overlay" presence="compact">
+          <button type="button">Delete</button>
+        </Pill>,
+      );
+
+      // Assert
+      const dialog = document.querySelector("dialog");
+      expect(document.activeElement).toBe(dialog);
+      expect(dialog?.tabIndex).toBe(-1);
+    });
+
     it("focuses the dialog itself when it opens as a circle, whose content is hidden", () => {
       // Arrange
       const focus = vi.spyOn(HTMLDialogElement.prototype, "focus").mockImplementation(() => {});
