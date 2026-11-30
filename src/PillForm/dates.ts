@@ -149,7 +149,19 @@ const FORMATS: Record<Exclude<DateType, "week">, Intl.DateTimeFormatOptions> = {
   "datetime-local": { dateStyle: "medium", timeStyle: "short" },
 };
 
-/** A value, as it's written there. */
+/**
+ * Starts with a capital, as a label does: some languages write their days and
+ * months in lowercase ("jeudi 24 décembre", "décembre 2026"), which reads as
+ * a broken label once it stands alone in a field or a calendar.
+ */
+function asLabel(text: string, locale: string | undefined): string {
+  const first = text.codePointAt(0);
+  if (first === undefined) return text;
+  const letter = String.fromCodePoint(first);
+  return letter.toLocaleUpperCase(locale) + text.slice(letter.length);
+}
+
+/** A value, as it's written there, starting with a capital. */
 export function formatValue(
   value: string,
   type: DateType,
@@ -167,11 +179,11 @@ export function formatValue(
     const sunday = parseDay(addDays(day, 6));
     // Typed in ES2021's Intl, which browsers had by then
     const range = formatter as Intl.DateTimeFormat & { formatRange: (start: Date, end: Date) => string };
-    return monday && sunday ? range.formatRange(monday, sunday) : value;
+    return monday && sunday ? asLabel(range.formatRange(monday, sunday), locale) : value;
   }
   const date = parseDay(day || "2000-01-01");
   if (!date || (!day && type !== "time")) return value;
   const [hours, minutes] = timeOf(value, type).split(":").map(Number);
   date.setUTCHours(hours || 0, minutes || 0);
-  return formatter.format(date);
+  return asLabel(formatter.format(date), locale);
 }

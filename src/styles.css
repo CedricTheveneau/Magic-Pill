@@ -34,6 +34,13 @@
       display: none;
     }
 
+    /* The dialog takes the focus as it opens, so the keyboard starts inside
+       it: no ring around the whole pill. Important, so an app's own global
+       :focus-visible rule (unlayered, so it would win) doesn't draw one */
+    dialog[data-mp="pill"] {
+      outline: 0 !important;
+    }
+
     /* Resting circle: only the leading icon remains, for everyone */
     [data-mp="pill"][data-presence="rest"] > :not([data-mp="icon"]) {
       visibility: hidden;
