@@ -281,6 +281,72 @@ describe("the satellites' electrons", () => {
     }
   });
 
+  it("resizes the page's actions where they are for another list, with no circle, sliding with the host", async () => {
+    // A 300 px host on a 1200 px screen, the actions before it: 56 px an action, 16 px of padding
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.satellite === "actions") return this.dataset.presence === "rest" ? 72 : 16 + 56 * this.querySelectorAll('[data-mp="action"]').length;
+      if (this.dataset.satellite) return 72;
+      return this.dataset.mp === "pill" ? 300 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.mp === "pill" ? 72 : 0;
+    });
+    vi.stubGlobal("innerWidth", 1200);
+    vi.stubGlobal("innerHeight", 800);
+    const animate = vi.fn((..._args: unknown[]) => ({ id: "", cancel() {}, finished: Promise.resolve(), playState: "finished" }));
+    Object.defineProperty(HTMLElement.prototype, "animate", { value: animate, configurable: true, writable: true });
+    const action = (label: string) => ({ icon: <span>•</span>, label });
+    try {
+      render(<App />);
+      act(() => pill().setActions([action("Write"), action("Done")]));
+      for (let step = 0; step < 10; step++) await act(async () => void vi.advanceTimersByTime(100));
+      const actions = document.querySelector<HTMLElement>('[data-satellite="actions"]')!;
+      const before = Number.parseFloat(actions.style.left) + 128;
+      animate.mockClear();
+      act(() => pill().setActions([action("Write"), action("Done"), action("New"), action("Search")]));
+      await act(async () => void vi.advanceTimersByTime(10));
+      // No circle: it stays open, and its size animates from the old one to the new one
+      expect(actions.dataset.presence).toBe("compact");
+      const own = animate.mock.contexts.flatMap((context, index) => (context === actions ? [animate.mock.calls[index][0] as Keyframe[]] : []));
+      expect(own.some((frames) => frames[0]?.width === "128px" && frames[1]?.width === "240px")).toBe(true);
+      // Its edge facing the host travels as the host does: from where it was
+      const slide = own.find((frames) => typeof frames[0]?.translate === "string");
+      const after = Number.parseFloat(actions.style.left) + 240;
+      expect(Number.parseFloat(String(slide?.[0].translate))).toBeCloseTo(before - after, 0);
+      for (let step = 0; step < 10; step++) await act(async () => void vi.advanceTimersByTime(100));
+      expect(actions.dataset.presence).toBe("compact");
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+    }
+  });
+
+  it("keeps an electron out when the screen's height changes under it (Safari's toolbar), its row being the same", async () => {
+    let top = 704;
+    vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.mp === "pill" && !this.dataset.satellite ? top : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.satellite) return 72;
+      return this.dataset.mp === "pill" ? 300 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.mp === "pill" ? 72 : 0;
+    });
+    vi.stubGlobal("innerWidth", 390);
+    vi.stubGlobal("innerHeight", 800);
+    render(<App />);
+    start({ label: "Focus timer", href: "/focus" });
+    for (let step = 0; step < 10; step++) await act(async () => void vi.advanceTimersByTime(100));
+    vi.mocked(playOrbit).mockClear();
+    // The toolbar shrinks: the screen is taller, the host lower, the electron's row with it
+    top = 760;
+    vi.stubGlobal("innerHeight", 856);
+    act(() => void window.dispatchEvent(new Event("resize")));
+    for (let step = 0; step < 10; step++) await act(async () => void vi.advanceTimersByTime(100));
+    expect(vi.mocked(playOrbit).mock.calls.filter(([, , kind]) => kind === "close")).toHaveLength(0);
+    expect(electron()?.dataset.presence).toBe("compact");
+  });
+
   it("leaves the ladder's shift alone when the host travels to a side", async () => {
     // On a side, the zone's ladder (Pill/zone.ts) uses the property the satellites use for their room
     // beside a horizontal host: cleaning their own up once the host had left, they removed the ladder's

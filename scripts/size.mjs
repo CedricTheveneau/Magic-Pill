@@ -124,8 +124,10 @@ const PROBES = [
     // faded, dots, or a count that turns the wheel),
     // 30.46 kB with the host keeping its room and spot through a trip (planned open, on copies), the
     // droplet out of the pill and back, the satellites collapsing to move with the group, and their
-    // new spots through the pill when the screen changes
-    budget: 30.75 * KB,
+    // new spots through the pill when the screen changes,
+    // 30.87 kB with satellites joining behind the pill, the ending electron tucking in with a
+    // notification, rows told from the host's edge, and the page's actions resizing where they are
+    budget: 31.25 * KB,
   },
 ];
 const STYLESHEETS = [
