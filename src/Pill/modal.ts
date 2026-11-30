@@ -33,16 +33,21 @@ export function useModal(
   const show = () => {
     const dialog = rootRef.current as HTMLDialogElement | null;
     if (!isOverlay || !isVisible || !dialog?.isConnected || typeof dialog.showModal !== "function") return;
+    let opening = false;
     if (!dialog.open) {
       // Styled closed (reading the size forces that), so it transitions open
       dialog.dataset.presence = "hidden";
       dialog.showModal();
       lastSize.current = { width: dialog.offsetWidth, height: dialog.offsetHeight };
       dialog.dataset.presence = presence;
+      opening = true;
     }
+    // The dialog itself takes the focus as it opens, as a panel does, not its
+    // first button: browsers ring that button even after a click ("Delete",
+    // in a question about deleting), and the first Tab still reaches it.
     // A circle hides the action that just took the focus; a modal that opens
     // again before its exit is over had lost it
-    if (presence === "rest" || !dialog.contains(document.activeElement)) dialog.focus();
+    if (opening || presence === "rest" || !dialog.contains(document.activeElement)) dialog.focus();
   };
 
   // A layout effect: opening again must call off the closing at once, before
