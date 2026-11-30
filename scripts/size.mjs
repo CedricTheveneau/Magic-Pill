@@ -127,8 +127,10 @@ const PROBES = [
     // droplet out of the pill and back, the satellites collapsing to move with the group, and their
     // new spots through the pill when the screen changes,
     // 30.87 kB with satellites joining behind the pill, the ending electron tucking in with a
-    // notification, rows told from the host's edge, and the page's actions resizing where they are
-    budget: 31.25 * KB,
+    // notification, rows told from the host's edge, and the page's actions resizing where they are,
+    // 31.25 kB with planning from the host open or folded, the host's tokens, and the actions in the
+    // pill leaving the navbar its room
+    budget: 31.75 * KB,
   },
 ];
 const STYLESHEETS = [

@@ -136,7 +136,8 @@ export interface MagicPillProps
   /**
    * Short of room, the page's actions show what fits and turn the rest in a
    * wheel (a mouse wheel, a drag, the arrow keys), instead of turning across.
-   * Default false (beta).
+   * Default: true in the pill (`actionsStyle="inside"`: the navbar keeps its
+   * room), false in a pill of their own (beta).
    */
   actionsWheel?: boolean;
   /** On a side they share, the page's actions are nearer the pill (default), or the electrons (beta). */
@@ -257,7 +258,7 @@ const MagicPill = forwardRef<HTMLElement, MagicPillProps>(function MagicPill(
     actionsStyle = "detached",
     actionsSide = "start",
     actionsOrientation = "auto",
-    actionsWheel = false,
+    actionsWheel: actionsWheelProp,
     nearestToPill = "actions",
     avoidPills = true,
     actionsLabel = "Page actions",
@@ -507,7 +508,8 @@ const MagicPill = forwardRef<HTMLElement, MagicPillProps>(function MagicPill(
         actionsStyle,
         actionsSide,
         actionsOrientation,
-        actionsWheel,
+        // In the pill, a wheel unless the app says otherwise: the navbar keeps its room
+        actionsWheel: actionsWheelProp ?? actionsStyle === "inside",
         nearestToPill,
         avoidPills,
         actionsLabel,

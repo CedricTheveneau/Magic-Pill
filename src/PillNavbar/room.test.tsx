@@ -32,6 +32,34 @@ const renderNavbar = (props: Partial<Parameters<typeof Pill>[0]> = {}) =>
     </Pill>,
   );
 
+describe("a navbar sharing its pill", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("folds its current page's label when what's beside it in the pill leaves it no room (the page's actions)", () => {
+    // Arrange: a 300px pill, the navbar 220px with its label open; 100px of actions beside it
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(300);
+    vi.spyOn(Element.prototype, "scrollWidth", "get").mockImplementation(function (this: Element) {
+      return this.getAttribute("data-mp") === "navbar" ? (this.hasAttribute("data-folded") ? 100 : 220) : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.testid === "beside" ? 100 : 0;
+    });
+
+    // Act
+    render(
+      <Pill>
+        <PillNavbar items={items} pathname="/" />
+        <span data-testid="beside" />
+      </Pill>,
+    );
+
+    // Assert: 220 + 100 > 300: folded (alone, 220 would have seemed to fit)
+    expect(navbar().hasAttribute("data-folded")).toBe(true);
+  });
+});
+
 describe("a navbar with no room for two labels", () => {
   afterEach(() => {
     vi.restoreAllMocks();
