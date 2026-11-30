@@ -20,7 +20,7 @@ import { cancel, EXIT, MORPH, MOVE } from "../Pill/morph";
 import { PillProgress } from "../Pill/PillProgress";
 import type { PillPlacement, PillPresence } from "../Pill/types";
 import { findActiveIndex } from "../PillNavbar/matchPath";
-import { foldedWidth, openSize } from "../PillNavbar/room";
+import { foldedWidth, openSize, unfoldedWidth } from "../PillNavbar/room";
 import { NO_ELECTRONS, type Electron } from "../store/store";
 import { useIsomorphicLayoutEffect } from "../utils/react";
 import { prefersReducedMotion } from "../utils/timing";
@@ -352,6 +352,8 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
   const applied = useRef<{ shift: number; reserve: number; vertical: boolean; placement?: PillPlacement }>({ shift: 0, reserve: 0, vertical: false });
   // How short the host gets with its navbar's labels folded, measured after each render
   const hostMin = useRef<number | undefined>(undefined);
+  // How long the host is with its current page's label open, if it folds by itself (labels "auto")
+  const hostOpen = useRef<number | undefined>(undefined);
   // The row each electron was in: one that changes rows moves there, even while following the host
   const rows = useRef(new Map<string, string>());
   // Where each one was, next to the host (its side and row): one that changes goes back in and out again
@@ -377,7 +379,10 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
     const gap = toPixels(style.getPropertyValue("--mp-electron-gap"), root, Number.parseFloat(style.columnGap) || 16);
     const offset = toPixels(style.getPropertyValue("--_mp-offset"), root, 24);
     const out = entries.filter((entry) => entry.presence !== "hidden" && elements.current.get(entry.electron.id));
-    if (animate && !vertical) hostMin.current = foldedWidth(root);
+    if (animate && !vertical) {
+      hostMin.current = foldedWidth(root);
+      hostOpen.current = unfoldedWidth(root);
+    }
     // The actions' box along the pill (turned back if they run across it now)
     const atomElement = atom.current;
     const atomOut = actionsPresence !== "hidden" && atomElement;
@@ -427,7 +432,21 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       offset,
       obstacles: host.avoidPills ? otherPills(root) : undefined,
     };
-    const layout = planSatellites(input);
+    // A navbar whose label folds by itself (labels "auto"): planned from the host open, if they fit
+    // beside it so, else from the host folded; never from the length it has now (the label folds for
+    // the room they take, which depended on whether it had: back and forth every frame, a phone's
+    // page crashing)
+    const rtl = style.direction === "rtl";
+    const open = hostOpen.current;
+    const least = hostMin.current;
+    const canFold = !vertical && open !== undefined && least !== undefined && least < open - 0.5;
+    const asOpen = canFold ? planSatellites({ ...input, host: alignedBox(root, placement, vertical, rtl, { width: open, height: root.offsetHeight }), hostMin: undefined }) : undefined;
+    const fitsOpen = !!asOpen && open! + asOpen.reserve <= input.viewport.width - offset * 2 + 0.5;
+    const layout = !canFold
+      ? planSatellites(input)
+      : fitsOpen
+        ? asOpen!
+        : planSatellites({ ...input, host: alignedBox(root, placement, vertical, rtl, { width: least!, height: root.offsetHeight }) });
     // On a trip through the circle (tucked in meanwhile), the host keeps the room and the spot it will
     // have with its satellites out at its new placement: it opens there at its size, and they come out
     // with nothing else moving (it used to open wide, then shrink at once and slide as they came out)

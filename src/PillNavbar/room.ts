@@ -87,6 +87,21 @@ export function foldedWidth(pill: HTMLElement): number {
 }
 
 /**
+ * How wide the pill is with its navbar's current page's label open, when that label folds by itself
+ * (`labels="auto"`); undefined otherwise. The satellites plan from it and from `foldedWidth`, never
+ * from the width the pill has at the moment: the label folds because of the room they take, and the
+ * room they take depended on whether it had folded (back and forth, every frame).
+ */
+export function unfoldedWidth(pill: HTMLElement): number | undefined {
+  const navbar = pill.querySelector<HTMLElement>('[data-mp="navbar"]');
+  if (!navbar || navbar.dataset.labels !== "auto") return undefined;
+  const { copy } = layOutCopy(pill, (copied) => copied.removeAttribute("data-folded"), true);
+  const width = copy.offsetWidth;
+  copy.remove();
+  return width;
+}
+
+/**
  * How big the pill is open, laid out on a copy: what a pill closed to a
  * circle (on its way to another placement) opens to. The satellites ask,
  * to give it its room and its spot before it opens.

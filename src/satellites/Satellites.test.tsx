@@ -347,6 +347,43 @@ describe("the satellites' electrons", () => {
     expect(electron()?.dataset.presence).toBe("compact");
   });
 
+  it("plans from the host open or folded, never from the length it has as its label folds (no back and forth)", async () => {
+    // A navbar whose label folds by itself: the host is 290 px open, 240 px folded, centred on a 600 px screen
+    const VIEWPORT = 600;
+    const lengthOf = (pill: HTMLElement) => (pill.querySelector('[data-mp="navbar"]')?.hasAttribute("data-folded") ? 240 : 290);
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.satellite) return 72;
+      return this.dataset.mp === "pill" ? lengthOf(this) : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.mp === "pill" && !this.dataset.satellite ? (VIEWPORT - lengthOf(this)) / 2 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.mp === "pill" ? 72 : 0;
+    });
+    vi.stubGlobal("innerWidth", VIEWPORT);
+    vi.stubGlobal("innerHeight", 800);
+    const settle = async () => {
+      act(() => void window.dispatchEvent(new Event("resize")));
+      for (let step = 0; step < 10; step++) await act(async () => void vi.advanceTimersByTime(100));
+    };
+    render(<App />);
+    const id = start({ label: "Focus timer", href: "/focus" });
+    await settle();
+    const navbar = document.querySelector<HTMLElement>('[data-mp="navbar"]')!;
+    const planned = () => ({ left: electron()!.style.left, room: host().style.getPropertyValue("--_mp-shift-x") });
+    const open = planned();
+    // The label folds while the satellites plan again (a pass after a render): the plan stays the
+    // one for the host open, which fits (it followed the host's length, and the label folded or
+    // unfolded for the room that plan took: back and forth)
+    navbar.setAttribute("data-folded", "");
+    act(() => pill().updateElectron(id, { value: "24:59" }));
+    expect(planned()).toEqual(open);
+    navbar.removeAttribute("data-folded");
+    act(() => pill().updateElectron(id, { value: "24:58" }));
+    expect(planned()).toEqual(open);
+  });
+
   it("leaves the ladder's shift alone when the host travels to a side", async () => {
     // On a side, the zone's ladder (Pill/zone.ts) uses the property the satellites use for their room
     // beside a horizontal host: cleaning their own up once the host had left, they removed the ladder's
