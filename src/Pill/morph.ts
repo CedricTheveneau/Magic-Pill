@@ -539,7 +539,22 @@ export function useSizeMorph(
     running.current = animations;
     void animations[0].finished
       .then(() => {
-        if (running.current === animations) running.current = [];
+        if (running.current !== animations) return;
+        running.current = [];
+        // Its content changed size meanwhile (a navbar folding its labels for the room it has, a frame
+        // after it was measured): it gets there smoothly, instead of jumping as the animation lets go
+        const now = readSize(element);
+        if (CLOSED.has(presence) || (Math.abs(now.width - to.width) <= 1 && Math.abs(now.height - to.height) <= 1)) return;
+        lastSize.current = now;
+        running.current = [
+          element.animate(
+            [
+              { width: `${to.width}px`, height: `${to.height}px` },
+              { width: `${now.width}px`, height: `${now.height}px` },
+            ],
+            { id: MORPH, duration: timings.change, easing: "ease-in-out" },
+          ),
+        ];
       })
       .catch(() => {
         // Cancelled by the next change
