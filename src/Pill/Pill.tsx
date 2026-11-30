@@ -210,6 +210,8 @@ const Pill = forwardRef<HTMLElement, PillProps>(function Pill(
         {...inertProps(!isVisible)}
         onKeyDown={handleKeyDown}
         {...(isOverlay && {
+          // Focusable itself, so it can take the focus as it opens (useModal)
+          tabIndex: -1,
           onCancel: handleCancel,
           onClose: handleClose,
           ...(closeOnBackdropClick && { onPointerDown: handlePointerDown, onClick: handleClick }),
