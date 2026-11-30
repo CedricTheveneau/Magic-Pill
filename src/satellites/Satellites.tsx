@@ -31,8 +31,10 @@ import { Orbitals } from "./Orbitals";
 import { ActionList, useHostActions } from "./Actions";
 import type { SatelliteHost } from "./types";
 
-// Fixed on the screen, placed by script; the stylesheet's inline placement gives it no z-index
-const ELECTRON_STYLE = { position: "fixed", zIndex: "var(--mp-z-index, 50)", margin: 0 } as CSSProperties;
+// Fixed on the screen, placed by script; the stylesheet's inline placement gives it no z-index.
+// One level under the host: an electron (or the page's actions) comes out from behind it and goes
+// back in behind it, its face never drawn over the pill (their orbitals are one level lower still)
+const ELECTRON_STYLE = { position: "fixed", zIndex: "calc(var(--mp-z-index, 50) - 1)", margin: 0 } as CSSProperties;
 const SHIFT = "mp-satellite-shift";
 /** The page's actions' entry among the satellites' presences */
 const ACTIONS = "\u0000actions";
