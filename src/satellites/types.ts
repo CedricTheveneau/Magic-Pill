@@ -1,6 +1,6 @@
 // What the host hands to its satellites (magic-pill/satellites): types only,
 // so the host costs nothing more for apps that don't use them.
-import type { ComponentType, RefObject } from "react";
+import type { ComponentType, RefObject, CSSProperties } from "react";
 
 import type { LinkComponent, PillPlacement, PillTheme, PillVariant } from "../Pill/types";
 import type { PillStore } from "../store/store";
@@ -44,6 +44,12 @@ export interface SatelliteHost {
   linkComponent?: LinkComponent;
   variant?: PillVariant;
   theme?: PillTheme;
+  /**
+   * The tokens (`--mp-*`) set in the host's own `style`: its satellites take them too (they're pills of
+   * their own beside it, not inside it, so they don't inherit them). The adaptive glass, the light
+   * following the pointer, the readability veil… applied to the main pill only
+   */
+  tokens?: CSSProperties;
   electronSide: ElectronSide;
   electronLine: ElectronLine;
   keepElectronsOut: boolean;
