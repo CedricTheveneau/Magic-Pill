@@ -40,7 +40,8 @@ const PROBES = [
     // satellites props and its warning without them; the rest is in magic-pill/satellites): 15.54 kB,
     // then from 15.75 kB for the page's actions' part (pill().setActions(), the host's props and the
     // actions inside the pill): 15.78 kB, 15.96 kB with the goo's overlay bounded to its two pills
-    budget: 16.25 * KB, // 4.89 kB at 9.0.0-next.0
+    // raised for the size morph measuring where it's going on a copy and settling (#154)
+    budget: 16.75 * KB, // 4.89 kB at 9.0.0-next.0
   },
   {
     name: "Pill primitive",
@@ -56,7 +57,8 @@ const PROBES = [
     // then from 5 kB for scenes (Pill/scene.ts, and the swap, which only the host had): 6.16 kB,
     // then from 6.5 kB for the exit played by script, which a restyle of the page can't cut short (iOS): 6.65 kB,
     // then from 7 kB for placement changes through the circle (Pill/travel.ts): 6.99 kB
-    budget: 7.5 * KB, // 1.44 kB at 9.0.0-next.0
+    // raised for the size morph measuring where it's going on a copy and settling (#154)
+    budget: 7.75 * KB, // 1.44 kB at 9.0.0-next.0
   },
   {
     name: "A form panel",
@@ -68,7 +70,8 @@ const PROBES = [
     // 18.88 kB with the electrons' part of the store and the host, 19.11 kB with the page's actions' part,
     // 19.33 kB with the goo's overlay bounded to its two pills, 19.50 kB with --mp-radius,
     // 19.51 kB with the modal taking the focus itself (no ring on its first button)
-    budget: 19.75 * KB,
+    // raised for the size morph measuring where it's going on a copy and settling (#154)
+    budget: 20.25 * KB,
   },
   {
     name: "Everything",
@@ -99,7 +102,8 @@ const PROBES = [
     // then from 36 kB for the goo's overlay bounded to its two pills: 36.03 kB,
     // then from 36.25 kB for the droplet (an electron's, the actions', a flag's: its curves, its content
     // showing once it's grown, the token still picking the curve): 36.25 kB
-    budget: 36.5 * KB, // 9.07 kB at 9.0.0-next.0
+    // raised for the size morph measuring where it's going on a copy and settling (#154)
+    budget: 37 * KB, // 9.07 kB at 9.0.0-next.0
   },
   {
     name: "With the satellites",
@@ -147,7 +151,8 @@ const STYLESHEETS = [
     // then from 3.75 kB for the orbitals and their label: 3.92 kB,
     // then from 4 kB for the actions' wheel, the orbitals' label as a pill, and a sidebar's navbar
     // scrolling with its ends fading: 4.33 kB, a horizontal navbar scrolling too: 4.37 kB
-    budget: 4.5 * KB, // 2.15 kB at 9.0.0-next.1 (3.89 kB with its comments, as shipped)
+    // then from 4.5 kB for the measuring copy and its marked actions (#154), with the focus rings (#152) to come
+    budget: 4.75 * KB, // 2.15 kB at 9.0.0-next.1 (3.89 kB with its comments, as shipped)
   },
   {
     name: "themes.css",

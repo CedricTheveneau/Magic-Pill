@@ -144,10 +144,16 @@ describe("styles.css", () => {
   });
 
   it("folds a tight (or folded) navbar's open labels, except the one pointed at or focused", () => {
-    // Assert
+    // Assert (and the same on a copy measured by script, where it's marked: Pill/morph.ts)
     expect(withoutComments).toContain(
-      '& [data-mp="navbar"]:is([data-tight], [data-folded]) [data-mp="action"]:not(:hover, :focus-visible)',
+      '& [data-mp="navbar"]:is([data-tight], [data-folded]) [data-mp="action"]:not(:hover, :focus-visible, [data-pointed])',
     );
+    expect(withoutComments).toContain('& [data-mp="action"]:is(:hover, [data-pointed])');
+  });
+
+  it("lays out a copy measured by script as it ends up, with no transition", () => {
+    // Assert
+    expect(withoutComments).toMatch(/\[data-mp-measure\],\s*\[data-mp-measure\] \*\s*{\s*transition: none !important;/);
   });
 
   it("follows prefers-reduced-motion", () => {

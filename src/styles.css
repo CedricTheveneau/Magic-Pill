@@ -29,6 +29,13 @@
       visibility: hidden;
     }
 
+    /* A copy measured where the pill is going (Pill/morph.ts): as it ends up */
+    [data-mp-measure],
+    [data-mp-measure] * {
+      transition: none !important;
+      animation: none !important;
+    }
+
     /* A closed <dialog> stays closed, whatever display the pill uses */
     dialog[data-mp="pill"]:not([open]) {
       display: none;
@@ -998,8 +1005,10 @@
 
       /* No room for two labels (PillNavbar/room.ts): the one that was open
          folds while another is pointed at or focused. Folded at rest too with
-         labels="closed", or "auto" while the current one has no room */
-      & [data-mp="navbar"]:is([data-tight], [data-folded]) [data-mp="action"]:not(:hover, :focus-visible) {
+         labels="closed", or "auto" while the current one has no room.
+         [data-pointed]: on a copy measured by script, the one under the
+         pointer or focused on the pill itself (Pill/morph.ts) */
+      & [data-mp="navbar"]:is([data-tight], [data-folded]) [data-mp="action"]:not(:hover, :focus-visible, [data-pointed]) {
         & [data-mp="action-body"] {
           padding-inline-end: calc((var(--_mp-action-size) - 1.25rem) / 2);
         }
@@ -1014,7 +1023,7 @@
       /* The same on hover, only where the device really hovers: a tap on a
          touchscreen leaves a "sticky" hover behind until the next tap (L20) */
       @media (hover: hover) {
-        & [data-mp="action"]:hover {
+        & [data-mp="action"]:is(:hover, [data-pointed]) {
           & [data-mp="action-body"] {
             padding-inline-end: calc(var(--_mp-action-size) / 2.5);
             transition-delay: 0s;

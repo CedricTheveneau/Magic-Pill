@@ -231,6 +231,38 @@ function playExit(element: HTMLElement, timings: MorphTimings): Animation[] {
 
 const readSize = (element: HTMLElement): Size => ({ width: element.offsetWidth, height: element.offsetHeight });
 
+/**
+ * Its size once what's changing inside it has got there: a label folding as a panel closes is still
+ * open when the pill measures where it's going (a transition). Measured then on a copy laid out with
+ * no transitions, so the pill goes there in one motion, instead of shrinking, then jumping (or
+ * settling in a second step) as the label folds.
+ */
+function readSettledSize(element: HTMLElement): Size {
+  const changing =
+    typeof CSSTransition !== "undefined" &&
+    (element.getAnimations?.({ subtree: true }) ?? []).some((animation) => animation instanceof CSSTransition && animation.effect instanceof KeyframeEffect && animation.effect.target !== element);
+  if (!changing || element.tagName === "DIALOG") return readSize(element);
+  const copy = element.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll("[id], [name]").forEach((node) => {
+    node.removeAttribute("id");
+    node.removeAttribute("name");
+  });
+  copy.removeAttribute("id");
+  copy.setAttribute("data-mp-measure", "");
+  // Laid out as the pill is: an action under the pointer or focused keeps its label open
+  const actions = element.querySelectorAll('[data-mp="action"]');
+  copy.querySelectorAll('[data-mp="action"]').forEach((action, index) => {
+    if (actions[index]?.matches(":hover, :focus-visible")) action.setAttribute("data-pointed", "");
+  });
+  copy.inert = true;
+  copy.style.visibility = "hidden";
+  copy.style.pointerEvents = "none";
+  element.after(copy);
+  const size = readSize(copy);
+  copy.remove();
+  return size;
+}
+
 /** Stops the pill's animations with this id (and the ones in it). Returns whether anything ran. */
 export function cancel(element: HTMLElement, id: string, subtree?: boolean): boolean {
   let cancelled = false;
@@ -501,7 +533,7 @@ export function useSizeMorph(
     const from = interrupted ? current : lastSize.current;
     running.current.forEach((animation) => animation.cancel());
     running.current = [];
-    const to = readSize(element);
+    const to = readSettledSize(element);
     lastSize.current = to;
     if (!from) return;
 
@@ -539,7 +571,22 @@ export function useSizeMorph(
     running.current = animations;
     void animations[0].finished
       .then(() => {
-        if (running.current === animations) running.current = [];
+        if (running.current !== animations) return;
+        running.current = [];
+        // Its content changed size meanwhile (a navbar folding its labels for the room it has, a frame
+        // after it was measured): it gets there smoothly, instead of jumping as the animation lets go
+        const now = readSize(element);
+        if (CLOSED.has(presence) || (Math.abs(now.width - to.width) <= 1 && Math.abs(now.height - to.height) <= 1)) return;
+        lastSize.current = now;
+        running.current = [
+          element.animate(
+            [
+              { width: `${to.width}px`, height: `${to.height}px` },
+              { width: `${now.width}px`, height: `${now.height}px` },
+            ],
+            { id: MORPH, duration: timings.change, easing: "ease-in-out" },
+          ),
+        ];
       })
       .catch(() => {
         // Cancelled by the next change

@@ -223,6 +223,58 @@ describe("Pill", () => {
     });
   });
 
+  describe("size changes", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+      delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+    });
+
+    it("settles smoothly at its size when its content changes size during a change (a navbar folding its labels)", async () => {
+      // Arrange: 512 × 411 as a panel, 342 × 72 measured as it closes, 240 × 72 once its labels have folded
+      let size = { width: 512, height: 411 };
+      vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+        return this.dataset.mp === "pill" ? size.width : 0;
+      });
+      vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+        return this.dataset.mp === "pill" ? size.height : 0;
+      });
+      const resolvers: (() => void)[] = [];
+      const finish = () => resolvers.splice(0).forEach((resolve) => resolve());
+      const animate = vi.fn((..._args: unknown[]) => {
+        const finished = new Promise<void>((resolve) => resolvers.push(resolve));
+        return { id: "mp-morph", finished, cancel: vi.fn(), effect: null };
+      });
+      Object.defineProperty(HTMLElement.prototype, "animate", { value: animate, configurable: true });
+      // Its size on screen, as the browser reports it
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          constructor(private readonly callback: ResizeObserverCallback) {}
+          observe() {
+            this.callback([], this as unknown as ResizeObserver);
+          }
+          disconnect() {}
+        },
+      );
+      const { rerender } = render(<Pill presence="panel">content</Pill>);
+
+      // Act: it closes, measured at 342 px; its labels fold before the animation ends
+      size = { width: 342, height: 72 };
+      rerender(<Pill presence="compact">content</Pill>);
+      animate.mockClear();
+      size = { width: 240, height: 72 };
+      await act(async () => finish());
+
+      // Assert: from the size it was going to, to the one it has now
+      const settle = animate.mock.calls.find(([frames]) => (frames as Keyframe[])[0]?.width === "342px");
+      expect(settle?.[0]).toEqual([
+        { width: "342px", height: "72px" },
+        { width: "240px", height: "72px" },
+      ]);
+    });
+  });
+
   describe("placement changes", () => {
     let animate: ReturnType<typeof vi.fn>;
     // Where each placement puts the pill in this fake layout

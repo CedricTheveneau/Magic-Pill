@@ -1,5 +1,5 @@
 "use client"
-import { forwardRef, useEffect, useMemo, useRef, useState, type ComponentPropsWithoutRef, type MouseEvent, type ReactNode } from "react";
+import { forwardRef, useContext, useEffect, useMemo, useRef, useState, type ComponentPropsWithoutRef, type MouseEvent, type ReactNode } from "react";
 
 import { PillActions } from "../Pill/parts";
 import PillAction from "../Pill/PillAction";
@@ -8,6 +8,7 @@ import type { LinkComponent } from "../Pill/types";
 import { findActiveIndex, type NavMatch } from "./matchPath";
 import { useRoom, type NavLabels } from "./room";
 import { mergeRefs } from "../utils/react";
+import { PillContext } from "../Pill/PillContext";
 
 interface NavItemBase {
   label: string;
@@ -92,7 +93,9 @@ export const PillNavbar = forwardRef<HTMLElement, PillNavbarProps>(function Pill
 ) {
   const navRef = useRef<HTMLElement | null>(null);
   const ref = useMemo(() => mergeRefs(navRef, forwardedRef), [forwardedRef]);
-  useRoom(navRef, labels);
+  // (the pill's presence: as it changes, the label folds or not before the pill measures its new size)
+  const presence = useContext(PillContext)?.presence;
+  useRoom(navRef, labels, presence);
   const locationPathname = useLocationPathname(pathname === undefined);
   const links = items.filter(isLink);
   const active = links[findActiveIndex(pathname ?? locationPathname, links)];
