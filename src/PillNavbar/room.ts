@@ -35,8 +35,9 @@ function layOutCopy(
   if (copy.dataset.presence === "rest" || copy.dataset.presence === "hidden") copy.dataset.presence = "compact";
   // At the presence it's going to, if asked (it may still show the last one's)
   if (presence !== undefined && presence !== "rest" && presence !== "hidden") copy.dataset.presence = presence;
+  // (not the page's actions folding away out of it: the navbar takes their room as they go)
   for (const child of pill.children) {
-    if (child.getAttribute("data-mp") !== "panel") copy.append(child.cloneNode(true));
+    if (child.getAttribute("data-mp") !== "panel" && !child.hasAttribute("data-leaving")) copy.append(child.cloneNode(true));
   }
   // No radio groups shared with the real content
   copy.querySelectorAll("[id], [name]").forEach((node) => {
