@@ -397,6 +397,62 @@ describe("the satellites' electrons", () => {
     expect(planned()).toEqual(open);
   });
 
+  it("folds the label to keep an electron in the pill's row, the room capping the host once it has folded", async () => {
+    // A 402 px phone: the host is 290 px open, 240 px folded; an electron (72 px) and its gap need 88 px.
+    // Open, it doesn't fit beside (378 > 354); folded, it does (328): the label folds, rather than the
+    // electron going above the pill
+    const VIEWPORT = 402;
+    const lengthOf = (pill: HTMLElement) => (pill.querySelector('[data-mp="navbar"]')?.hasAttribute("data-folded") ? 240 : 290);
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.satellite) return 72;
+      return this.dataset.mp === "pill" ? lengthOf(this) : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.mp === "pill" && !this.dataset.satellite ? (VIEWPORT - lengthOf(this)) / 2 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.mp === "pill" && !this.dataset.satellite ? 704 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.mp === "pill" ? 72 : 0;
+    });
+    vi.stubGlobal("innerWidth", VIEWPORT);
+    vi.stubGlobal("innerHeight", 800);
+    render(<App placement="bottom" />);
+    start({ label: "Focus timer", href: "/focus" });
+    await act(async () => void vi.advanceTimersByTime(10));
+    // In the host's row, the navbar told the room they'll take at once
+    expect(electron()!.style.top).toBe("704px");
+    expect(host().style.getPropertyValue("--_mp-room-x")).toBe("88px");
+    // The room doesn't cap the host yet: 290 px long, it would be cut short at once (a jump)
+    expect(host().style.getPropertyValue("--_mp-shift-x")).toBe("");
+    // The label folds (the navbar measures with the room planned): the host fits, the room caps it
+    document.querySelector('[data-mp="navbar"]')!.setAttribute("data-folded", "");
+    act(() => void window.dispatchEvent(new Event("resize")));
+    expect(host().style.getPropertyValue("--_mp-shift-x")).toBe("88px");
+  });
+
+  it("caps the host with the satellites' room after the fold's time, even if its label never folded", async () => {
+    // The same phone, the navbar's label staying open (the app's own styles, say): the room waits
+    // for the fold no longer than its time
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.satellite) return 72;
+      if (this.dataset.mp !== "pill") return 0;
+      return this.querySelector('[data-mp="navbar"][data-folded]') ? 240 : 290;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.mp === "pill" ? 72 : 0;
+    });
+    vi.stubGlobal("innerWidth", 402);
+    vi.stubGlobal("innerHeight", 800);
+    render(<App placement="bottom" />);
+    start({ label: "Focus timer", href: "/focus" });
+    await act(async () => void vi.advanceTimersByTime(10));
+    expect(host().style.getPropertyValue("--_mp-shift-x")).toBe("");
+    await act(async () => void vi.advanceTimersByTime(CHANGE * 2 + 50));
+    expect(host().style.getPropertyValue("--_mp-shift-x")).toBe("88px");
+  });
+
   it("leaves the ladder's shift alone when the host travels to a side", async () => {
     // On a side, the zone's ladder (Pill/zone.ts) uses the property the satellites use for their room
     // beside a horizontal host: cleaning their own up once the host had left, they removed the ladder's

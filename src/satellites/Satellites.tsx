@@ -36,6 +36,8 @@ import type { SatelliteHost } from "./types";
 // back in behind it, its face never drawn over the pill (their orbitals are one level lower still)
 const ELECTRON_STYLE = { position: "fixed", zIndex: "calc(var(--mp-z-index, 50) - 1)", margin: 0 } as CSSProperties;
 const SHIFT = "mp-satellite-shift";
+/** The room the satellites take beside a horizontal host, as planned (`--_mp-shift-x` applies it, maybe later) */
+const PLANNED_ROOM = "--_mp-room-x";
 /** The page's actions' entry among the satellites' presences */
 const ACTIONS = "\u0000actions";
 const SIDE_PLACEMENTS = new Set(["left", "right"]);
@@ -371,6 +373,8 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
   // Where the page's actions were placed last, at which size: their edge facing the host, followed
   const atomPlaced = useRef<Box | null>(null);
   const lastStyle = useRef(host.actionsStyle);
+  // Since when their room waits for the host's label to fold (undefined: it doesn't)
+  const foldingSince = useRef<number | undefined>(undefined);
 
   // Measures, places, and moves: animated after a render, at once while the host resizes
   const arrange = useRef<(animate: boolean) => void>(() => {});
@@ -445,12 +449,17 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
     const least = hostMin.current;
     const canFold = !vertical && open !== undefined && least !== undefined && least < open - 0.5;
     const asOpen = canFold ? planSatellites({ ...input, host: alignedBox(root, placement, vertical, rtl, { width: open, height: root.offsetHeight }), hostMin: undefined }) : undefined;
-    const fitsOpen = !!asOpen && open! + asOpen.reserve <= input.viewport.width - offset * 2 + 0.5;
-    const layout = !canFold
-      ? planSatellites(input)
-      : fitsOpen
-        ? asOpen!
-        : planSatellites({ ...input, host: alignedBox(root, placement, vertical, rtl, { width: least!, height: root.offsetHeight }) });
+    const asFolded = canFold ? planSatellites({ ...input, host: alignedBox(root, placement, vertical, rtl, { width: least!, height: root.offsetHeight }) }) : undefined;
+    // Fitting open means giving up nothing the folded label would keep: an electron that goes above the
+    // pill, actions turned across or cut shorter in their wheel. The label folds first (it used to stay
+    // open and send the electron above whenever that fitted)
+    const fitsOpen =
+      !!asOpen &&
+      open! + asOpen.reserve <= input.viewport.width - offset * 2 + 0.5 &&
+      asOpen.movedBeside.length <= asFolded!.movedBeside.length &&
+      (!asOpen.actionsAcross || asFolded!.actionsAcross) &&
+      (asOpen.actionsShown ?? Infinity) >= (asFolded!.actionsShown ?? Infinity);
+    const layout = !canFold ? planSatellites(input) : fitsOpen ? asOpen! : asFolded!;
     // On a trip through the circle (tucked in meanwhile), the host keeps the room and the spot it will
     // have with its satellites out at its new placement: it opens there at its size, and they come out
     // with nothing else moving (it used to open wide, then shrink at once and slide as they came out)
@@ -558,9 +567,29 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
     // (set again if it went: the zone clears it as the host changes placement)
     const reserve = vertical ? 0 : trip.reserve;
     const room = root.style.getPropertyValue("--_mp-shift-x");
-    if (!settling && reserve && room !== `${reserve}px`) root.style.setProperty("--_mp-shift-x", `${reserve}px`);
-    else if (!settling && !reserve && previous.reserve && room === `${previous.reserve}px`) root.style.removeProperty("--_mp-shift-x");
-    if (!settling) applied.current = { shift: trip.shift, reserve, vertical, placement };
+    if (!settling) {
+      // The room they'll take, at once: the navbar folds its label for it (PillNavbar/room.ts measures with it)
+      if (reserve) root.style.setProperty(PLANNED_ROOM, `${reserve}px`);
+      else root.style.removeProperty(PLANNED_ROOM);
+      // The room itself caps the host's length: while its label folds for it, the host is still longer,
+      // and the cap would cut it short at once (a jump, the electron still a droplet). It waits until
+      // the host is short enough, or the fold's time (a centred host: elsewhere it also moves the host)
+      const folding =
+        reserve > (Number.parseFloat(room) || 0) &&
+        layout === asFolded &&
+        (placement === "top" || placement === "bottom") &&
+        root.offsetWidth > input.viewport.width - offset * 2 - reserve + 0.5;
+      if (!folding) foldingSince.current = undefined;
+      else if (foldingSince.current === undefined) {
+        foldingSince.current = performance.now();
+        const wait = timings.change * 2;
+        setTimeout(() => arrange.current(false), wait + 20);
+      }
+      const waits = folding && performance.now() - foldingSince.current! < timings.change * 2;
+      if (reserve && !waits && room !== `${reserve}px`) root.style.setProperty("--_mp-shift-x", `${reserve}px`);
+      else if (!reserve && previous.reserve && room === `${previous.reserve}px`) root.style.removeProperty("--_mp-shift-x");
+      applied.current = { shift: trip.shift, reserve, vertical, placement };
+    }
 
     // Back into the host now, out again at its new spot once it's in
     const rejoin = (id: string, element: HTMLElement, then: () => void) => {
@@ -933,6 +962,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       root.style.removeProperty("translate");
       const { reserve } = applied.current;
       if (reserve && root.style.getPropertyValue("--_mp-shift-x") === `${reserve}px`) root.style.removeProperty("--_mp-shift-x");
+      root.style.removeProperty(PLANNED_ROOM);
       applied.current = { shift: 0, reserve: 0, vertical: false };
     };
   }, [host.rootRef]);
