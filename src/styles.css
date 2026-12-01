@@ -598,9 +598,10 @@
       /* A notification in rows (layout="rows"): the message and the actions
          wrap in a body beside the icon. The actions stay on the message's
          line while they fit, go under it when it wraps (the body is as wide
-         as a message can be), and always with two of them; under it, they
-         line up with the message. The icon and the divider stay with the
-         first line */
+         as a message can be, then as its longest line: PillNotification/
+         RowsBody.tsx), and always with two of them; under it, they start at
+         the pill's edge, under the icon. The icon and the divider stay with
+         the first line */
       &:has(> [data-mp="body"]) {
         align-items: flex-start;
 
@@ -626,6 +627,13 @@
         & > [data-mp="actions"]:has(> :nth-child(2)) {
           flex-basis: 100%;
         }
+      }
+
+      /* Under the message, past the icon, its divider and their gaps, on a line of their own */
+      &:has(> [data-mp="icon"]) > [data-mp="body"][data-under] > [data-mp="actions"] {
+        --_mp-under: calc(var(--_mp-action-size) + 2 * var(--_mp-gap) + 1px);
+        flex-basis: calc(100% + var(--_mp-under));
+        margin-inline-start: calc(-1 * var(--_mp-under));
       }
 
       /* The <a>/<button> stays neutral and the look lives on its inner body:

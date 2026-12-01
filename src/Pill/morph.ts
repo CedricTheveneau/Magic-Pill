@@ -242,6 +242,20 @@ function readSettledSize(element: HTMLElement): Size {
     typeof CSSTransition !== "undefined" &&
     (element.getAnimations?.({ subtree: true }) ?? []).some((animation) => animation instanceof CSSTransition && animation.effect instanceof KeyframeEffect && animation.effect.target !== element);
   if (!changing || element.tagName === "DIALOG") return readSize(element);
+  return onCopy(element, readSize, (copy) => {
+    // Laid out as the pill is: an action under the pointer or focused keeps its label open
+    const actions = element.querySelectorAll('[data-mp="action"]');
+    copy.querySelectorAll('[data-mp="action"]').forEach((action, index) => {
+      if (actions[index]?.matches(":hover, :focus-visible")) action.setAttribute("data-pointed", "");
+    });
+  });
+}
+
+/**
+ * A copy of the pill laid out next to it as it ends up: hidden, with no transitions nor animations
+ * (`[data-mp-measure]`), sharing no id or radio group with it. `read` measures it, then it's gone.
+ */
+export function onCopy<T>(element: HTMLElement, read: (copy: HTMLElement) => T, prepare?: (copy: HTMLElement) => void): T {
   const copy = element.cloneNode(true) as HTMLElement;
   copy.querySelectorAll("[id], [name]").forEach((node) => {
     node.removeAttribute("id");
@@ -249,18 +263,16 @@ function readSettledSize(element: HTMLElement): Size {
   });
   copy.removeAttribute("id");
   copy.setAttribute("data-mp-measure", "");
-  // Laid out as the pill is: an action under the pointer or focused keeps its label open
-  const actions = element.querySelectorAll('[data-mp="action"]');
-  copy.querySelectorAll('[data-mp="action"]').forEach((action, index) => {
-    if (actions[index]?.matches(":hover, :focus-visible")) action.setAttribute("data-pointed", "");
-  });
   copy.inert = true;
   copy.style.visibility = "hidden";
   copy.style.pointerEvents = "none";
+  prepare?.(copy);
   element.after(copy);
-  const size = readSize(copy);
-  copy.remove();
-  return size;
+  try {
+    return read(copy);
+  } finally {
+    copy.remove();
+  }
 }
 
 /** Stops the pill's animations with this id (and the ones in it). Returns whether anything ran. */
