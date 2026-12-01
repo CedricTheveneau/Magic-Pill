@@ -28,6 +28,8 @@ import type { SatelliteHost } from "./types";
 const MENU_STYLE = { position: "fixed", inset: 0, pointerEvents: "none", zIndex: "calc(var(--mp-z-index, 50) - 2)" } as CSSProperties;
 const ORBITAL_STYLE = { position: "fixed", left: 0, top: 0, margin: 0, pointerEvents: "auto" } as CSSProperties;
 const LABEL_STYLE = { position: "fixed", left: 0, top: 0 } as CSSProperties;
+// Its size and spot set as the orbitals are placed; a finger's only (styles.css)
+const TRACK_STYLE = { position: "fixed", left: 0, top: 0, borderRadius: "50%" } as CSSProperties;
 // A wheel's "more" past each end (orbitalsMore): faded in once the orbitals are out
 const MARKER_STYLE = { position: "fixed", left: 0, top: 0, margin: 0, opacity: 0, pointerEvents: "none" } as CSSProperties;
 const DOTS_STYLE = { ...MARKER_STYLE, display: "flex", gap: 4, transition: "opacity 150ms ease-out" } as CSSProperties;
@@ -109,6 +111,8 @@ export function Orbitals({
   const snapping = useRef(0);
   // How many are past each end of a wheel, said by dots or a count (orbitalsMore); the dots in the electron's colour
   const markers = useRef<Record<(typeof ENDS)[number], HTMLElement | null>>({ low: null, high: null });
+  // A wheel's track: a disc around the electron, under the orbitals, where a finger turns the wheel
+  const track = useRef<HTMLDivElement | null>(null);
   const [past, setPast] = useState({ low: 0, high: 0 });
   const lastPast = useRef(past);
   const surface = useRef("");
@@ -172,6 +176,13 @@ export function Orbitals({
     });
     placeMarkers(current);
     placeLabel();
+    // The track: as far out as the orbitals' outer edges, and a little more
+    const disc = track.current;
+    if (disc && settings.current) {
+      const reach = current.radius + settings.current.size * 0.8;
+      disc.style.width = disc.style.height = `${reach * 2}px`;
+      disc.style.translate = `${current.x - reach}px ${current.y - reach}px`;
+    }
   };
 
   // Dots or a count by each end that has more; gone while they close
@@ -459,7 +470,7 @@ export function Orbitals({
     link?.setAttribute("aria-expanded", "true");
     const inside = (target: EventTarget | null) =>
       target instanceof Node &&
-      ([...pills.current.values(), ...Object.values(markers.current)].some((pill) => !!pill?.contains(target)) || !!link?.contains(target));
+      ([...pills.current.values(), ...Object.values(markers.current), track.current].some((pill) => !!pill?.contains(target)) || !!link?.contains(target));
     const onPointerDown = (event: PointerEvent) => {
       if (!inside(event.target)) api.current.close();
     };
@@ -489,11 +500,14 @@ export function Orbitals({
     };
     const angleOf = (event: PointerEvent) =>
       orbit.current ? (Math.atan2(event.clientY - orbit.current.y, event.clientX - orbit.current.x) * 180) / Math.PI : 0;
-    let drag: { angle: number; turn: number; x: number; y: number; moved: boolean } | null = null;
+    let drag: { angle: number; turn: number; x: number; y: number; moved: boolean; onTrack: boolean } | null = null;
     const onDragStart = (event: PointerEvent) => {
       if (!orbit.current?.wheel || event.button !== 0 || !(event.target instanceof Node)) return;
-      if (![...pills.current.values()].some((pill) => pill.contains(event.target as Node))) return;
-      drag = { angle: angleOf(event), turn: turn.current, x: event.clientX, y: event.clientY, moved: false };
+      // From one of them, or from anywhere on the track (between them, a little outside: a finger's
+      // reach, not an orbital's 44 px)
+      const onTrack = !!track.current?.contains(event.target);
+      if (!onTrack && ![...pills.current.values()].some((pill) => pill.contains(event.target as Node))) return;
+      drag = { angle: angleOf(event), turn: turn.current, x: event.clientX, y: event.clientY, moved: false, onTrack };
     };
     const onDragMove = (event: PointerEvent) => {
       if (!drag || !orbit.current) return;
@@ -504,8 +518,10 @@ export function Orbitals({
     };
     const onDragEnd = () => {
       if (!drag) return;
-      const { moved } = drag;
+      const { moved, onTrack } = drag;
       drag = null;
+      // A tap on the track, not a turn: outside the orbitals, they close as before
+      if (!moved && onTrack) return api.current.close();
       if (!moved) return;
       api.current.snap();
       // A drag isn't a tap: the orbital it started on doesn't run
@@ -604,7 +620,8 @@ export function Orbitals({
   const Link = host.linkComponent ?? "a";
 
   return (
-    <div role="menu" aria-label={electron.input.label} data-mp="orbitals" data-orbitals={electron.id} style={MENU_STYLE}>
+    <div role="menu" aria-label={electron.input.label} data-mp="orbitals" data-orbitals={electron.id} data-wheel={orbit.current?.wheel ? "" : undefined} style={MENU_STYLE}>
+      {orbit.current?.wheel && <div ref={track} data-mp="orbital-track" aria-hidden="true" style={TRACK_STYLE} />}
       {items.map((item, index) => {
         const common = {
           role: "menuitem",

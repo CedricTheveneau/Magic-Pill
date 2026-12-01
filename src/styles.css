@@ -29,6 +29,25 @@
       visibility: hidden;
     }
 
+    /* A wheel of orbitals on a touchscreen (satellites/Orbitals.tsx): a finger
+       turns it from anywhere on its track, between the orbitals too, and
+       neither it nor the orbitals scroll the page. With a mouse, the page
+       around them stays within reach (the mouse wheel turns it) */
+    [data-mp="orbital-track"] {
+      pointer-events: none;
+    }
+
+    @media (pointer: coarse) {
+      [data-mp="orbital-track"] {
+        pointer-events: auto;
+        touch-action: none;
+      }
+
+      [data-mp="orbitals"][data-wheel] [data-satellite="orbital"] {
+        touch-action: none;
+      }
+    }
+
     /* A copy measured where the pill is going (Pill/morph.ts): as it ends up */
     [data-mp-measure],
     [data-mp-measure] * {

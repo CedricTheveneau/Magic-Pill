@@ -625,6 +625,37 @@ describe("an electron's orbitals as a wheel", () => {
     expect(pills()[0].style.opacity).toBe("0");
   });
 
+  it("turns from anywhere on its track, between the orbitals too; a tap on the track closes them", () => {
+    render(<App />);
+    start(eight());
+    act(() => void link().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true })));
+    advance(400);
+    const track = document.querySelector<HTMLElement>('[data-mp="orbital-track"]')!;
+    expect(track).not.toBeNull();
+    const pointer = (type: string, angle: number) => {
+      // Around the electron's centre (964, 708), 100 px out
+      const clientX = 964 + Math.cos((angle * Math.PI) / 180) * 100;
+      const clientY = 708 + Math.sin((angle * Math.PI) / 180) * 100;
+      const target = type === "pointerdown" ? track : document;
+      act(() => void target.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { button: 0, clientX, clientY, pointerId: 1 })));
+    };
+    const spots = () => pills().map((pill) => pill.style.left).join(" ");
+    const before = spots();
+    // A drag along the arc, from between two of them (on the track, not on an orbital), towards the
+    // ones past its end
+    pointer("pointerdown", 200);
+    for (let angle = 195; angle >= 140; angle -= 5) pointer("pointermove", angle);
+    pointer("pointerup", 140);
+    advance(400);
+    expect(document.querySelector('[role="menu"]')).not.toBeNull();
+    expect(spots()).not.toBe(before);
+    // A tap on the track: outside the orbitals, they close
+    pointer("pointerdown", 200);
+    pointer("pointerup", 200);
+    advance(1000);
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+  });
+
   it("says how many are past an end with dots (orbitalsMore=\"dots\"), the ones on the arc as they are", () => {
     render(<App orbitalsMore="dots" />);
     start(eight());
