@@ -542,7 +542,7 @@ async function send(data: FormData) {
 | `disabled` / `busy` | `false` | Disables every field (`busy`: while something is being sent; `onSend` does it for you) |
 
 - **Validation** is the browser's own (`required`, `type`, `pattern`, `min`…), in the reader's language: on an attempt to submit, which focuses the first wrong field, or on leaving a field that was changed and is wrong. A message goes as soon as the value is right.
-- **In the pill itself**, a `<PillForm>` is a row, with fields as tall as the actions: one field, one action.
+- **In the pill itself**, a `<PillForm>` is a row, with fields as tall as the actions: one field, one action. Short of room (a phone), its `expanded` submit button folds its label to its icon (still its name, read out), so the field keeps room to type in.
 - **On phones**, the pill stays above the keyboard while one of its fields has the focus.
 - **Escape** closes an open list, not the panel.
 - **Notifications wait** while a form of the base layer is open, so what's being typed isn't taken away. The base layer unmounts while a notification shows: keep what must last in your own state.

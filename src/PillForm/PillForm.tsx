@@ -1,11 +1,13 @@
 "use client"
-import { forwardRef, useMemo, type ComponentPropsWithoutRef } from "react";
+import { forwardRef, useMemo, useRef, type ComponentPropsWithoutRef } from "react";
 
 import { AlertGlyph } from "./glyphs";
 import { useSend, type SendHandler } from "./send";
 import { FormContext, type FieldLayout, type FormErrors } from "./FormContext";
 import { useKeyboard } from "./keyboard";
+import { useFormRoom } from "./room";
 import { useInternalPill } from "../Pill/PillContext";
+import { mergeRefs } from "../utils/react";
 
 export interface PillFormProps extends ComponentPropsWithoutRef<"form"> {
   /**
@@ -54,12 +56,16 @@ export const PillForm = forwardRef<HTMLFormElement, PillFormProps>(function Pill
   const sending = useSend(onSend, errorLabel);
   const isBusy = busy || sending.isBusy;
   const context = useMemo(() => ({ layout, errors, isBusy }), [layout, errors, isBusy]);
+  // In the pill itself, short of room: its button folds its label, the field keeps its room
+  const formRef = useRef<HTMLFormElement | null>(null);
+  useFormRoom(formRef);
+  const refs = useMemo(() => mergeRefs(ref, formRef), [ref]);
 
   return (
     <FormContext.Provider value={context}>
       <form
         {...rest}
-        ref={ref}
+        ref={refs}
         data-mp="form"
         data-look={look}
         data-failed={sending.failure ? "" : undefined}

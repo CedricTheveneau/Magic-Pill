@@ -147,3 +147,41 @@ describe("PillForm's onSend", () => {
     expect(onSend).not.toHaveBeenCalled();
   });
 });
+
+describe("a form in the pill itself, short of room", () => {
+  /** jsdom has no layout: the pill at `pill` px (345 at most), the field at `field`, the button with its label at 132 */
+  function layOut(sizes: { pill: number; field: number }) {
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.mp === "pill") return sizes.pill;
+      if (this.dataset.mp === "field") return sizes.field;
+      if (this.getAttribute("type") === "submit") return 132;
+      return 0;
+    });
+  }
+  const renderForm = () =>
+    render(
+      <Pill placement="bottom" style={{ maxInlineSize: "345px" }}>
+        <PillForm>
+          <PillInput label="Your email" hideLabel type="email" name="email" />
+          <PillSubmit label="Subscribe" expanded />
+        </PillForm>
+      </Pill>,
+    );
+  const form = () => document.querySelector<HTMLElement>('[data-mp="form"]')!;
+
+  it("folds its button's label when the field has no room to type in (a phone), not before", () => {
+    layOut({ pill: 345, field: 60 });
+    renderForm();
+    expect(form().hasAttribute("data-tight")).toBe(true);
+    // Still its name, read out
+    expect(screen.getByRole("button", { name: "Subscribe" })).toBeTruthy();
+    vi.restoreAllMocks();
+  });
+
+  it("doesn't fold while the pill can still grow (out of a circle, its size animating)", () => {
+    layOut({ pill: 100, field: 0 });
+    renderForm();
+    expect(form().hasAttribute("data-tight")).toBe(false);
+    vi.restoreAllMocks();
+  });
+});
