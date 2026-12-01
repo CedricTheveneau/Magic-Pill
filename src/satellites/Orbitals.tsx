@@ -21,7 +21,7 @@ import type { Electron, Orbital } from "../store/store";
 import { useIsomorphicLayoutEffect } from "../utils/react";
 import { parseDuration } from "../utils/timing";
 import { durations, otherPills, toPixels } from "./measure";
-import { hiddenPast, orbitalAt, pastEnd, planOrbit, spotOn, wheelEnd, type Orbit } from "./orbits";
+import { hiddenPast, movedOrbit, orbitalAt, pastEnd, planOrbit, spotOn, wheelEnd, type Orbit } from "./orbits";
 import type { SatelliteHost } from "./types";
 
 // Under their electron (itself under the host): they come out from behind it and go back in behind it
@@ -570,6 +570,33 @@ export function Orbitals({
   });
   useEffect(() => {
     if (!ring) turn.current = 0;
+  }, [ring]);
+
+  // While they're out, they follow their electron: it moves with the pill (Safari's toolbar folding
+  // as the page scrolls, the group re-centring), and they stayed where they had opened, apart from it.
+  // Moved by as much as it moved, at every frame: their motion (relative to their spot) goes on, and
+  // they keep their arc (planned again, they'd jump to another one)
+  const follow = useRef(applyTurn);
+  follow.current = applyTurn;
+  useEffect(() => {
+    if (!ring) return;
+    let frame = 0;
+    const step = () => {
+      const element = getElement();
+      const current = orbit.current;
+      if (element && current) {
+        const rect = element.getBoundingClientRect();
+        const dx = rect.left + rect.width / 2 - current.x;
+        const dy = rect.top + rect.height / 2 - current.y;
+        if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+          orbit.current = movedOrbit(current, dx, dy);
+          follow.current();
+        }
+      }
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
   }, [ring]);
 
   if (!ring || items.length === 0) return null;
