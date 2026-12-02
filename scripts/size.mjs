@@ -40,8 +40,11 @@ const PROBES = [
     // satellites props and its warning without them; the rest is in magic-pill/satellites): 15.54 kB,
     // then from 15.75 kB for the page's actions' part (pill().setActions(), the host's props and the
     // actions inside the pill): 15.78 kB, 15.96 kB with the goo's overlay bounded to its two pills
-    // raised for the size morph measuring where it's going on a copy and settling (#154)
-    budget: 16.75 * KB, // 4.89 kB at 9.0.0-next.0
+    // raised for the size morph measuring where it's going on a copy and settling (#154),
+    // then from 16.75 kB for the round 2 polish: a notification in rows fitting its message's longest
+    // line, measured on a copy (PillNotification/RowsBody.tsx), a navbar checking its fold again only
+    // when what it reads changed, and the goo bounded near a flag: 17.05 kB
+    budget: 17.25 * KB, // 4.89 kB at 9.0.0-next.0
   },
   {
     name: "Pill primitive",
@@ -70,8 +73,10 @@ const PROBES = [
     // 18.88 kB with the electrons' part of the store and the host, 19.11 kB with the page's actions' part,
     // 19.33 kB with the goo's overlay bounded to its two pills, 19.50 kB with --mp-radius,
     // 19.51 kB with the modal taking the focus itself (no ring on its first button)
-    // raised for the size morph measuring where it's going on a copy and settling (#154)
-    budget: 20.25 * KB,
+    // raised for the size morph measuring where it's going on a copy and settling (#154),
+    // then from 20.25 kB for the round 2 polish (the quick start's, above) and a form in the pill
+    // folding its button's label short of room (PillForm/room.ts): 20.69 kB
+    budget: 21 * KB,
   },
   {
     name: "Everything",
@@ -102,8 +107,10 @@ const PROBES = [
     // then from 36 kB for the goo's overlay bounded to its two pills: 36.03 kB,
     // then from 36.25 kB for the droplet (an electron's, the actions', a flag's: its curves, its content
     // showing once it's grown, the token still picking the curve): 36.25 kB
-    // raised for the size morph measuring where it's going on a copy and settling (#154)
-    budget: 37 * KB, // 9.07 kB at 9.0.0-next.0
+    // raised for the size morph measuring where it's going on a copy and settling (#154),
+    // then from 37 kB for the round 2 polish (above, and the satellites' below): 37.69 kB, 37.73 kB
+    // with #159-#161 merged
+    budget: 38 * KB, // 9.07 kB at 9.0.0-next.0
   },
   {
     name: "With the satellites",
@@ -133,8 +140,12 @@ const PROBES = [
     // 30.87 kB with satellites joining behind the pill, the ending electron tucking in with a
     // notification, rows told from the host's edge, and the page's actions resizing where they are,
     // 31.25 kB with planning from the host open or folded, the host's tokens, and the actions in the
-    // pill leaving the navbar its room
-    budget: 31.75 * KB,
+    // pill leaving the navbar its room,
+    // 32.41 kB with the round 2 polish (the wheel's track for a finger, droplets waiting for a host
+    // sliding against their way out, the trip's open host measured once per placement, the quick
+    // start's above); 33.63 kB with #159-#161 merged (the fold as an electron comes out, the actions in
+    // and out of the pill with the goo, the orbitals following their electron)
+    budget: 34 * KB,
   },
 ];
 const STYLESHEETS = [
