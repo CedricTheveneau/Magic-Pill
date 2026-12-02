@@ -112,9 +112,23 @@ const AGAINST = 24;
  * how it gets there, which a droplet coming out follows while it's still attached (from its edge
  * where it is to its edge where it goes), or it would come out where the anchor no longer is.
  */
-export function drop(anchor: HTMLElement, element: HTMLElement, kind: "split" | "join", delay: number, duration: number, at?: () => Box, slide?: Slide) {
+export function drop(
+  anchor: HTMLElement,
+  element: HTMLElement,
+  kind: "split" | "join",
+  delay: number,
+  duration: number,
+  at?: () => Box,
+  slide?: Slide,
+  settles = 0,
+) {
   const from = atEdgeOf(anchor, at, DROPLET);
-  const moves = !!slide && kind === "split" && !prefersReducedMotion() && typeof element.animate === "function";
+  const animates = !prefersReducedMotion() && typeof element.animate === "function";
+  const moves = !!slide && kind === "split" && animates;
+  // Out of an anchor still changing size (`settles`, ms: a navbar folding its label for it), it waits,
+  // hidden, for the anchor to settle, and comes out of its edge then: it came out at once, under the
+  // anchor still long, and showed apart from it once the anchor had shrunk away
+  let wait = kind === "split" && animates ? settles : 0;
   // Its way out against the host's slide (the phone turned: the host slides one way, its spot is the
   // other): following the host, then out to its spot, it went one way and back the other. It waits
   // for the host to get there, hidden, and comes out of its edge there
@@ -122,12 +136,12 @@ export function drop(anchor: HTMLElement, element: HTMLElement, kind: "split" | 
     // Measured at its spot, as playOrbit does: the last motion (its way in) has it tucked in still
     for (const animation of element.getAnimations?.() ?? []) if (animation.id === SPLIT) animation.cancel();
     const out = from(element.getBoundingClientRect(), element);
-    if (out.x * slide.x + out.y * slide.y < 0) {
-      const wait = delay + slide.duration;
-      const stop = playOrbit(anchor, [{ element, delay: wait, from, droplet: true }], "open", { duration });
-      element.animate([{ opacity: 0 }, { opacity: 0 }], { id: SPLIT, duration: wait });
-      return stop;
-    }
+    if (out.x * slide.x + out.y * slide.y < 0) wait = Math.max(wait, slide.duration);
+  }
+  if (wait > 0) {
+    const stop = playOrbit(anchor, [{ element, delay: delay + wait, from, droplet: true }], "open", { duration });
+    element.animate([{ opacity: 0 }, { opacity: 0 }], { id: SPLIT, duration: delay + wait });
+    return stop;
   }
   const stop = playOrbit(anchor, [{ element, delay, from, droplet: true }], kind === "split" ? "open" : "close", { duration });
   if (moves && slide) {
@@ -139,6 +153,26 @@ export function drop(anchor: HTMLElement, element: HTMLElement, kind: "split" | 
     });
   }
   return stop;
+}
+
+/** What changes a pill's size as it animates: its morph, or its navbar's labels folding or opening. */
+const SIZING = /^(grid-template-columns|width|height|inline-size|block-size|max-width|max-inline-size|padding|margin)/;
+
+/**
+ * How long (ms) until the host stops changing size: its morph, its labels folding or opening. What
+ * comes out of it waits for that (the host settles first, then they come out of it).
+ */
+export function settlesIn(root: HTMLElement): number {
+  let left = 0;
+  for (const animation of root.getAnimations?.({ subtree: true }) ?? []) {
+    const property = (animation as Animation & { transitionProperty?: string }).transitionProperty;
+    if (animation.id !== MORPH && !(property && SIZING.test(property))) continue;
+    if (animation.playState !== "running") continue;
+    const end = animation.effect?.getComputedTiming().endTime;
+    const now = Number(animation.currentTime ?? 0);
+    if (typeof end === "number" && Number.isFinite(end)) left = Math.max(left, end - now);
+  }
+  return left;
 }
 
 /** The screen's length along the host's edge, less its offsets. */
@@ -496,8 +530,10 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
     const open = hostOpen.current;
     const least = hostMin.current;
     const canFold = !vertical && open !== undefined && least !== undefined && least < open - 0.5;
-    const asOpen = canFold ? planSatellites({ ...input, host: alignedBox(root, placement, vertical, rtl, { width: open, height: root.offsetHeight }), hostMin: undefined }) : undefined;
-    const asFolded = canFold ? planSatellites({ ...input, host: alignedBox(root, placement, vertical, rtl, { width: least!, height: root.offsetHeight }) }) : undefined;
+    const openBox = canFold ? alignedBox(root, placement, vertical, rtl, { width: open, height: root.offsetHeight }) : undefined;
+    const foldedBox = canFold ? alignedBox(root, placement, vertical, rtl, { width: least!, height: root.offsetHeight }) : undefined;
+    const asOpen = canFold ? planSatellites({ ...input, host: openBox!, hostMin: undefined }) : undefined;
+    const asFolded = canFold ? planSatellites({ ...input, host: foldedBox! }) : undefined;
     // Fitting open means giving up nothing the folded label would keep: an electron that goes above the
     // pill, actions turned across or cut shorter in their wheel. The label folds first (it used to stay
     // open and send the electron above whenever that fitted)
@@ -522,6 +558,9 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       canFold && pointing && !squeezed && root.offsetWidth > (fitsOpen ? open! : least!) + 0.5
         ? planSatellites(fitsOpen ? { ...input, hostMin: undefined } : input)
         : chosen;
+    // The host as that plan has it: the length it's going to (its label folding or opening for them
+    // takes a while), not the one it has now
+    const plannedHost = layout === asOpen ? openBox! : layout === asFolded ? foldedBox! : input.host;
     // On a trip through the circle (tucked in meanwhile), the host keeps the room and the spot it will
     // have with its satellites out at its new placement: it opens there at its size, and they come out
     // with nothing else moving (it used to open wide, then shrink at once and slide as they came out)
@@ -579,12 +618,14 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       return Math.round(outer ? hostCross + hostThick - (start + thick) : start - hostCross);
     };
     const spotOf = (box: Box) => `${alongOf(box) < hostAlong ? "before" : "after"} ${rowOf(box)}`;
-    // Where the host is going (its spot and the shift it has now, not where an animation has it):
-    // what one going back into it heads for, while the group gathers again without it
+    // Where the host is going (its spot, its shift, and its length as planned: a label folding for them
+    // takes a while; not where an animation has it): what one coming out of it comes out of, what one
+    // going back into it heads for, while the group gathers again without it
+    const along = !vertical && trip === layout ? plannedHost : undefined;
     const hostAt = (): Box => ({
-      left: root.offsetLeft + (vertical ? 0 : applied.current.shift),
+      left: (along ? along.left : root.offsetLeft) + (vertical ? 0 : applied.current.shift),
       top: root.offsetTop + (vertical ? applied.current.shift : 0),
-      width: root.offsetWidth,
+      width: along ? along.width : root.offsetWidth,
       height: root.offsetHeight,
     });
     // The host's centre at its spot: where it closes to a circle
@@ -794,7 +835,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
           // At their size as they are now: turned while they were in, they don't grow from their old shape
           cancel(atomElement, MORPH, true);
           cancel(atomElement, MOVE);
-          drop(root, atomElement, "split", 0, durations(atomElement).enter, hostAt, slide);
+          drop(root, atomElement, "split", 0, durations(atomElement).enter, hostAt, slide, settlesIn(root));
         } else if (moving && was === "compact" && !withHost && Number.isFinite(from.left) && Number.isFinite(from.top) && Math.hypot(from.left - left, from.top - top) > gap) {
           // Moving with the group (gathered or spread, another one coming or going): to a circle where
           // they are, then to their new spot, opening there (as for turning, without turning; the host
@@ -872,7 +913,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         element.style.left = `${box.left}px`;
         element.style.top = `${box.top}px`;
         rows.current.set(electron.id, String(crossOf(box)));
-        drop(root, element, "split", 0, durations(element).enter, hostAt, slide);
+        drop(root, element, "split", 0, durations(element).enter, hostAt, slide, settlesIn(root));
         return;
       }
       const moved = was === "compact" && spots.current.has(electron.id) && spots.current.get(electron.id) !== spotOf(box);
@@ -913,7 +954,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         const before = out[index - 1];
         const neighbour = before ? elements.current.get(before.electron.id) : undefined;
         const anchor = neighbour && before && !hopping.has(before.electron.id) && nextTo(boxes[before.electron.id], box, gap) ? neighbour : root;
-        if (anchor === root) drop(root, element, "split", 0, durations(element).enter, hostAt, slide);
+        if (anchor === root) drop(root, element, "split", 0, durations(element).enter, hostAt, slide, settlesIn(root));
         else drop(anchor, element, "split", 0, durations(element).enter);
       } else if (moving && placed && Math.hypot(from.left - box.left, from.top - box.top) > gap && !reduced) {
         // Moving with the group, further than a nudge: down to a droplet where it is (its content

@@ -7,7 +7,7 @@ import Pill from "../Pill/Pill";
 import { PillNavbar } from "../PillNavbar/PillNavbar";
 import { getStore, pill, resetStores, type ElectronOptions } from "../store/store";
 import { satellites, usePillActions } from "./index";
-import { drop } from "./Satellites";
+import { drop, settlesIn } from "./Satellites";
 import type { PillActionItem } from "../store/store";
 import { playOrbit } from "../Pill/goo";
 
@@ -1166,11 +1166,47 @@ describe("a droplet out of a host that slides", () => {
     document.body.innerHTML = "";
   });
 
+  it("waits, hidden, for a host still changing size (its label folding for it), then comes out of its edge", () => {
+    const { anchor, element, animate, at } = pills();
+    drop(anchor, element, "split", 0, 500, at, undefined, 420);
+    expect(delays()).toEqual([420]);
+    expect(animate).toHaveBeenCalledWith([{ opacity: 0 }, { opacity: 0 }], expect.objectContaining({ duration: 420 }));
+    // A join doesn't wait: it goes into the host as it is
+    drop(anchor, element, "join", 0, 500, at, undefined, 420);
+    expect(delays()).toEqual([0]);
+    document.body.innerHTML = "";
+  });
+
   it("follows the host while it's attached when they go the same way", () => {
     const { anchor, element, animate, at } = pills();
     drop(anchor, element, "split", 0, 500, at, { x: -250, y: 0, duration: 300 });
     expect(delays()).toEqual([0]);
     expect(animate).toHaveBeenCalledWith([{ translate: "-250px 0px" }, { translate: "0px 0px" }], expect.objectContaining({ duration: 300 }));
     document.body.innerHTML = "";
+  });
+});
+
+describe("how long until a host stops changing size", () => {
+  const running = (props: Partial<Animation> & { transitionProperty?: string }, end: number, now: number) =>
+    ({ playState: "running", currentTime: now, effect: { getComputedTiming: () => ({ endTime: end }) }, ...props }) as unknown as Animation;
+
+  it("counts its morph and its labels folding, not what doesn't change its size", () => {
+    const root = document.createElement("div");
+    const animations = [
+      running({ transitionProperty: "grid-template-columns" }, 750, 300),
+      running({ transitionProperty: "opacity" }, 2000, 0),
+      running({ id: "mp-satellite-shift" }, 1500, 0),
+      running({ transitionProperty: "padding-right" }, 750, 100),
+    ];
+    Object.assign(root, { getAnimations: () => animations });
+    expect(settlesIn(root)).toBe(650);
+    animations.push(running({ id: "mp-morph" }, 1200, 200));
+    expect(settlesIn(root)).toBe(1000);
+  });
+
+  it("is 0 when nothing resizes it, or what does has finished", () => {
+    const root = document.createElement("div");
+    Object.assign(root, { getAnimations: () => [running({ transitionProperty: "width", playState: "finished" }, 750, 750)] });
+    expect(settlesIn(root)).toBe(0);
   });
 });
