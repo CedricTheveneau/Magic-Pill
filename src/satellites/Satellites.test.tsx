@@ -888,6 +888,95 @@ describe("the page's actions", () => {
     const parts = [...host().children].map((child) => child.getAttribute("data-mp"));
     expect(parts.slice(0, 3)).toEqual(["navbar", "divider", "actions"]);
   });
+
+  const inside = () => host().querySelector<HTMLElement>('[data-mp="actions"][data-inside]');
+  /** The motion, watched: the fold of the actions in the pill finishes when the test says */
+  function watchFold() {
+    let finish = () => {};
+    const animate = vi.fn(function (this: HTMLElement, _frames: unknown, options?: KeyframeAnimationOptions) {
+      const folding = options?.id === "mp-inside-actions" && options.fill === "forwards" && this.dataset.mp === "actions";
+      const finished = new Promise<void>((resolve) => (folding ? (finish = resolve) : resolve()));
+      return { id: options?.id ?? "", cancel() {}, finished, playState: "running" };
+    });
+    Object.defineProperty(HTMLElement.prototype, "animate", { value: animate, configurable: true, writable: true });
+    return { finish: async () => act(async () => finish()) };
+  }
+
+  it("switched into the pill, go back into it in their own pill first: the pill shows them once it's in", () => {
+    const { rerender } = render(
+      <>
+        <App />
+        <Inbox />
+      </>,
+    );
+    advance(100);
+    expect(atom()?.dataset.presence).toBe("compact");
+    rerender(
+      <>
+        <App actionsStyle="inside" />
+        <Inbox />
+      </>,
+    );
+    // Not twice: their own pill goes in, the pill doesn't show them yet (nor grow for them)
+    expect(atom()?.dataset.presence).toBe("hidden");
+    expect(inside()).toBeNull();
+    advance(FADE + EXIT + 20);
+    expect(atom()).toBeNull();
+    expect(inside()).not.toBeNull();
+  });
+
+  it("switched out of the pill, fold away in it first: their own pill comes out once they've gone", async () => {
+    const fold = watchFold();
+    try {
+      const { rerender } = render(
+        <>
+          <App actionsStyle="inside" />
+          <Inbox />
+        </>,
+      );
+      advance(100);
+      rerender(
+        <>
+          <App />
+          <Inbox />
+        </>,
+      );
+      // Folding away, left out of what measures the pill; their own pill not even there yet
+      expect(inside()?.hasAttribute("data-leaving")).toBe(true);
+      expect(host().querySelector('[data-mp="divider"]')?.hasAttribute("data-leaving")).toBe(true);
+      expect(atom()).toBeNull();
+      await fold.finish();
+      expect(inside()).toBeNull();
+      expect(atom()?.dataset.presence).toBe("compact");
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+    }
+  });
+
+  it("in the pill, fold away before they go when there are none", async () => {
+    const fold = watchFold();
+    try {
+      const { rerender } = render(
+        <>
+          <App actionsStyle="inside" />
+          <Inbox />
+        </>,
+      );
+      advance(100);
+      rerender(
+        <>
+          <App actionsStyle="inside" />
+          <Inbox items={null} />
+        </>,
+      );
+      expect(inside()?.hasAttribute("data-leaving")).toBe(true);
+      await fold.finish();
+      expect(inside()).toBeNull();
+      expect(host().querySelector('[data-mp="divider"]')).toBeNull();
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+    }
+  });
 });
 
 describe("the page's actions turning across", () => {

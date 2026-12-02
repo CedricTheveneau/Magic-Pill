@@ -515,7 +515,8 @@ const MagicPill = forwardRef<HTMLElement, MagicPillProps>(function MagicPill(
         actionsLabel,
       }
     : undefined;
-  const inside = satellites && satelliteHost && actionsStyle === "inside" ? <satellites.Inside host={satelliteHost} /> : null;
+  // Always there: in the pill (actionsStyle "inside"), or folding away from it as they switch out (satellites/Actions.tsx)
+  const inside = satellites && satelliteHost ? <satellites.Inside host={satelliteHost} /> : null;
 
   const renderScene = (shownScene: Scene): ReactNode => {
     switch (shownScene.kind) {
