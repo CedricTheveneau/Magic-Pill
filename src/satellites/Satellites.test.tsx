@@ -681,6 +681,29 @@ describe("an electron's orbitals as a wheel", () => {
     expect(pills()[0].style.opacity).toBe("0");
   });
 
+  it("follow their electron as it moves while they're out (Safari's toolbar folding as the page scrolls)", () => {
+    // Where the electron is: it moves down 56 px with the pill as the screen gets taller
+    let top = 672;
+    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+      const box = (left: number, top: number, width: number, height: number) =>
+        ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
+      const element = this as HTMLElement;
+      if (element.dataset?.satellite === "electron") return box(928, top, 72, 72);
+      if (element.dataset?.mp === "pill" && !element.dataset.satellite) return box(400, top, 500, 72);
+      return box(0, 0, 0, 0);
+    });
+    render(<App />);
+    start(eight());
+    act(() => void link().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true })));
+    advance(100);
+    const tops = () => pills().map((pill) => Number.parseFloat(pill.style.top));
+    const before = tops();
+    top += 56;
+    advance(50);
+    // Moved by as much, on the same arc (they stayed where they had opened, apart from it)
+    expect(tops()).toEqual(before.map((value) => value + 56));
+  });
+
   it("says how many are past an end with dots (orbitalsMore=\"dots\"), the ones on the arc as they are", () => {
     render(<App orbitalsMore="dots" />);
     start(eight());
