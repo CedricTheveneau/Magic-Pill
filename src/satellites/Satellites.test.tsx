@@ -7,6 +7,7 @@ import Pill from "../Pill/Pill";
 import { PillNavbar } from "../PillNavbar/PillNavbar";
 import { getStore, pill, resetStores, type ElectronOptions } from "../store/store";
 import { satellites, usePillActions } from "./index";
+import { drop } from "./Satellites";
 import type { PillActionItem } from "../store/store";
 import { playOrbit } from "../Pill/goo";
 
@@ -911,5 +912,41 @@ describe("the page's actions turning across", () => {
     advance(100);
     expect(errors).not.toHaveBeenCalledWith(expect.stringContaining("Maximum update depth"), expect.anything(), expect.anything());
     expect(document.querySelector('[data-satellite="actions"]')).not.toBeNull();
+  });
+});
+
+describe("a droplet out of a host that slides", () => {
+  /** The host from 100 to 400 px (where it's going), the droplet's spot at 600 px, on its right */
+  const pills = () => {
+    const anchor = document.createElement("div");
+    const element = document.createElement("div");
+    const box = (left: number, width: number) => ({ left, top: 0, width, height: 72, right: left + width, bottom: 72, x: left, y: 0, toJSON: () => ({}) }) as DOMRect;
+    vi.spyOn(anchor, "getBoundingClientRect").mockReturnValue(box(100, 300));
+    vi.spyOn(element, "getBoundingClientRect").mockReturnValue(box(600, 72));
+    const animate = vi.fn(() => ({ id: "", cancel() {} }) as unknown as Animation);
+    Object.assign(element, { animate, getAnimations: () => [] });
+    document.body.append(anchor, element);
+    return { anchor, element, animate, at: () => ({ left: 100, top: 0, width: 300, height: 72 }) };
+  };
+  const delays = () => {
+    const { calls } = vi.mocked(playOrbit).mock;
+    return calls[calls.length - 1][1].map((item) => item.delay);
+  };
+
+  it("waits for the host, hidden, when its way out runs against the host's slide (a phone turned)", () => {
+    const { anchor, element, animate, at } = pills();
+    // The host slides left (it was 250 px to the right): the droplet's way out is to the right
+    drop(anchor, element, "split", 0, 500, at, { x: 250, y: 0, duration: 300 });
+    expect(delays()).toEqual([300]);
+    expect(animate).toHaveBeenCalledWith([{ opacity: 0 }, { opacity: 0 }], expect.objectContaining({ duration: 300 }));
+    document.body.innerHTML = "";
+  });
+
+  it("follows the host while it's attached when they go the same way", () => {
+    const { anchor, element, animate, at } = pills();
+    drop(anchor, element, "split", 0, 500, at, { x: -250, y: 0, duration: 300 });
+    expect(delays()).toEqual([0]);
+    expect(animate).toHaveBeenCalledWith([{ translate: "-250px 0px" }, { translate: "0px 0px" }], expect.objectContaining({ duration: 300 }));
+    document.body.innerHTML = "";
   });
 });

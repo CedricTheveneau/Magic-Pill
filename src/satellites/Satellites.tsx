@@ -100,15 +100,34 @@ interface Slide {
  */
 const SETTLED = 120;
 
+/** A host's slide longer than this (px) can run against a droplet's way out (see drop) */
+const AGAINST = 24;
+
 /**
  * Out of the anchor's edge as a droplet, growing to its size and then showing its content, or back
  * into it the same way played backwards. `at`: where the anchor is going, if it's moving; `slide`:
  * how it gets there, which a droplet coming out follows while it's still attached (from its edge
  * where it is to its edge where it goes), or it would come out where the anchor no longer is.
  */
-function drop(anchor: HTMLElement, element: HTMLElement, kind: "split" | "join", delay: number, duration: number, at?: () => Box, slide?: Slide) {
-  const stop = playOrbit(anchor, [{ element, delay, from: atEdgeOf(anchor, at, DROPLET), droplet: true }], kind === "split" ? "open" : "close", { duration });
-  if (slide && kind === "split" && !prefersReducedMotion() && typeof element.animate === "function") {
+export function drop(anchor: HTMLElement, element: HTMLElement, kind: "split" | "join", delay: number, duration: number, at?: () => Box, slide?: Slide) {
+  const from = atEdgeOf(anchor, at, DROPLET);
+  const moves = !!slide && kind === "split" && !prefersReducedMotion() && typeof element.animate === "function";
+  // Its way out against the host's slide (the phone turned: the host slides one way, its spot is the
+  // other): following the host, then out to its spot, it went one way and back the other. It waits
+  // for the host to get there, hidden, and comes out of its edge there
+  if (moves && slide && Math.hypot(slide.x, slide.y) > AGAINST) {
+    // Measured at its spot, as playOrbit does: the last motion (its way in) has it tucked in still
+    for (const animation of element.getAnimations?.() ?? []) if (animation.id === SPLIT) animation.cancel();
+    const out = from(element.getBoundingClientRect(), element);
+    if (out.x * slide.x + out.y * slide.y < 0) {
+      const wait = delay + slide.duration;
+      const stop = playOrbit(anchor, [{ element, delay: wait, from, droplet: true }], "open", { duration });
+      element.animate([{ opacity: 0 }, { opacity: 0 }], { id: SPLIT, duration: wait });
+      return stop;
+    }
+  }
+  const stop = playOrbit(anchor, [{ element, delay, from, droplet: true }], kind === "split" ? "open" : "close", { duration });
+  if (moves && slide) {
     element.animate([{ translate: `${slide.x}px ${slide.y}px` }, { translate: "0px 0px" }], {
       id: SPLIT,
       duration: slide.duration,
