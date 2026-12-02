@@ -418,6 +418,9 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
   const lastStyle = useRef(host.actionsStyle);
   // Since when their room waits for the host's label to fold (undefined: it doesn't)
   const foldingSince = useRef<number | undefined>(undefined);
+  // A navbar's label opened by the pointer or the keyboard (it grows the host): "open", or since when
+  // it's closing
+  const labelOpened = useRef<"open" | number | undefined>(undefined);
   // The host as it will be open at its new placement, on a trip through the circle (openHost)
   const tripHost = useRef<{ inputs: string; value: ReturnType<typeof openHost> } | null>(null);
 
@@ -504,7 +507,21 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       asOpen.movedBeside.length <= asFolded!.movedBeside.length &&
       (!asOpen.actionsAcross || asFolded!.actionsAcross) &&
       (asOpen.actionsShown ?? Infinity) >= (asFolded!.actionsShown ?? Infinity);
-    const layout = !canFold ? planSatellites(input) : fitsOpen ? asOpen! : asFolded!;
+    const chosen = !canFold ? planSatellites(input) : fitsOpen ? asOpen! : asFolded!;
+    // A label the pointer or the keyboard opens makes the host longer than it was planned from (and
+    // it takes a moment to close again): they plan from its length as it is, so they make room as it
+    // grows and come back as it shrinks, the group staying centred (it covered them). Only the plan
+    // follows it: whether the navbar folds is still decided from the copies above, which such a label
+    // doesn't change (the fold doesn't go back and forth)
+    // (from the pass that sees it close: a pointer resting on it may leave long after the last pass)
+    if (root.querySelector('[data-mp="navbar"] [data-mp="action"]:is(:hover, :focus-visible, [data-pointed])')) labelOpened.current = "open";
+    else if (labelOpened.current === "open") labelOpened.current = performance.now();
+    const closing = labelOpened.current;
+    const pointing = closing === "open" || (closing !== undefined && performance.now() - closing < durations(root).change * 2);
+    const layout =
+      canFold && pointing && !squeezed && root.offsetWidth > (fitsOpen ? open! : least!) + 0.5
+        ? planSatellites(fitsOpen ? { ...input, hostMin: undefined } : input)
+        : chosen;
     // On a trip through the circle (tucked in meanwhile), the host keeps the room and the spot it will
     // have with its satellites out at its new placement: it opens there at its size, and they come out
     // with nothing else moving (it used to open wide, then shrink at once and slide as they came out)

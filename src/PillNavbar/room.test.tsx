@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PillNavbar, type NavItem } from "./PillNavbar";
+import { unfoldedWidth } from "./room";
 import Pill from "../Pill/Pill";
 import { PillPanel } from "../Pill/PillPanel";
 import BoxIcon from "../icons/BoxIcon";
@@ -245,5 +246,36 @@ describe("a navbar folding by itself as its pill moves", () => {
     window.dispatchEvent(new Event("resize"));
     vi.advanceTimersByTime(16);
     expect(copies()).toBe(first + 1);
+  });
+});
+
+describe("how long a pill is with its navbar's label open", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const pillOf = () =>
+    render(
+      <Pill>
+        <PillNavbar items={items} pathname="/" />
+      </Pill>,
+    ).container.querySelector<HTMLElement>('[data-mp="pill"]')!;
+
+  it("is its own length when its content fits: the end padding isn't counted twice", () => {
+    const pill = pillOf();
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(295);
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(295);
+    vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(295);
+    vi.spyOn(window, "getComputedStyle").mockReturnValue({ paddingRight: "14px" } as CSSStyleDeclaration);
+    expect(unfoldedWidth(pill)).toBe(295);
+  });
+
+  it("is its content's length past its largest size, with its end padding", () => {
+    const pill = pillOf();
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(300);
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(300);
+    vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(340);
+    vi.spyOn(window, "getComputedStyle").mockReturnValue({ paddingRight: "14px" } as CSSStyleDeclaration);
+    expect(unfoldedWidth(pill)).toBe(354);
   });
 });
