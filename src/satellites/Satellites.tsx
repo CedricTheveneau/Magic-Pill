@@ -95,6 +95,12 @@ interface Slide {
 }
 
 /**
+ * How long the screen (or the host) stays the same size before the satellites decide again: a drag
+ * of the window's edge sends one event per frame. Was 200 ms: a pause you could feel once you let go
+ */
+const SETTLED = 120;
+
+/**
  * Out of the anchor's edge as a droplet, growing to its size and then showing its content, or back
  * into it the same way played backwards. `at`: where the anchor is going, if it's moving; `slide`:
  * how it gets there, which a droplet coming out follows while it's still attached (from its edge
@@ -910,7 +916,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
     const follow = () => {
       arrange.current(false);
       clearTimeout(settle);
-      settle = setTimeout(() => arrange.current(true), 200);
+      settle = setTimeout(() => arrange.current(true), SETTLED);
     };
     const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(follow);
     observer?.observe(root);
