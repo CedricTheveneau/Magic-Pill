@@ -200,9 +200,10 @@ function alignedBox(root: HTMLElement, placement: PillPlacement, vertical: boole
  * then, or growing again (72 px wide, everything would seem to fit beside it): its size open, on a
  * copy, where it opens.
  */
-function openHost(root: HTMLElement, placement: PillPlacement, vertical: boolean, rtl: boolean): { host: Box; hostMin?: number } {
+function openHost(root: HTMLElement, placement: PillPlacement, vertical: boolean, rtl: boolean, folded?: number): { host: Box; hostMin?: number } {
   const host = alignedBox(root, placement, vertical, rtl, openSize(root));
-  return vertical ? { host } : { host, hostMin: foldedWidth(root) };
+  // (`folded`: measured already in this pass)
+  return vertical ? { host } : { host, hostMin: folded ?? foldedWidth(root) };
 }
 
 function ElectronContent({ electron }: { electron: Electron }): ReactNode {
@@ -396,6 +397,8 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
   // Where the page's actions were placed last, at which size: their edge facing the host, followed
   const atomPlaced = useRef<Box | null>(null);
   const lastStyle = useRef(host.actionsStyle);
+  // The host as it will be open at its new placement, on a trip through the circle (openHost)
+  const tripHost = useRef<{ inputs: string; value: ReturnType<typeof openHost> } | null>(null);
 
   // Measures, places, and moves: animated after a render, at once while the host resizes
   const arrange = useRef<(animate: boolean) => void>(() => {});
@@ -481,10 +484,16 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
     // with nothing else moving (it used to open wide, then shrink at once and slide as they came out)
     // Out again (not tucked in this render) after it: the trip is over
     if (!tucked && afterTrip.current === "ending") afterTrip.current = false;
+    // (measured once per placement and screen size on the way, and after a render: two copies of the
+    // host laid out at every frame as it morphed made the motion stutter on a phone)
+    const tripInputs = `${placement} ${input.viewport.width}x${input.viewport.height}`;
+    if (afterTrip.current && (animate || tripHost.current?.inputs !== tripInputs)) {
+      tripHost.current = { inputs: tripInputs, value: openHost(root, placement, vertical, style.direction === "rtl", animate ? hostMin.current : undefined) };
+    }
     const trip = afterTrip.current
       ? planSatellites({
           ...input,
-          ...openHost(root, placement, vertical, style.direction === "rtl"),
+          ...tripHost.current!.value,
           electrons: sized(entries.filter((entry) => presenceOf(entry, false) !== "hidden" && elements.current.get(entry.electron.id))),
           actions: actionsInput(detached && !!actions && !!atomElement),
         })
