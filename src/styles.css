@@ -618,9 +618,10 @@
          wrap in a body beside the icon. The actions stay on the message's
          line while they fit, go under it when it wraps (the body is as wide
          as a message can be, then as its longest line: PillNotification/
-         RowsBody.tsx), and always with two of them; under it, they start at
-         the pill's edge, under the icon. The icon and the divider stay with
-         the first line */
+         RowsBody.tsx), and always with two of them; under it, they take a
+         line as wide as the pill, from under the icon, and sit in its middle
+         (--mp-rows-actions-align: start, center or end). The icon and the
+         divider stay with the first line */
       &:has(> [data-mp="body"]) {
         align-items: flex-start;
 
@@ -643,7 +644,13 @@
           padding-block: max(0px, (var(--_mp-action-size) - 1lh) / 2);
         }
 
-        & > [data-mp="actions"]:has(> :nth-child(2)) {
+        /* No effect beside the message, where the actions are only as wide as they are */
+        & > [data-mp="actions"]:not([data-wheel]) {
+          justify-content: var(--mp-rows-actions-align, center);
+        }
+
+        & > [data-mp="actions"]:has(> :nth-child(2)),
+        &[data-under] > [data-mp="actions"] {
           flex-basis: 100%;
         }
       }
