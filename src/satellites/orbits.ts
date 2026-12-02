@@ -57,6 +57,14 @@ export interface Orbit {
   clear: boolean;
 }
 
+/** The same orbit moved by `dx`, `dy` with its electron (the arc and everything on it). */
+export const movedOrbit = (orbit: Orbit, dx: number, dy: number): Orbit => ({
+  ...orbit,
+  x: orbit.x + dx,
+  y: orbit.y + dy,
+  spots: orbit.spots.map((spot) => ({ ...spot, x: spot.x + dx, y: spot.y + dy })),
+});
+
 /** How far a wheel can turn: from 0 to this many orbitals. */
 export const wheelEnd = (orbit: Orbit) => Math.max(0, orbit.count - orbit.visible);
 

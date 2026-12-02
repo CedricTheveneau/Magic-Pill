@@ -190,6 +190,21 @@ describe("a navbar's labels at rest", () => {
     expect(isFolded()).toBe(false);
   });
 
+  it("folds for the room its satellites are about to take beside it, before that room caps the pill", () => {
+    // A 300 px pill, less the room its satellites take (--_mp-shift-x caps it); they plan 88 px
+    // (--_mp-room-x) and cap it only once it's short enough: it folds for the planned room
+    layOutWith(300);
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockImplementation(function (this: Element) {
+      return 300 - (Number.parseFloat((this as HTMLElement).style?.getPropertyValue("--_mp-shift-x")) || 0);
+    });
+    render(
+      <Pill placement="bottom" style={{ "--_mp-room-x": "88px" } as React.CSSProperties}>
+        <PillNavbar items={items} pathname="/" />
+      </Pill>,
+    );
+    expect(isFolded()).toBe(true);
+  });
+
   it("keeps it open with labels=\"current\", even without room", () => {
     layOutWith(180);
     renderWith("current");

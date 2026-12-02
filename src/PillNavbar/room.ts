@@ -30,13 +30,18 @@ function layOutCopy(
   // On a side, the property is the ladder's (Pill/zone.ts), not the satellites'
   const side = copy.dataset.placement === "left" || copy.dataset.placement === "right";
   if (free && !side) copy.style.removeProperty("--_mp-shift-x");
+  // With the room the satellites are about to take (Satellites.tsx: it caps the pill once its label
+  // has folded for it, or the pill would jump short at once)
+  const planned = copy.style.getPropertyValue("--_mp-room-x");
+  if (!free && !side && planned) copy.style.setProperty("--_mp-shift-x", planned);
   // Measured open: closed to a circle (on its way to another placement), the pill has no room, and a
   // label folded then would still be folded when it opens again, unfolding once it has (a jump)
   if (copy.dataset.presence === "rest" || copy.dataset.presence === "hidden") copy.dataset.presence = "compact";
   // At the presence it's going to, if asked (it may still show the last one's)
   if (presence !== undefined && presence !== "rest" && presence !== "hidden") copy.dataset.presence = presence;
+  // (not the page's actions folding away out of it: the navbar takes their room as they go)
   for (const child of pill.children) {
-    if (child.getAttribute("data-mp") !== "panel") copy.append(child.cloneNode(true));
+    if (child.getAttribute("data-mp") !== "panel" && !child.hasAttribute("data-leaving")) copy.append(child.cloneNode(true));
   }
   // No radio groups shared with the real content
   copy.querySelectorAll("[id], [name]").forEach((node) => {

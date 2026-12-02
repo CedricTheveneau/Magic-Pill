@@ -398,6 +398,62 @@ describe("the satellites' electrons", () => {
     expect(planned()).toEqual(open);
   });
 
+  it("folds the label to keep an electron in the pill's row, the room capping the host once it has folded", async () => {
+    // A 402 px phone: the host is 290 px open, 240 px folded; an electron (72 px) and its gap need 88 px.
+    // Open, it doesn't fit beside (378 > 354); folded, it does (328): the label folds, rather than the
+    // electron going above the pill
+    const VIEWPORT = 402;
+    const lengthOf = (pill: HTMLElement) => (pill.querySelector('[data-mp="navbar"]')?.hasAttribute("data-folded") ? 240 : 290);
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.satellite) return 72;
+      return this.dataset.mp === "pill" ? lengthOf(this) : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.mp === "pill" && !this.dataset.satellite ? (VIEWPORT - lengthOf(this)) / 2 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.mp === "pill" && !this.dataset.satellite ? 704 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.mp === "pill" ? 72 : 0;
+    });
+    vi.stubGlobal("innerWidth", VIEWPORT);
+    vi.stubGlobal("innerHeight", 800);
+    render(<App placement="bottom" />);
+    start({ label: "Focus timer", href: "/focus" });
+    await act(async () => void vi.advanceTimersByTime(10));
+    // In the host's row, the navbar told the room they'll take at once
+    expect(electron()!.style.top).toBe("704px");
+    expect(host().style.getPropertyValue("--_mp-room-x")).toBe("88px");
+    // The room doesn't cap the host yet: 290 px long, it would be cut short at once (a jump)
+    expect(host().style.getPropertyValue("--_mp-shift-x")).toBe("");
+    // The label folds (the navbar measures with the room planned): the host fits, the room caps it
+    document.querySelector('[data-mp="navbar"]')!.setAttribute("data-folded", "");
+    act(() => void window.dispatchEvent(new Event("resize")));
+    expect(host().style.getPropertyValue("--_mp-shift-x")).toBe("88px");
+  });
+
+  it("caps the host with the satellites' room after the fold's time, even if its label never folded", async () => {
+    // The same phone, the navbar's label staying open (the app's own styles, say): the room waits
+    // for the fold no longer than its time
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.satellite) return 72;
+      if (this.dataset.mp !== "pill") return 0;
+      return this.querySelector('[data-mp="navbar"][data-folded]') ? 240 : 290;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.mp === "pill" ? 72 : 0;
+    });
+    vi.stubGlobal("innerWidth", 402);
+    vi.stubGlobal("innerHeight", 800);
+    render(<App placement="bottom" />);
+    start({ label: "Focus timer", href: "/focus" });
+    await act(async () => void vi.advanceTimersByTime(10));
+    expect(host().style.getPropertyValue("--_mp-shift-x")).toBe("");
+    await act(async () => void vi.advanceTimersByTime(CHANGE * 2 + 50));
+    expect(host().style.getPropertyValue("--_mp-shift-x")).toBe("88px");
+  });
+
   it("leaves the ladder's shift alone when the host travels to a side", async () => {
     // On a side, the zone's ladder (Pill/zone.ts) uses the property the satellites use for their room
     // beside a horizontal host: cleaning their own up once the host had left, they removed the ladder's
@@ -624,6 +680,29 @@ describe("an electron's orbitals as a wheel", () => {
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Action 8");
     expect(pills()[7].style.opacity).toBe("1");
     expect(pills()[0].style.opacity).toBe("0");
+  });
+
+  it("follow their electron as it moves while they're out (Safari's toolbar folding as the page scrolls)", () => {
+    // Where the electron is: it moves down 56 px with the pill as the screen gets taller
+    let top = 672;
+    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+      const box = (left: number, top: number, width: number, height: number) =>
+        ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
+      const element = this as HTMLElement;
+      if (element.dataset?.satellite === "electron") return box(928, top, 72, 72);
+      if (element.dataset?.mp === "pill" && !element.dataset.satellite) return box(400, top, 500, 72);
+      return box(0, 0, 0, 0);
+    });
+    render(<App />);
+    start(eight());
+    act(() => void link().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true })));
+    advance(100);
+    const tops = () => pills().map((pill) => Number.parseFloat(pill.style.top));
+    const before = tops();
+    top += 56;
+    advance(50);
+    // Moved by as much, on the same arc (they stayed where they had opened, apart from it)
+    expect(tops()).toEqual(before.map((value) => value + 56));
   });
 
   it("turns from anywhere on its track, between the orbitals too; a tap on the track closes them", () => {
@@ -863,6 +942,95 @@ describe("the page's actions", () => {
     );
     const parts = [...host().children].map((child) => child.getAttribute("data-mp"));
     expect(parts.slice(0, 3)).toEqual(["navbar", "divider", "actions"]);
+  });
+
+  const inside = () => host().querySelector<HTMLElement>('[data-mp="actions"][data-inside]');
+  /** The motion, watched: the fold of the actions in the pill finishes when the test says */
+  function watchFold() {
+    let finish = () => {};
+    const animate = vi.fn(function (this: HTMLElement, _frames: unknown, options?: KeyframeAnimationOptions) {
+      const folding = options?.id === "mp-inside-actions" && options.fill === "forwards" && this.dataset.mp === "actions";
+      const finished = new Promise<void>((resolve) => (folding ? (finish = resolve) : resolve()));
+      return { id: options?.id ?? "", cancel() {}, finished, playState: "running" };
+    });
+    Object.defineProperty(HTMLElement.prototype, "animate", { value: animate, configurable: true, writable: true });
+    return { finish: async () => act(async () => finish()) };
+  }
+
+  it("switched into the pill, go back into it in their own pill first: the pill shows them once it's in", () => {
+    const { rerender } = render(
+      <>
+        <App />
+        <Inbox />
+      </>,
+    );
+    advance(100);
+    expect(atom()?.dataset.presence).toBe("compact");
+    rerender(
+      <>
+        <App actionsStyle="inside" />
+        <Inbox />
+      </>,
+    );
+    // Not twice: their own pill goes in, the pill doesn't show them yet (nor grow for them)
+    expect(atom()?.dataset.presence).toBe("hidden");
+    expect(inside()).toBeNull();
+    advance(FADE + EXIT + 20);
+    expect(atom()).toBeNull();
+    expect(inside()).not.toBeNull();
+  });
+
+  it("switched out of the pill, fold away in it first: their own pill comes out once they've gone", async () => {
+    const fold = watchFold();
+    try {
+      const { rerender } = render(
+        <>
+          <App actionsStyle="inside" />
+          <Inbox />
+        </>,
+      );
+      advance(100);
+      rerender(
+        <>
+          <App />
+          <Inbox />
+        </>,
+      );
+      // Folding away, left out of what measures the pill; their own pill not even there yet
+      expect(inside()?.hasAttribute("data-leaving")).toBe(true);
+      expect(host().querySelector('[data-mp="divider"]')?.hasAttribute("data-leaving")).toBe(true);
+      expect(atom()).toBeNull();
+      await fold.finish();
+      expect(inside()).toBeNull();
+      expect(atom()?.dataset.presence).toBe("compact");
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+    }
+  });
+
+  it("in the pill, fold away before they go when there are none", async () => {
+    const fold = watchFold();
+    try {
+      const { rerender } = render(
+        <>
+          <App actionsStyle="inside" />
+          <Inbox />
+        </>,
+      );
+      advance(100);
+      rerender(
+        <>
+          <App actionsStyle="inside" />
+          <Inbox items={null} />
+        </>,
+      );
+      expect(inside()?.hasAttribute("data-leaving")).toBe(true);
+      await fold.finish();
+      expect(inside()).toBeNull();
+      expect(host().querySelector('[data-mp="divider"]')).toBeNull();
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+    }
   });
 });
 

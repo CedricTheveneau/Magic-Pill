@@ -141,7 +141,9 @@ const PROBES = [
     // notification, rows told from the host's edge, and the page's actions resizing where they are,
     // 31.25 kB with planning from the host open or folded, the host's tokens, and the actions in the
     // pill leaving the navbar its room,
-    // 32.41 kB with the round 2 polish (the wheel's track for a finger, droplets waiting for a host
+    // then from 32.75 kB for the page's actions switching into the pill and out of it, each side
+    // waiting for the other (satellites/handoff.ts), and opening and folding away in it: 32.42 kB,
+    // then 34 kB: 32.41 kB with the round 2 polish (the wheel's track for a finger, droplets waiting for a host
     // sliding against their way out, the trip's open host measured once per placement, the quick
     // start's above); 33.63 kB with #159-#161 merged (the fold as an electron comes out, the actions in
     // and out of the pill with the goo, the orbitals following their electron)

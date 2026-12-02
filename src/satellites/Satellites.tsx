@@ -16,7 +16,7 @@ import {
 
 import Pill from "../Pill/Pill";
 import { atEdgeOf, atPoint, DROPLET, playNecks, playOrbit, SPLIT, type Inside } from "../Pill/goo";
-import { cancel, EXIT, MORPH, MOVE } from "../Pill/morph";
+import { cancel, MORPH, MOVE } from "../Pill/morph";
 import { PillProgress } from "../Pill/PillProgress";
 import type { PillPlacement, PillPresence } from "../Pill/types";
 import { findActiveIndex } from "../PillNavbar/matchPath";
@@ -26,6 +26,7 @@ import { useIsomorphicLayoutEffect } from "../utils/react";
 import { prefersReducedMotion } from "../utils/timing";
 import { VISUALLY_HIDDEN } from "../utils/visuallyHidden";
 import { planSatellites, type Box } from "./layout";
+import { setHandoff, useHandoff } from "./handoff";
 import { durations, otherPills, toPixels } from "./measure";
 import { Orbitals } from "./Orbitals";
 import { ActionList, useHostActions } from "./Actions";
@@ -36,6 +37,8 @@ import type { SatelliteHost } from "./types";
 // back in behind it, its face never drawn over the pill (their orbitals are one level lower still)
 const ELECTRON_STYLE = { position: "fixed", zIndex: "calc(var(--mp-z-index, 50) - 1)", margin: 0 } as CSSProperties;
 const SHIFT = "mp-satellite-shift";
+/** The room the satellites take beside a horizontal host, as planned (`--_mp-shift-x` applies it, maybe later) */
+const PLANNED_ROOM = "--_mp-room-x";
 /** The page's actions' entry among the satellites' presences */
 const ACTIONS = "\u0000actions";
 const SIDE_PLACEMENTS = new Set(["left", "right"]);
@@ -156,7 +159,8 @@ function insideWheelLength(track: HTMLElement, root: HTMLElement, vertical: bool
   const action = vertical ? actions[0].offsetHeight : actions[0].offsetWidth;
   const step = Math.abs(along(actions[1]) - along(actions[0]));
   const all = action + (actions.length - 1) * step;
-  const now = vertical ? track.clientHeight : track.clientWidth;
+  // Their row's length, from its wheel (not from its layout: it may be opening or folding away)
+  const now = track.hasAttribute("data-wheel") ? Number.parseFloat(track.style.getPropertyValue("--_mp-wheel-length")) || all : all;
   // What the pill holds besides them, and what that leaves them: not even one action beside the navbar
   // with its label open, it folds (`folded`: the host's length so)
   const leftWith = (host: number) => room - (host - now);
@@ -349,14 +353,33 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
   const turnPhase = useRef<"closing" | "turned" | "sliding" | null>(null);
   // Where they were when they started closing to turn
   const turnFrom = useRef<Box | null>(null);
-  const actionsPresence: PillPresence = detached && actions && !tucked ? (turnPhase.current ? "rest" : "compact") : "hidden";
-  // Going into the pill (actionsStyle "inside" now): their own pill stays until it's in
+  // Each one's presence as it was last placed
+  const presences = useRef(new Map<string, PillPresence>());
+  // Out of the pill (actionsStyle "detached" now): their own pill waits for the ones in it to have
+  // folded away (handoff.ts), and a frame first, to hear whether there are any
+  const handoff = useHandoff(host.store);
+  const [style, setStyle] = useState(host.actionsStyle);
+  const [leavingPill, setLeavingPill] = useState(false);
+  // (decided in this very pass too: it goes on with the state it had, before React runs it again)
+  const waits = style !== host.actionsStyle ? detached && style === "inside" && !!actions : leavingPill;
+  if (style !== host.actionsStyle) {
+    setStyle(host.actionsStyle);
+    setLeavingPill(waits);
+  }
+  useEffect(() => {
+    if (leavingPill) setLeavingPill(false);
+  }, [leavingPill]);
+  const actionsPresence: PillPresence =
+    detached && actions && !tucked && !waits && handoff !== "out" ? (turnPhase.current ? "rest" : "compact") : "hidden";
+  // Going into the pill (actionsStyle "inside" now): their own pill, if it's out, stays until it's in
   const goingIn = useRef(false);
   const wasDetached = useRef(detached);
-  if (wasDetached.current && !detached && actions) goingIn.current = true;
+  if (wasDetached.current && !detached && actions) goingIn.current = presences.current.get(ACTIONS) === "compact";
   if (detached) goingIn.current = false;
   wasDetached.current = detached;
-  const shownActions = detached || goingIn.current ? (actions ?? lastActions.current) : null;
+  // (not while the ones in the pill fold away: mounted as they come out, as when they're shown, they're
+  // measured at their size; mounted hidden, they were placed as a circle first, then moved under their split)
+  const shownActions = (detached && !waits && handoff !== "out") || goingIn.current ? (actions ?? lastActions.current) : null;
   const atom = useRef<HTMLElement | null>(null);
   const [actionsAcross, setActionsAcross] = useState(false);
   // With a wheel, short of room: how long their row of actions is, showing what fits
@@ -377,7 +400,6 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
   const entries = [...shown.current.values()].map((entry) => ({ ...entry, presence: presenceOf(entry) }));
 
   const elements = useRef(new Map<string, HTMLElement>());
-  const presences = useRef(new Map<string, PillPresence>());
   // What the host was given: its shift along its edge (down it, for a sidebar) and their room beside it
   const applied = useRef<{ shift: number; reserve: number; vertical: boolean; placement?: PillPlacement }>({ shift: 0, reserve: 0, vertical: false });
   // How short the host gets with its navbar's labels folded, measured after each render
@@ -391,12 +413,11 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
   const rejoining = useRef(new Set<string>());
   // Back in, to come out at their new spot on the next pass
   const splitNext = useRef(new Set<string>());
-  // The page's actions in the pill (actionsStyle="inside"): where they were last, for their own pill
-  // to come out of there (and go back there) when the style changes
-  const insideSpot = useRef<{ x: number; y: number } | null>(null);
   // Where the page's actions were placed last, at which size: their edge facing the host, followed
   const atomPlaced = useRef<Box | null>(null);
   const lastStyle = useRef(host.actionsStyle);
+  // Since when their room waits for the host's label to fold (undefined: it doesn't)
+  const foldingSince = useRef<number | undefined>(undefined);
   // The host as it will be open at its new placement, on a trip through the circle (openHost)
   const tripHost = useRef<{ inputs: string; value: ReturnType<typeof openHost> } | null>(null);
 
@@ -473,12 +494,17 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
     const least = hostMin.current;
     const canFold = !vertical && open !== undefined && least !== undefined && least < open - 0.5;
     const asOpen = canFold ? planSatellites({ ...input, host: alignedBox(root, placement, vertical, rtl, { width: open, height: root.offsetHeight }), hostMin: undefined }) : undefined;
-    const fitsOpen = !!asOpen && open! + asOpen.reserve <= input.viewport.width - offset * 2 + 0.5;
-    const layout = !canFold
-      ? planSatellites(input)
-      : fitsOpen
-        ? asOpen!
-        : planSatellites({ ...input, host: alignedBox(root, placement, vertical, rtl, { width: least!, height: root.offsetHeight }) });
+    const asFolded = canFold ? planSatellites({ ...input, host: alignedBox(root, placement, vertical, rtl, { width: least!, height: root.offsetHeight }) }) : undefined;
+    // Fitting open means giving up nothing the folded label would keep: an electron that goes above the
+    // pill, actions turned across or cut shorter in their wheel. The label folds first (it used to stay
+    // open and send the electron above whenever that fitted)
+    const fitsOpen =
+      !!asOpen &&
+      open! + asOpen.reserve <= input.viewport.width - offset * 2 + 0.5 &&
+      asOpen.movedBeside.length <= asFolded!.movedBeside.length &&
+      (!asOpen.actionsAcross || asFolded!.actionsAcross) &&
+      (asOpen.actionsShown ?? Infinity) >= (asFolded!.actionsShown ?? Infinity);
+    const layout = !canFold ? planSatellites(input) : fitsOpen ? asOpen! : asFolded!;
     // On a trip through the circle (tucked in meanwhile), the host keeps the room and the spot it will
     // have with its satellites out at its new placement: it opens there at its size, and they come out
     // with nothing else moving (it used to open wide, then shrink at once and slide as they came out)
@@ -592,9 +618,29 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
     // (set again if it went: the zone clears it as the host changes placement)
     const reserve = vertical ? 0 : trip.reserve;
     const room = root.style.getPropertyValue("--_mp-shift-x");
-    if (!settling && reserve && room !== `${reserve}px`) root.style.setProperty("--_mp-shift-x", `${reserve}px`);
-    else if (!settling && !reserve && previous.reserve && room === `${previous.reserve}px`) root.style.removeProperty("--_mp-shift-x");
-    if (!settling) applied.current = { shift: trip.shift, reserve, vertical, placement };
+    if (!settling) {
+      // The room they'll take, at once: the navbar folds its label for it (PillNavbar/room.ts measures with it)
+      if (reserve) root.style.setProperty(PLANNED_ROOM, `${reserve}px`);
+      else root.style.removeProperty(PLANNED_ROOM);
+      // The room itself caps the host's length: while its label folds for it, the host is still longer,
+      // and the cap would cut it short at once (a jump, the electron still a droplet). It waits until
+      // the host is short enough, or the fold's time (a centred host: elsewhere it also moves the host)
+      const folding =
+        reserve > (Number.parseFloat(room) || 0) &&
+        layout === asFolded &&
+        (placement === "top" || placement === "bottom") &&
+        root.offsetWidth > input.viewport.width - offset * 2 - reserve + 0.5;
+      if (!folding) foldingSince.current = undefined;
+      else if (foldingSince.current === undefined) {
+        foldingSince.current = performance.now();
+        const wait = timings.change * 2;
+        setTimeout(() => arrange.current(false), wait + 20);
+      }
+      const waits = folding && performance.now() - foldingSince.current! < timings.change * 2;
+      if (reserve && !waits && room !== `${reserve}px`) root.style.setProperty("--_mp-shift-x", `${reserve}px`);
+      else if (!reserve && previous.reserve && room === `${previous.reserve}px`) root.style.removeProperty("--_mp-shift-x");
+      applied.current = { shift: trip.shift, reserve, vertical, placement };
+    }
 
     // Back into the host now, out again at its new spot once it's in
     const rejoin = (id: string, element: HTMLElement, then: () => void) => {
@@ -607,17 +653,9 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       }, exit + 20);
     };
 
-    // The page's actions in the pill: where they are, at the host's spot (not where an animation has it)
+    // The page's actions switched into the pill or out of it (actionsStyle)
     const styleChanged = lastStyle.current !== host.actionsStyle;
-    if (animate) {
-      const track = host.actionsStyle === "inside" ? root.querySelector<HTMLElement>('[data-mp="actions"][data-inside]') : null;
-      if (track) {
-        const hostLeft = root.offsetLeft + (vertical ? 0 : layout.shift);
-        const hostTop = root.offsetTop + (vertical ? layout.shift : 0);
-        insideSpot.current = { x: hostLeft + track.offsetLeft + track.offsetWidth / 2, y: hostTop + track.offsetTop + track.offsetHeight / 2 };
-      }
-      lastStyle.current = host.actionsStyle;
-    }
+    if (animate) lastStyle.current = host.actionsStyle;
     // While the satellites slide: each one's start and end along the edge, for the ones that pass each other
     const slides: { element: HTMLElement; from: number; to: number }[] = [];
 
@@ -735,13 +773,11 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
             refresh();
           }
         } else if (animate && (was === undefined || was === "hidden")) {
-          // Out of the pill: from where they were in it when they've just left it, seen the whole way
-          const fromInside = styleChanged && insideSpot.current ? atPoint(insideSpot.current.x, insideSpot.current.y, 1) : undefined;
+          // Out of the host (switched out of the pill too, once the ones in it have folded away: handoff.ts)
           // At their size as they are now: turned while they were in, they don't grow from their old shape
           cancel(atomElement, MORPH, true);
           cancel(atomElement, MOVE);
-          if (fromInside) bud(root, atomElement, "split", 0, durations(atomElement).enter, fromInside, true);
-          else drop(root, atomElement, "split", 0, durations(atomElement).enter, hostAt, slide);
+          drop(root, atomElement, "split", 0, durations(atomElement).enter, hostAt, slide);
         } else if (moving && was === "compact" && !withHost && Number.isFinite(from.left) && Number.isFinite(from.top) && Math.hypot(from.left - left, from.top - top) > gap) {
           // Moving with the group (gathered or spread, another one coming or going): to a circle where
           // they are, then to their new spot, opening there (as for turning, without turning; the host
@@ -785,16 +821,17 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         }
       } else if (animate && !atomOut && (was === "compact" || was === "rest")) {
         const { fade, exit } = durations(atomElement);
-        if (styleChanged && host.actionsStyle === "inside" && insideSpot.current) {
-          // Into the pill, where they now are in it, seen the whole way (their content too: no exit's fade)
-          cancel(atomElement, EXIT, true);
-          for (const child of atomElement.children) (child as HTMLElement).style.opacity = "1";
-          bud(root, atomElement, "join", 0, exit, atPoint(insideSpot.current.x, insideSpot.current.y, 1), true);
+        if (styleChanged && host.actionsStyle === "inside" && goingIn.current) {
+          // Switched into the pill: back into it as when they hide, the pill showing them once they're in
+          // (handoff.ts). They used to bud into their spot in the pill as it showed them already: twice,
+          // and the pill jumped to its new length at once
+          setHandoff(host.store, "in");
+          drop(root, atomElement, "join", fade, exit, hostAt);
           setTimeout(() => {
-            for (const child of atomElement.children) (child as HTMLElement).style.removeProperty("opacity");
             goingIn.current = false;
+            setHandoff(host.store, undefined);
             refresh();
-          }, exit + 20);
+          }, fade + exit + 20);
         } else if (tucked) {
           bud(root, atomElement, "join", 0, Math.max(exit, fade + durations(atomElement).change), hostCentre());
         } else {
@@ -967,6 +1004,8 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       root.style.removeProperty("translate");
       const { reserve } = applied.current;
       if (reserve && root.style.getPropertyValue("--_mp-shift-x") === `${reserve}px`) root.style.removeProperty("--_mp-shift-x");
+      root.style.removeProperty(PLANNED_ROOM);
+      setHandoff(host.store, undefined);
       applied.current = { shift: 0, reserve: 0, vertical: false };
     };
   }, [host.rootRef]);
