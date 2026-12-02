@@ -124,6 +124,19 @@ describe("playSplit", () => {
     expect(overlay.style.width).not.toBe("100%");
   });
 
+  it("covers only the part of a long anchor near the moving pill (a flag out of a screen-tall sidebar)", () => {
+    const { anchor, moving } = pills();
+    vi.spyOn(anchor, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, right: 200, bottom: 850, width: 200, height: 850 } as DOMRect);
+    vi.spyOn(moving, "getBoundingClientRect").mockReturnValue({ left: 210, top: 400, right: 450, bottom: 456, width: 240, height: 56 } as DOMRect);
+    playSplit(anchor, moving, "split", { delay: 0, duration: 40 });
+    const overlay = document.querySelector<HTMLElement>('[data-mp="goo"]')!;
+    // Around the flag and as far as a neck can reach, clipped; the anchor's shape runs past it
+    expect(Number.parseFloat(overlay.style.height)).toBeLessThan(400);
+    expect(overlay.style.overflow).toBe("hidden");
+    expect(overlay.style.transform).toMatch(/translate\(-?\d+(\.\d+)?px, [1-3]\d\dpx\)/);
+    vi.restoreAllMocks();
+  });
+
   it("comes out as a droplet: small, on the droplet's curve, unless --mp-ease-split picks another", () => {
     const { anchor, moving } = pills();
     playSplit(anchor, moving, "split", { delay: 0, duration: 40 });
