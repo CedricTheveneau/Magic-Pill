@@ -7,6 +7,7 @@ import Pill from "../Pill/Pill";
 import { PillNavbar } from "../PillNavbar/PillNavbar";
 import { getStore, pill, resetStores, type ElectronOptions } from "../store/store";
 import { satellites, usePillActions } from "./index";
+import { drop } from "./Satellites";
 import type { PillActionItem } from "../store/store";
 import { playOrbit } from "../Pill/goo";
 
@@ -704,6 +705,37 @@ describe("an electron's orbitals as a wheel", () => {
     expect(tops()).toEqual(before.map((value) => value + 56));
   });
 
+  it("turns from anywhere on its track, between the orbitals too; a tap on the track closes them", () => {
+    render(<App />);
+    start(eight());
+    act(() => void link().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true })));
+    advance(400);
+    const track = document.querySelector<HTMLElement>('[data-mp="orbital-track"]')!;
+    expect(track).not.toBeNull();
+    const pointer = (type: string, angle: number) => {
+      // Around the electron's centre (964, 708), 100 px out
+      const clientX = 964 + Math.cos((angle * Math.PI) / 180) * 100;
+      const clientY = 708 + Math.sin((angle * Math.PI) / 180) * 100;
+      const target = type === "pointerdown" ? track : document;
+      act(() => void target.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { button: 0, clientX, clientY, pointerId: 1 })));
+    };
+    const spots = () => pills().map((pill) => pill.style.left).join(" ");
+    const before = spots();
+    // A drag along the arc, from between two of them (on the track, not on an orbital), towards the
+    // ones past its end
+    pointer("pointerdown", 200);
+    for (let angle = 195; angle >= 140; angle -= 5) pointer("pointermove", angle);
+    pointer("pointerup", 140);
+    advance(400);
+    expect(document.querySelector('[role="menu"]')).not.toBeNull();
+    expect(spots()).not.toBe(before);
+    // A tap on the track: outside the orbitals, they close
+    pointer("pointerdown", 200);
+    pointer("pointerup", 200);
+    advance(1000);
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+  });
+
   it("says how many are past an end with dots (orbitalsMore=\"dots\"), the ones on the arc as they are", () => {
     render(<App orbitalsMore="dots" />);
     start(eight());
@@ -1048,5 +1080,41 @@ describe("the page's actions turning across", () => {
     advance(100);
     expect(errors).not.toHaveBeenCalledWith(expect.stringContaining("Maximum update depth"), expect.anything(), expect.anything());
     expect(document.querySelector('[data-satellite="actions"]')).not.toBeNull();
+  });
+});
+
+describe("a droplet out of a host that slides", () => {
+  /** The host from 100 to 400 px (where it's going), the droplet's spot at 600 px, on its right */
+  const pills = () => {
+    const anchor = document.createElement("div");
+    const element = document.createElement("div");
+    const box = (left: number, width: number) => ({ left, top: 0, width, height: 72, right: left + width, bottom: 72, x: left, y: 0, toJSON: () => ({}) }) as DOMRect;
+    vi.spyOn(anchor, "getBoundingClientRect").mockReturnValue(box(100, 300));
+    vi.spyOn(element, "getBoundingClientRect").mockReturnValue(box(600, 72));
+    const animate = vi.fn(() => ({ id: "", cancel() {} }) as unknown as Animation);
+    Object.assign(element, { animate, getAnimations: () => [] });
+    document.body.append(anchor, element);
+    return { anchor, element, animate, at: () => ({ left: 100, top: 0, width: 300, height: 72 }) };
+  };
+  const delays = () => {
+    const { calls } = vi.mocked(playOrbit).mock;
+    return calls[calls.length - 1][1].map((item) => item.delay);
+  };
+
+  it("waits for the host, hidden, when its way out runs against the host's slide (a phone turned)", () => {
+    const { anchor, element, animate, at } = pills();
+    // The host slides left (it was 250 px to the right): the droplet's way out is to the right
+    drop(anchor, element, "split", 0, 500, at, { x: 250, y: 0, duration: 300 });
+    expect(delays()).toEqual([300]);
+    expect(animate).toHaveBeenCalledWith([{ opacity: 0 }, { opacity: 0 }], expect.objectContaining({ duration: 300 }));
+    document.body.innerHTML = "";
+  });
+
+  it("follows the host while it's attached when they go the same way", () => {
+    const { anchor, element, animate, at } = pills();
+    drop(anchor, element, "split", 0, 500, at, { x: -250, y: 0, duration: 300 });
+    expect(delays()).toEqual([0]);
+    expect(animate).toHaveBeenCalledWith([{ translate: "-250px 0px" }, { translate: "0px 0px" }], expect.objectContaining({ duration: 300 }));
+    document.body.innerHTML = "";
   });
 });

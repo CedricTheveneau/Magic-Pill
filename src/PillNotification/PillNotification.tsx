@@ -7,6 +7,7 @@ import PillAction from "../Pill/PillAction";
 import { PillPanel, PillPanelTrigger } from "../Pill/PillPanel";
 import type { LinkComponent } from "../Pill/types";
 import PlusIcon from "../icons/PlusIcon";
+import { RowsBody } from "./RowsBody";
 
 /** Same rules as the matching <PillAction> props. */
 export type NotificationAction =
@@ -182,8 +183,8 @@ export function NotificationContent({
       {iconAndDivider}
       {layout === "rows" ? (
         // The message and the actions wrap in a body of their own, beside the
-        // icon: actions that don't fit go under the message, lined up with it
-        <div data-mp="body">{messageAndActions}</div>
+        // icon: actions that don't fit go under the message, from the pill's edge
+        <RowsBody>{messageAndActions}</RowsBody>
       ) : (
         messageAndActions
       )}

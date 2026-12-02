@@ -53,6 +53,33 @@ describe("PillNotification", () => {
     expect(body).toEqual(["message", "actions"]);
   });
 
+  it("fits a wrapped message to its longest line in rows, its actions under it from the pill's edge", () => {
+    // jsdom has no layout: two lines of 180 and 150 px in a box as wide as a message can be (384 px),
+    // the actions under it
+    const lines = [
+      { left: 0, right: 180, top: 0, width: 180 },
+      { left: 0, right: 150, top: 20, width: 150 },
+    ];
+    const createRange = vi.spyOn(document, "createRange").mockImplementation(
+      () => ({ selectNodeContents() {}, getClientRects: () => lines }) as unknown as Range,
+    );
+    vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.mp === "actions" ? 48 : 0;
+    });
+    try {
+      render(
+        <Pill>
+          <PillNotification layout="rows" icon={<CheckIcon />} message="Your changes are saved and shared with the team." action={{ label: "Undo", onClick: () => {} }} />
+        </Pill>,
+      );
+      expect(part("message")!.style.inlineSize).toBe("180px");
+      expect(part("body")!.hasAttribute("data-under")).toBe(true);
+    } finally {
+      createRange.mockRestore();
+      vi.restoreAllMocks();
+    }
+  });
+
   it("stacks everything in a column as a card, its actions showing their labels", () => {
     // Act
     render(

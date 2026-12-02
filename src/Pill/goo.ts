@@ -169,6 +169,13 @@ function stackLevel(element: HTMLElement): number {
   return 50;
 }
 
+/**
+ * The area a goo filter works on: its layer, a little past it. The layer leaves room for the blur and
+ * the shadow already (`margin`); the filter worked on twice its width and height, four times its area,
+ * at every frame, and filters cost by the pixel (WebKit's most of all)
+ */
+const FILTER_REGION = { x: "-10%", y: "-10%", width: "120%", height: "120%", "color-interpolation-filters": "sRGB" };
+
 /** The overlay: a filter (blur, threshold, the anchor's inside cut out, a fill, a shadow) and two shapes. */
 function createOverlay(zIndex: number, color: string, shadow: Shadow | null) {
   const id = `mp-goo-${++overlays}`;
@@ -177,14 +184,15 @@ function createOverlay(zIndex: number, color: string, shadow: Shadow | null) {
   const root = document.createElement("div");
   root.setAttribute("data-mp", "goo");
   root.setAttribute("aria-hidden", "true");
-  root.style.cssText = `position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:${zIndex};`;
+  // (clipped: a long anchor's shape runs past it, see placeAll)
+  root.style.cssText = `position:fixed;left:0;top:0;width:0;height:0;overflow:hidden;pointer-events:none;z-index:${zIndex};`;
   const svg = document.createElementNS(SVG, "svg");
   svg.setAttribute("width", "0");
   svg.setAttribute("height", "0");
   svg.style.position = "absolute";
   const filter = document.createElementNS(SVG, "filter");
   filter.id = id;
-  for (const [name, value] of Object.entries({ x: "-50%", y: "-50%", width: "200%", height: "200%", "color-interpolation-filters": "sRGB" })) {
+  for (const [name, value] of Object.entries(FILTER_REGION)) {
     filter.setAttribute(name, value);
   }
   // The anchor is drawn blue and the moving pill red: blue tells the
@@ -227,6 +235,11 @@ function createOverlay(zIndex: number, color: string, shadow: Shadow | null) {
  * Puts the overlay around the two pills (with `margin` for the blur and the
  * shadow), and each shape where its pill is, with its rounded corners at its
  * current scale (`radius`: read once, at its full size).
+ *
+ * Around the moving pill only, as far as a neck can reach: a sidebar a flag
+ * comes out of is as tall as the screen, and the filter ran over all of it at
+ * every frame (slow on a phone). Its shape still runs past the overlay, which
+ * clips it, so its ends (rounded by the blur) never show.
  */
 function placeAll(
   overlay: { root: HTMLElement; anchor: HTMLElement; moving: HTMLElement },
@@ -236,12 +249,15 @@ function placeAll(
 ) {
   const a = pills.anchor.getBoundingClientRect();
   const m = pills.moving.getBoundingClientRect();
-  const left = Math.min(a.left, m.left) - margin;
-  const top = Math.min(a.top, m.top) - margin;
+  const reach = margin;
+  const left = Math.max(Math.min(a.left, m.left), m.left - reach) - margin;
+  const top = Math.max(Math.min(a.top, m.top), m.top - reach) - margin;
+  const right = Math.min(Math.max(a.right, m.right), m.right + reach) + margin;
+  const bottom = Math.min(Math.max(a.bottom, m.bottom), m.bottom + reach) + margin;
   const root = overlay.root.style;
   root.transform = `translate(${left}px, ${top}px)`;
-  root.width = `${Math.max(a.right, m.right) + margin - left}px`;
-  root.height = `${Math.max(a.bottom, m.bottom) + margin - top}px`;
+  root.width = `${right - left}px`;
+  root.height = `${bottom - top}px`;
   const put = (shape: HTMLElement, rect: DOMRect, element: HTMLElement, radius: number) => {
     const scale = element.offsetWidth > 0 ? rect.width / element.offsetWidth : 1;
     shape.style.width = `${rect.width}px`;
@@ -584,7 +600,7 @@ export function playNecks(pills: HTMLElement[], duration: number): () => void {
   svg.style.position = "absolute";
   const filter = document.createElementNS(SVG, "filter");
   filter.id = id;
-  for (const [name, value] of Object.entries({ x: "-50%", y: "-50%", width: "200%", height: "200%", "color-interpolation-filters": "sRGB" })) {
+  for (const [name, value] of Object.entries(FILTER_REGION)) {
     filter.setAttribute(name, value);
   }
   filter.innerHTML = `

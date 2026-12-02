@@ -246,6 +246,20 @@
         inline-size: 15rem;
       }
 
+      /* Short of room (PillForm/room.ts): the button folds its label, still
+         its name; the field keeps room to type in */
+      &[data-tight] [data-mp="action"][type="submit"][data-expanded]:not(:focus-visible) {
+        & [data-mp="action-body"] {
+          padding-inline-end: calc((var(--_mp-action-size) - 1.25rem) / 2);
+        }
+
+        & [data-mp="action-icon"] + [data-mp="label"] {
+          grid-template-columns: 0fr;
+          margin-inline-start: 0;
+          opacity: 0;
+        }
+      }
+
       /* No room for it: the outline tells, and it's still read out */
       & :is([data-mp="field-error"], [data-mp="form-error"]) {
         position: absolute;

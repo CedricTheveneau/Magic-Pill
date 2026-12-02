@@ -98,14 +98,39 @@ interface Slide {
 }
 
 /**
+ * How long the screen (or the host) stays the same size before the satellites decide again: a drag
+ * of the window's edge sends one event per frame. Was 200 ms: a pause you could feel once you let go
+ */
+const SETTLED = 120;
+
+/** A host's slide longer than this (px) can run against a droplet's way out (see drop) */
+const AGAINST = 24;
+
+/**
  * Out of the anchor's edge as a droplet, growing to its size and then showing its content, or back
  * into it the same way played backwards. `at`: where the anchor is going, if it's moving; `slide`:
  * how it gets there, which a droplet coming out follows while it's still attached (from its edge
  * where it is to its edge where it goes), or it would come out where the anchor no longer is.
  */
-function drop(anchor: HTMLElement, element: HTMLElement, kind: "split" | "join", delay: number, duration: number, at?: () => Box, slide?: Slide) {
-  const stop = playOrbit(anchor, [{ element, delay, from: atEdgeOf(anchor, at, DROPLET), droplet: true }], kind === "split" ? "open" : "close", { duration });
-  if (slide && kind === "split" && !prefersReducedMotion() && typeof element.animate === "function") {
+export function drop(anchor: HTMLElement, element: HTMLElement, kind: "split" | "join", delay: number, duration: number, at?: () => Box, slide?: Slide) {
+  const from = atEdgeOf(anchor, at, DROPLET);
+  const moves = !!slide && kind === "split" && !prefersReducedMotion() && typeof element.animate === "function";
+  // Its way out against the host's slide (the phone turned: the host slides one way, its spot is the
+  // other): following the host, then out to its spot, it went one way and back the other. It waits
+  // for the host to get there, hidden, and comes out of its edge there
+  if (moves && slide && Math.hypot(slide.x, slide.y) > AGAINST) {
+    // Measured at its spot, as playOrbit does: the last motion (its way in) has it tucked in still
+    for (const animation of element.getAnimations?.() ?? []) if (animation.id === SPLIT) animation.cancel();
+    const out = from(element.getBoundingClientRect(), element);
+    if (out.x * slide.x + out.y * slide.y < 0) {
+      const wait = delay + slide.duration;
+      const stop = playOrbit(anchor, [{ element, delay: wait, from, droplet: true }], "open", { duration });
+      element.animate([{ opacity: 0 }, { opacity: 0 }], { id: SPLIT, duration: wait });
+      return stop;
+    }
+  }
+  const stop = playOrbit(anchor, [{ element, delay, from, droplet: true }], kind === "split" ? "open" : "close", { duration });
+  if (moves && slide) {
     element.animate([{ translate: `${slide.x}px ${slide.y}px` }, { translate: "0px 0px" }], {
       id: SPLIT,
       duration: slide.duration,
@@ -179,9 +204,10 @@ function alignedBox(root: HTMLElement, placement: PillPlacement, vertical: boole
  * then, or growing again (72 px wide, everything would seem to fit beside it): its size open, on a
  * copy, where it opens.
  */
-function openHost(root: HTMLElement, placement: PillPlacement, vertical: boolean, rtl: boolean): { host: Box; hostMin?: number } {
+function openHost(root: HTMLElement, placement: PillPlacement, vertical: boolean, rtl: boolean, folded?: number): { host: Box; hostMin?: number } {
   const host = alignedBox(root, placement, vertical, rtl, openSize(root));
-  return vertical ? { host } : { host, hostMin: foldedWidth(root) };
+  // (`folded`: measured already in this pass)
+  return vertical ? { host } : { host, hostMin: folded ?? foldedWidth(root) };
 }
 
 function ElectronContent({ electron }: { electron: Electron }): ReactNode {
@@ -392,6 +418,8 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
   const lastStyle = useRef(host.actionsStyle);
   // Since when their room waits for the host's label to fold (undefined: it doesn't)
   const foldingSince = useRef<number | undefined>(undefined);
+  // The host as it will be open at its new placement, on a trip through the circle (openHost)
+  const tripHost = useRef<{ inputs: string; value: ReturnType<typeof openHost> } | null>(null);
 
   // Measures, places, and moves: animated after a render, at once while the host resizes
   const arrange = useRef<(animate: boolean) => void>(() => {});
@@ -482,10 +510,16 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
     // with nothing else moving (it used to open wide, then shrink at once and slide as they came out)
     // Out again (not tucked in this render) after it: the trip is over
     if (!tucked && afterTrip.current === "ending") afterTrip.current = false;
+    // (measured once per placement and screen size on the way, and after a render: two copies of the
+    // host laid out at every frame as it morphed made the motion stutter on a phone)
+    const tripInputs = `${placement} ${input.viewport.width}x${input.viewport.height}`;
+    if (afterTrip.current && (animate || tripHost.current?.inputs !== tripInputs)) {
+      tripHost.current = { inputs: tripInputs, value: openHost(root, placement, vertical, style.direction === "rtl", animate ? hostMin.current : undefined) };
+    }
     const trip = afterTrip.current
       ? planSatellites({
           ...input,
-          ...openHost(root, placement, vertical, style.direction === "rtl"),
+          ...tripHost.current!.value,
           electrons: sized(entries.filter((entry) => presenceOf(entry, false) !== "hidden" && elements.current.get(entry.electron.id))),
           actions: actionsInput(detached && !!actions && !!atomElement),
         })
@@ -947,7 +981,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
     const follow = () => {
       arrange.current(false);
       clearTimeout(settle);
-      settle = setTimeout(() => arrange.current(true), 200);
+      settle = setTimeout(() => arrange.current(true), SETTLED);
     };
     const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(follow);
     observer?.observe(root);

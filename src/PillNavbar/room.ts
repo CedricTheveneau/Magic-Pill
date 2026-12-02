@@ -145,6 +145,14 @@ function isInside(navbar: HTMLElement, pill: HTMLElement): boolean {
   return navbar.scrollWidth + others + gaps <= room + 1;
 }
 
+/**
+ * What a measurement on a copy of the pill depends on: the screen's size, the page's root (a theme, a
+ * font size set there) and the pill's markup, which the copy is made from. Not its animations: a
+ * copy has none, so a pill morphing or travelling gets the same answer at every frame
+ */
+const inputsOf = (pill: HTMLElement) =>
+  `${window.innerWidth}x${window.innerHeight} ${document.documentElement.className} ${document.documentElement.getAttribute("style") ?? ""} ${pill.outerHTML}`;
+
 const isHorizontal = (navbar: HTMLElement) => {
   const pill = navbar.closest<HTMLElement>('[data-mp="pill"]');
   return pill?.dataset.orientation === "horizontal" && pill.dataset.unstyled === undefined;
@@ -179,25 +187,41 @@ export function useRoom(ref: RefObject<HTMLElement | null>, labels: NavLabels = 
       return () => fold(false);
     }
     // Automatic: folded while the current page's label has no room, checked
-    // again whenever the room may change (once per frame at most)
+    // again whenever the room may change (once per frame at most), and only if
+    // something it depends on has: the pill resizes at every frame as it morphs,
+    // and a copy laid out at every frame made the motion stutter on a phone
     const pill = navbar.closest<HTMLElement>('[data-mp="pill"]');
     let frame = 0;
+    let decided = "";
+    const check = () => {
+      if (pill && inputsOf(pill) === decided) return;
+      fold(isHorizontal(navbar) && !fitsWith(navbar, null, { unfold: true }));
+      // (as it is now: folding changed its markup)
+      decided = pill ? inputsOf(pill) : "";
+    };
     const update = () => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => fold(isHorizontal(navbar) && !fitsWith(navbar, null, { unfold: true })));
+      frame = requestAnimationFrame(check);
     };
-    fold(isHorizontal(navbar) && !fitsWith(navbar, null, { unfold: true }));
+    // Fonts that load change the labels' widths, and nothing else it reads
+    const fontsLoaded = () => {
+      decided = "";
+      update();
+    };
+    check();
     const mutations = new MutationObserver(update);
     mutations.observe(navbar, { subtree: true, attributes: true, attributeFilter: ["aria-current"] });
     if (pill) mutations.observe(pill, { attributes: true, attributeFilter: ["style", "data-orientation", "data-presence"] });
     const sizes = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(update);
     if (pill) sizes?.observe(pill);
     window.addEventListener("resize", update);
+    document.fonts?.addEventListener?.("loadingdone", fontsLoaded);
     return () => {
       cancelAnimationFrame(frame);
       mutations.disconnect();
       sizes?.disconnect();
       window.removeEventListener("resize", update);
+      document.fonts?.removeEventListener?.("loadingdone", fontsLoaded);
       fold(false);
     };
   }, [ref, labels]);

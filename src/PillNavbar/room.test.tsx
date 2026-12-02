@@ -217,3 +217,33 @@ describe("a navbar's labels at rest", () => {
     expect(isFolded()).toBe(true);
   });
 });
+
+describe("a navbar folding by itself as its pill moves", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it("lays out a copy again only when something it depends on changed, not at every frame of a morph", () => {
+    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame", "setTimeout"] });
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(300);
+    vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(220);
+    const after = vi.spyOn(Element.prototype, "after");
+    renderNavbar();
+    const copies = () => after.mock.calls.filter(([node]) => (node as HTMLElement).style?.visibility === "hidden").length;
+    const first = copies();
+
+    // The pill resizing at every frame as it morphs: nothing it depends on changed
+    for (let frame = 0; frame < 10; frame++) {
+      window.dispatchEvent(new Event("resize"));
+      vi.advanceTimersByTime(16);
+    }
+    expect(copies()).toBe(first);
+
+    // Its room changed (the satellites beside it): once more
+    navbar().closest<HTMLElement>('[data-mp="pill"]')!.style.setProperty("--_mp-room-x", "120px");
+    window.dispatchEvent(new Event("resize"));
+    vi.advanceTimersByTime(16);
+    expect(copies()).toBe(first + 1);
+  });
+});
