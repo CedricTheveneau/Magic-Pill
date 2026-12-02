@@ -133,8 +133,10 @@ const PROBES = [
     // 30.87 kB with satellites joining behind the pill, the ending electron tucking in with a
     // notification, rows told from the host's edge, and the page's actions resizing where they are,
     // 31.25 kB with planning from the host open or folded, the host's tokens, and the actions in the
-    // pill leaving the navbar its room
-    budget: 31.75 * KB,
+    // pill leaving the navbar its room,
+    // then from 32.75 kB for the page's actions switching into the pill and out of it, each side
+    // waiting for the other (satellites/handoff.ts), and opening and folding away in it: 32.42 kB
+    budget: 32.75 * KB,
   },
 ];
 const STYLESHEETS = [

@@ -3,11 +3,15 @@
 // actions next to the pill, set by the page that shows (usePillActions), in a
 // pill of their own (the satellites' layer places it) or in the pill itself,
 // after a divider.
-import { useEffect, useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 
+import { readMorphTimings } from "../Pill/morph";
 import PillAction from "../Pill/PillAction";
 import { PillActions, PillDivider } from "../Pill/parts";
 import { getStore, type PillActionItem } from "../store/store";
+import { useIsomorphicLayoutEffect } from "../utils/react";
+import { prefersReducedMotion } from "../utils/timing";
+import { getHandoff, setHandoff, useHandoff } from "./handoff";
 import type { SatelliteHost } from "./types";
 
 /**
@@ -138,13 +142,27 @@ export function useActionsWheel(track: { current: HTMLElement | null }): void {
  * a link or a button. `wheel`: cut short to that length, in px, turning to
  * show the others.
  */
-export function ActionList({ items, host, wheel, inside }: { items: readonly PillActionItem[]; host: SatelliteHost; wheel?: number; inside?: boolean }): ReactNode {
+export function ActionList({
+  items,
+  host,
+  wheel,
+  inside,
+  leaving,
+}: {
+  items: readonly PillActionItem[];
+  host: SatelliteHost;
+  wheel?: number;
+  inside?: boolean;
+  /** In the pill, folding away: what measures the pill leaves them out (PillNavbar/room.ts) */
+  leaving?: boolean;
+}): ReactNode {
   const track = useRef<HTMLDivElement | null>(null);
   useActionsWheel(track);
   return (
     <PillActions
       ref={track}
       data-inside={inside ? "" : undefined}
+      data-leaving={leaving ? "" : undefined}
       data-wheel={wheel !== undefined ? "" : undefined}
       style={wheel !== undefined ? ({ "--_mp-wheel-length": `${wheel}px` } as CSSProperties) : undefined}
     >
@@ -167,20 +185,158 @@ export function ActionList({ items, host, wheel, inside }: { items: readonly Pil
   );
 }
 
-/** In the pill itself (`actionsStyle="inside"`): the actions, then a divider (the other way round on the end side). */
+/** The actions in the pill opening or folding away (playInside), or held closed until they open */
+const INSIDE = "mp-inside-actions";
+
+/** Their row and its divider with nothing of them left: no length, no gap on either side of the divider */
+function closedFrames(pill: HTMLElement) {
+  const vertical = pill.dataset.orientation === "vertical";
+  const size = vertical ? "height" : "width";
+  const [start, end] = vertical ? ["marginBlockStart", "marginBlockEnd"] : ["marginInlineStart", "marginInlineEnd"];
+  const style = getComputedStyle(pill);
+  const gap = Number.parseFloat(vertical ? style.rowGap : style.columnGap) || 0;
+  return {
+    size,
+    start,
+    end,
+    list: { opacity: 0, [size]: "0px" } as Keyframe,
+    divider: { opacity: 0, [size]: "0px", [start]: `${-gap}px`, [end]: `${-gap}px` } as Keyframe,
+  };
+}
+
+/**
+ * The actions in the pill opening out of nothing as they come (their row growing, then showing), or
+ * folding back into nothing before they go: the pill follows its content at each frame, and the
+ * satellites follow the pill. Their divider and its gaps go with them. Undefined: no motion.
+ */
+function playInside(list: HTMLElement, divider: HTMLElement, kind: "in" | "out"): Animation | undefined {
+  const pill = list.closest<HTMLElement>('[data-mp="pill"]');
+  if (!pill || typeof list.animate !== "function" || prefersReducedMotion()) return undefined;
+  const { fade, change } = readMorphTimings(pill);
+  if (fade + change <= 0) return undefined;
+  const closed = closedFrames(pill);
+  const { size, start, end } = closed;
+  const vertical = size === "height";
+  const length = vertical ? list.offsetHeight : list.offsetWidth;
+  const thickness = vertical ? divider.offsetHeight : divider.offsetWidth;
+  // Grown first, then showing; going, the other way round
+  const grown = { list: { [size]: `${length}px` }, divider: { [size]: `${thickness}px`, [start]: "0px", [end]: "0px" } };
+  const frames = (part: "list" | "divider"): Keyframe[] =>
+    kind === "in"
+      ? [closed[part], { ...grown[part], opacity: 0, offset: change / (fade + change) }, { ...grown[part], opacity: 1 }]
+      : [{ ...grown[part], opacity: 1 }, { ...grown[part], opacity: 0, offset: fade / (fade + change) }, closed[part]];
+  const options: KeyframeAnimationOptions = { id: INSIDE, duration: fade + change, easing: "ease-in-out", fill: kind === "out" ? "forwards" : "none" };
+  // Cut to the length they have meanwhile (a wheel's row scrolls: clipped the same)
+  list.style.overflow = "clip";
+  const animation = list.animate(frames("list"), options);
+  divider.animate(frames("divider"), options);
+  const done = () => list.style.removeProperty("overflow");
+  animation.finished.then(done, done);
+  return animation;
+}
+
+/** Stops their motion (an opening, a fold, the hold before they open) */
+const stopInside = (...elements: (Element | null | undefined)[]) => {
+  for (const element of elements) for (const animation of element?.getAnimations?.() ?? []) if (animation.id === INSIDE) animation.cancel();
+};
+
+/**
+ * In the pill itself (`actionsStyle="inside"`): the actions, then a divider (the other way round on
+ * the end side). They open out of nothing as they come, and fold away before they go. Switching to
+ * the pill, they wait for their own pill to go back into it; switching away, their own pill waits
+ * for them to have gone (handoff.ts).
+ */
 export function InsideActions({ host }: { host: SatelliteHost }) {
   const items = useHostActions(host);
-  if (!items) return null;
-  const list = <ActionList items={items} host={host} inside />;
+  const handoff = useHandoff(host.store);
+  const inside = host.actionsStyle === "inside";
+  // Just switched to the pill: a frame to hear whether their own pill goes back into it first
+  const [style, setStyle] = useState(host.actionsStyle);
+  const [waiting, setWaiting] = useState(false);
+  // (decided in this very pass too: it goes on with the state it had, before React runs it again)
+  const waits = style !== host.actionsStyle ? inside && style === "detached" && !!items : waiting;
+  if (style !== host.actionsStyle) {
+    setStyle(host.actionsStyle);
+    setWaiting(waits);
+  }
+  useEffect(() => {
+    if (waiting) setWaiting(false);
+  }, [waiting]);
+  const wanted = inside && handoff !== "in" && !waits ? items : null;
+  // What shows: the ones wanted, or the last ones while they fold away
+  const [shown, setShown] = useState(wanted);
+  if (wanted && wanted !== shown) setShown(wanted);
+  const listed = wanted ?? shown;
+  const leaving = !wanted && !!shown;
+  const divider = useRef<HTMLSpanElement | null>(null);
+  const store = host.store;
+  // Switching away, their own pill waits for them to have gone
+  const handingOut = leaving && !inside && !!items;
+
+  // Coming: held closed at first (laid out so, their wheel's cut is decided), opening on the next
+  // frame at the length they have then. Held by an animation: the copies the pill and the navbar
+  // measure themselves on (Pill/morph.ts, PillNavbar/room.ts) have them at their length
+  const open = !!listed && !leaving;
+  const sideOf = () => {
+    const line = divider.current;
+    const list = (host.actionsSide === "end" ? line?.nextElementSibling : line?.previousElementSibling) as HTMLElement | null | undefined;
+    return { line, list: list ?? null };
+  };
+  useIsomorphicLayoutEffect(() => {
+    const { line, list } = sideOf();
+    const pill = list?.closest<HTMLElement>('[data-mp="pill"]');
+    if (!open || !line || !list || !pill || typeof list.animate !== "function" || prefersReducedMotion()) return;
+    const closed = closedFrames(pill);
+    const hold = { id: INSIDE, duration: 60_000, fill: "forwards" as const };
+    list.style.overflow = "clip";
+    list.animate([closed.list, closed.list], hold);
+    line.animate([closed.divider, closed.divider], hold);
+    const frame = requestAnimationFrame(() => {
+      stopInside(list, line);
+      playInside(list, line, "in");
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      stopInside(list, line);
+      list.style.removeProperty("overflow");
+    };
+  }, [open]);
+
+  // Going: folded away, then gone
+  useIsomorphicLayoutEffect(() => {
+    if (!leaving) return;
+    if (handingOut) setHandoff(store, "out");
+    const { line, list } = sideOf();
+    let cancelled = false;
+    const gone = () => {
+      if (cancelled) return;
+      setShown(null);
+      if (getHandoff(store) === "out") setHandoff(store, undefined);
+    };
+    stopInside(list, line);
+    const animation = list && line ? playInside(list, line, "out") : undefined;
+    if (animation) animation.finished.then(gone, () => {});
+    else gone();
+    return () => {
+      cancelled = true;
+      stopInside(list, line);
+      list?.style.removeProperty("overflow");
+      if (getHandoff(store) === "out") setHandoff(store, undefined);
+    };
+  }, [leaving]);
+
+  if (!listed) return null;
+  const list = <ActionList items={listed} host={host} inside leaving={leaving} />;
+  const line = <PillDivider ref={divider} data-leaving={leaving ? "" : undefined} />;
   return host.actionsSide === "end" ? (
     <>
-      <PillDivider />
+      {line}
       {list}
     </>
   ) : (
     <>
       {list}
-      <PillDivider />
+      {line}
     </>
   );
 }
