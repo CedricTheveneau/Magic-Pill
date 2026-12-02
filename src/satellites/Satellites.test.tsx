@@ -398,6 +398,62 @@ describe("the satellites' electrons", () => {
     expect(planned()).toEqual(open);
   });
 
+  it("makes room as a label opened by the pointer grows the host, and comes back with it as it closes, the fold unchanged", async () => {
+    // The host is 290 px with its current page's label open, 240 px folded; pointing at another page's
+    // opens that one too, and the host grows (the copies it's measured on aren't pointed at)
+    const VIEWPORT = 1200;
+    let grownTo = 0;
+    let clock = 10_000;
+    vi.spyOn(performance, "now").mockImplementation(() => clock);
+    const lengthOf = (pill: HTMLElement) =>
+      pill.querySelector('[data-mp="navbar"]')?.hasAttribute("data-folded") ? 240 : grownTo && pill.style.visibility !== "hidden" ? grownTo : 290;
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.satellite) return 72;
+      return this.dataset.mp === "pill" ? lengthOf(this) : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.mp === "pill" && !this.dataset.satellite ? (VIEWPORT - lengthOf(this)) / 2 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.mp === "pill" ? 72 : 0;
+    });
+    vi.stubGlobal("innerWidth", VIEWPORT);
+    vi.stubGlobal("innerHeight", 800);
+    const settle = async () => {
+      act(() => void window.dispatchEvent(new Event("resize")));
+      for (let step = 0; step < 10; step++) await act(async () => void vi.advanceTimersByTime(100));
+    };
+    render(<App />);
+    start({ label: "Focus timer", href: "/focus" });
+    await settle();
+    const navbar = document.querySelector<HTMLElement>('[data-mp="navbar"]')!;
+    const left = () => Number.parseFloat(electron()!.style.left);
+    const atRest = left();
+    const folded = navbar.hasAttribute("data-folded");
+
+    // Pointed at: the host 340 px, 25 px longer on each side, the electron 25 px further out
+    const item = navbar.querySelector<HTMLElement>('[data-mp="action"]')!;
+    item.setAttribute("data-pointed", "");
+    grownTo = 340;
+    await settle();
+    expect(left()).toBeCloseTo(atRest + 25, 0);
+    expect(navbar.hasAttribute("data-folded")).toBe(folded);
+
+    // The pointer resting there a while, then leaving: the label closing, the host on its way back
+    // (320 px), the electron follows it (it used to go back at once while the host was still long)
+    clock += 5000;
+    item.removeAttribute("data-pointed");
+    grownTo = 320;
+    act(() => void window.dispatchEvent(new Event("resize")));
+    expect(left()).toBeCloseTo(atRest + 15, 0);
+
+    // Closed: back where it was
+    grownTo = 0;
+    clock += 1000;
+    await settle();
+    expect(left()).toBeCloseTo(atRest, 0);
+  });
+
   it("folds the label to keep an electron in the pill's row, the room capping the host once it has folded", async () => {
     // A 402 px phone: the host is 290 px open, 240 px folded; an electron (72 px) and its gap need 88 px.
     // Open, it doesn't fit beside (378 > 354); folded, it does (328): the label folds, rather than the

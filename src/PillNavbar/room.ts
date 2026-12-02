@@ -112,9 +112,12 @@ export function unfoldedWidth(pill: HTMLElement): number | undefined {
   const navbar = pill.querySelector<HTMLElement>('[data-mp="navbar"]');
   if (!navbar || navbar.dataset.labels !== "auto") return undefined;
   const { copy } = layOutCopy(pill, (copied) => copied.removeAttribute("data-folded"), true);
-  // Its content's length, past the pill's largest size if it goes past it (it would be cut short)
+  // Its content's length, past the pill's largest size if it goes past it (it would be cut short).
+  // Only then its end padding on top: within it, the scroll width has it already (the pill measured
+  // 14 px too long, and the satellites kept 7 px more than their gap on each side)
   const style = getComputedStyle(copy);
-  const width = Math.max(copy.offsetWidth, copy.scrollWidth + (Number.parseFloat(style.paddingRight) || 0));
+  const overflows = copy.scrollWidth > copy.clientWidth + 0.5;
+  const width = Math.max(copy.offsetWidth, overflows ? copy.scrollWidth + (Number.parseFloat(style.paddingRight) || 0) : 0);
   copy.remove();
   return width;
 }
