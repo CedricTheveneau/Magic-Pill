@@ -1130,6 +1130,44 @@ describe("the page's actions", () => {
     }
   });
 
+  it("go in at once when there are none (leaving the page), with the electrons, held at their size until they're in", () => {
+    // They stood still while their content faded, an electron going in meanwhile, then turned into a circle
+    // in one frame as the morph to a circle ended (only their width and height were held), then went in
+    const animate = vi.fn((..._args: unknown[]) => ({ id: "", cancel() {}, finished: Promise.resolve(), playState: "finished" }));
+    Object.defineProperty(HTMLElement.prototype, "animate", { value: animate, configurable: true, writable: true });
+    try {
+      const { rerender } = render(
+        <>
+          <App />
+          <Inbox />
+        </>,
+      );
+      advance(100);
+      const own = atom()!;
+      vi.spyOn(own, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, width: 72, height: 240, right: 72, bottom: 240, x: 0, y: 0, toJSON: () => ({}) } as DOMRect);
+      animate.mockClear();
+      vi.mocked(playOrbit).mockClear();
+      rerender(
+        <>
+          <App />
+          <Inbox items={null} />
+        </>,
+      );
+      const join = vi.mocked(playOrbit).mock.calls.find(([, items, kind]) => kind === "close" && items[0]?.element === own);
+      expect(join?.[1][0].delay).toBe(0);
+      const held = animate.mock.contexts.flatMap((context, index) => (context === own ? [animate.mock.calls[index]] : []));
+      expect(held).toContainEqual([
+        [
+          expect.objectContaining({ width: "72px", height: "240px", minHeight: "0px", maxHeight: "none" }),
+          expect.objectContaining({ width: "72px", height: "240px", minHeight: "0px", maxHeight: "none" }),
+        ],
+        expect.objectContaining({ duration: EXIT, fill: "forwards" }),
+      ]);
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+    }
+  });
+
   it("switched into the pill, go back into it in their own pill first: the pill shows them once it's in", () => {
     const { rerender } = render(
       <>

@@ -1022,10 +1022,12 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         // in, and as they come out: from their size drawn small). Their size morph to a circle ran
         // with it from their start edge: their centre went away from the host, and they shrank short of it
         const { width: heldWidth, height: heldHeight } = atomElement.getBoundingClientRect();
-        const holdSize = () => {
+        const holdSize = (duration: number) => {
           if (reduced || typeof atomElement.animate !== "function" || heldWidth <= 0) return;
-          const size = { width: `${heldWidth}px`, height: `${heldHeight}px`, minWidth: "0px", maxWidth: "none" };
-          atomElement.animate([size, size], { id: SPLIT, duration: fade + exit, fill: "forwards" });
+          // Every size the morph to a circle sets, the bounds too: held by its width and height only, a
+          // column turned into a circle in one frame as that morph ended, before it was in (A38)
+          const size = { width: `${heldWidth}px`, height: `${heldHeight}px`, minWidth: "0px", maxWidth: "none", minHeight: "0px", maxHeight: "none" };
+          atomElement.animate([size, size], { id: SPLIT, duration, fill: "forwards" });
         };
         if (styleChanged && host.actionsStyle === "inside" && goingIn.current) {
           // Switched into the pill: back into it as when they hide, the pill showing them once they're in
@@ -1033,7 +1035,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
           // and the pill jumped to its new length at once
           setHandoff(host.store, "in");
           drop(root, atomElement, "join", fade, exit);
-          holdSize();
+          holdSize(fade + exit);
           setTimeout(() => {
             goingIn.current = false;
             setHandoff(host.store, undefined);
@@ -1042,8 +1044,13 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         } else if (tucked) {
           bud(root, atomElement, "join", 0, Math.max(exit, fade + durations(atomElement).change), hostCentre());
         } else {
-          drop(root, atomElement, "join", fade, exit);
-          holdSize();
+          // At once, with the electrons going in (leaving the page): their content fades in the droplet.
+          // After it faded first, they stood still while an electron went in, then went in themselves
+          drop(root, atomElement, "join", 0, exit);
+          holdSize(exit);
+          // Going in from now on, even while the others hold their places (an electron changing rows):
+          // seen as still out, each pass played the way in again, from the start (A38)
+          presences.current.set(ACTIONS, "hidden");
         }
         spots.current.delete(ACTIONS);
       }
