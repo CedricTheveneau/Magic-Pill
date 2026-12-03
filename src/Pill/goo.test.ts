@@ -99,6 +99,22 @@ describe("playSplit", () => {
     document.body.innerHTML = "";
   });
 
+  it("out as a circle, fades in only what a circle shows: its icon, not its message", async () => {
+    const { anchor, moving } = pills();
+    moving.dataset.presence = "rest";
+    const icon = document.createElement("span");
+    icon.dataset.mp = "icon";
+    const message = document.createElement("span");
+    message.dataset.mp = "message";
+    moving.append(icon, message);
+    playSplit(anchor, moving, "split", { delay: 0, duration: 40 });
+    await sleep(30);
+    const animated = new Set(animate.mock.contexts);
+    expect(animated.has(icon)).toBe(true);
+    // Squeezed to nothing in the circle, it wrapped a word a line as it faded in
+    expect(animated.has(message)).toBe(false);
+  });
+
   it("draws the moving pill in the overlay while it splits, then hands it back", async () => {
     const { anchor, moving } = pills();
     playSplit(anchor, moving, "split", { delay: 0, duration: 40 });

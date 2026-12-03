@@ -367,10 +367,14 @@ export function playSplit(anchor: HTMLElement, moving: HTMLElement, kind: "split
       moving.animate(kind === "split" ? [tuck, out] : [out, tuck], { ...options, easing: POP });
     }
     // Its content (a flag's icon) comes in once it's out, and goes first on the way back:
-    // tucked in, it would show over the anchor's own
-    const content = [...moving.children].filter(
-      (child) => !["panel", "outgoing"].includes(child.getAttribute("data-mp") ?? ""),
-    );
+    // tucked in, it would show over the anchor's own. Out as a circle, only what a circle shows (its
+    // icon): its message, squeezed to nothing, wrapped a word a line as it faded in, before the pill
+    // opened and laid it out at its width
+    const circle = kind === "split" && ["rest", "hidden"].includes(moving.dataset.presence ?? "");
+    const content = [...moving.children].filter((child) => {
+      const part = child.getAttribute("data-mp") ?? "";
+      return !["panel", "outgoing"].includes(part) && (!circle || part === "icon");
+    });
     const total = timing.duration + fade;
     for (const child of content) {
       if (kind === "split") {
