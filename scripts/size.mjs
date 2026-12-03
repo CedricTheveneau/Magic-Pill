@@ -146,8 +146,11 @@ const PROBES = [
     // then 34 kB: 32.41 kB with the round 2 polish (the wheel's track for a finger, droplets waiting for a host
     // sliding against their way out, the trip's open host measured once per placement, the quick
     // start's above); 33.63 kB with #159-#161 merged (the fold as an electron comes out, the actions in
-    // and out of the pill with the goo, the orbitals following their electron)
-    budget: 34 * KB,
+    // and out of the pill with the goo, the orbitals following their electron),
+    // then 35.25 kB for the polish of QA round 2 (PR 6): 34.22 kB with the actions gone from a list
+    // drawn where they were while their pill shrinks over them; with room for one order of moves
+    // (#166, 34.60 kB on its own), the two together near 35 kB
+    budget: 35.25 * KB,
   },
 ];
 const STYLESHEETS = [

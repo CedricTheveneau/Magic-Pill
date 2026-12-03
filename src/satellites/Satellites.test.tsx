@@ -336,6 +336,34 @@ describe("the satellites' electrons", () => {
     }
   });
 
+  it("shrinks the actions' pill to a shorter list over the ones leaving, then lets them go", async () => {
+    const fades: { cancel: () => void }[] = [];
+    const animate = vi.fn(() => {
+      const animation = { id: "", cancel() {}, finished: Promise.resolve(), playState: "running" };
+      fades.push(animation);
+      return animation;
+    });
+    Object.defineProperty(HTMLElement.prototype, "animate", { value: animate, configurable: true, writable: true });
+    const action = (label: string) => ({ icon: <span>•</span>, label });
+    try {
+      render(<App />);
+      act(() => pill().setActions([action("Write"), action("Done"), action("New"), action("Search")]));
+      for (let step = 0; step < 10; step++) await act(async () => void vi.advanceTimersByTime(100));
+      act(() => pill().setActions([action("Write"), action("Done")]));
+      // Still drawn, out of the row and out of reach: the pill's size is the new list's, and it clips them
+      const row = document.querySelector<HTMLElement>('[data-satellite="actions"] [data-mp="actions"]')!;
+      const leaving = [...row.querySelectorAll<HTMLElement>("[data-action-leaving]")];
+      expect(leaving.map((element) => element.textContent)).toEqual(["•New", "•Search"]);
+      expect(leaving.every((element) => element.style.position === "absolute" && element.getAttribute("aria-hidden") === "true")).toBe(true);
+      expect(row.querySelectorAll(":scope > :not([data-action-leaving])")).toHaveLength(2);
+      // Gone once it has shrunk (its change duration)
+      for (let step = 0; step < 10; step++) await act(async () => void vi.advanceTimersByTime(100));
+      expect(row.querySelectorAll("[data-action-leaving]")).toHaveLength(0);
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+    }
+  });
+
   it("keeps an electron out when the screen's height changes under it (Safari's toolbar), its row being the same", async () => {
     let top = 704;
     vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {

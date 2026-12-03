@@ -73,7 +73,8 @@ function alongBox(atom: HTMLElement, vertical: boolean): AlongBox {
   atom.after(copy);
   const width = copy.offsetWidth;
   const height = copy.offsetHeight;
-  const actions = [...copy.querySelectorAll<HTMLElement>('[data-mp="actions"] > *')];
+  // (not the ones leaving, drawn out of the row while the pill shrinks over them: ActionList)
+  const actions = [...copy.querySelectorAll<HTMLElement>('[data-mp="actions"] > :not([data-action-leaving])')];
   const along = (element: HTMLElement) => (vertical ? element.offsetTop : element.offsetLeft);
   const action = actions[0] ? (vertical ? actions[0].offsetHeight : actions[0].offsetWidth) : 0;
   const step = actions.length > 1 ? Math.abs(along(actions[1]) - along(actions[0])) : action;
