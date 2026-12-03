@@ -49,7 +49,9 @@ function measure(body: HTMLElement): { message?: number; body?: number; under: b
       const parts = [...actions.children].map((child) => child.getBoundingClientRect());
       if (parts.length > 0) {
         const content = Math.max(...parts.map((part) => part.right)) - Math.min(...parts.map((part) => part.left));
-        result.body = Math.ceil(Math.max(message.offsetWidth, content - under));
+        // Its exact width, rounded up: offsetWidth is rounded to the pixel, a hair short of a message
+        // on one line, which wrapped then, balanced into two short lines in the wide box (a sidebar's)
+        result.body = Math.ceil(Math.max(message.getBoundingClientRect().width, content - under));
       }
       return result;
     },

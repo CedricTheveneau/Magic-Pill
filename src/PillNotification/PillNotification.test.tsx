@@ -80,6 +80,36 @@ describe("PillNotification", () => {
     }
   });
 
+  it("in rows, keeps a message on one line in a body as wide as it, to the fraction of a pixel", () => {
+    // One line of 316.4 px: offsetWidth says 316, and the message wrapped in a 316 px body, balanced
+    // into two short lines in a wide box (a sidebar's notification)
+    const lines = [{ left: 0, right: 316.4, top: 0, width: 316.4 }];
+    const createRange = vi.spyOn(document, "createRange").mockImplementation(
+      () => ({ selectNodeContents() {}, getClientRects: () => lines }) as unknown as Range,
+    );
+    vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.mp === "actions" ? 48 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.mp === "message" ? 316 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const width = this.dataset.mp === "message" ? 316.4 : this.dataset.mp === "action" ? 100 : 0;
+      return { left: 0, right: width, top: 0, bottom: 0, width, height: 0 } as DOMRect;
+    });
+    try {
+      render(
+        <Pill>
+          <PillNotification layout="rows" icon={<CheckIcon />} message="Your changes are saved and shared with the team." action={{ label: "Undo", onClick: () => {} }} />
+        </Pill>,
+      );
+      expect(part("body")!.style.inlineSize).toBe("317px");
+    } finally {
+      createRange.mockRestore();
+      vi.restoreAllMocks();
+    }
+  });
+
   it("stacks everything in a column as a card, its actions showing their labels", () => {
     // Act
     render(

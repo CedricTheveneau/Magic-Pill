@@ -73,7 +73,8 @@ function alongBox(atom: HTMLElement, vertical: boolean): AlongBox {
   atom.after(copy);
   const width = copy.offsetWidth;
   const height = copy.offsetHeight;
-  const actions = [...copy.querySelectorAll<HTMLElement>('[data-mp="actions"] > *')];
+  // (not the ones leaving, drawn out of the row while the pill shrinks over them: ActionList)
+  const actions = [...copy.querySelectorAll<HTMLElement>('[data-mp="actions"] > :not([data-action-leaving])')];
   const along = (element: HTMLElement) => (vertical ? element.offsetTop : element.offsetLeft);
   const action = actions[0] ? (vertical ? actions[0].offsetHeight : actions[0].offsetWidth) : 0;
   const step = actions.length > 1 ? Math.abs(along(actions[1]) - along(actions[0])) : action;
@@ -941,8 +942,11 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         const from = { left: Number.parseFloat(atomElement.style.left), top: placedTop(atomElement, atomPlaced.current?.height ?? height) };
         // And across it by the screen's edge, where the pill is: a column next to a bottom pill grows up
         // from its level as actions come, instead of jumping up and growing down
-        const left = vertical ? (placement === "right" ? box.left + box.width - width : box.left) : before ? box.left + box.width - width : box.left;
-        const top = vertical ? (before ? box.top + box.height - height : box.top) : placement.startsWith("bottom") ? box.top + box.height - height : box.top;
+        const placedAt = (width: number, height: number) => ({
+          left: vertical ? (placement === "right" ? box.left + box.width - width : box.left) : before ? box.left + box.width - width : box.left,
+          top: vertical ? (before ? box.top + box.height - height : box.top) : placement.startsWith("bottom") ? box.top + box.height - height : box.top,
+        });
+        const { left, top } = placedAt(width, height);
         place(atomElement, left, top, height, byBottom);
         spots.current.set(ACTIONS, spotOf(box));
         // Another list of actions, same spot: their own size changed, and their edge facing the host moved
@@ -993,6 +997,10 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
               ],
               { id: SHIFT, duration: glide, easing: "ease-in-out" },
             );
+            // From the first frame at the size they start from, by that edge: placed at their new size,
+            // they sat by the other edge for a frame, until the next pass (a flicker, A24)
+            const start = placedAt(placedLast.width, placedLast.height);
+            place(atomElement, start.left, start.top, placedLast.height, byBottom);
           }
           // Resized, their edge facing the host is what travels (with the host): as their size animates,
           // each pass places them by that edge, at the size they have then

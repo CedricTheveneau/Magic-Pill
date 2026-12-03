@@ -158,6 +158,33 @@ export function ActionList({
 }): ReactNode {
   const track = useRef<HTMLDivElement | null>(null);
   useActionsWheel(track);
+  const gone = useGoneActions(items, track, wheel === undefined && !inside);
+  const draw = (item: PillActionItem, spot?: Spot) => {
+    const key = keyOf(item);
+    // Gone from the list: where it was, out of the row (the pill's size is the new list's), out of reach
+    const leavingProps = spot
+      ? {
+          "data-action-leaving": "",
+          "aria-hidden": true,
+          tabIndex: -1,
+          style: { position: "absolute", left: spot.left, top: spot.top, margin: 0, pointerEvents: "none" } as CSSProperties,
+        }
+      : {};
+    return item.href !== undefined ? (
+      <PillAction
+        key={key}
+        icon={item.icon}
+        label={item.label}
+        expanded={item.expanded}
+        href={item.href}
+        linkComponent={host.linkComponent}
+        onClick={item.onClick}
+        {...leavingProps}
+      />
+    ) : (
+      <PillAction key={key} icon={item.icon} label={item.label} expanded={item.expanded} onClick={item.onClick} {...leavingProps} />
+    );
+  };
   return (
     <PillActions
       ref={track}
@@ -166,23 +193,70 @@ export function ActionList({
       data-wheel={wheel !== undefined ? "" : undefined}
       style={wheel !== undefined ? ({ "--_mp-wheel-length": `${wheel}px` } as CSSProperties) : undefined}
     >
-      {items.map((item) =>
-        item.href !== undefined ? (
-          <PillAction
-            key={item.id ?? item.label}
-            icon={item.icon}
-            label={item.label}
-            expanded={item.expanded}
-            href={item.href}
-            linkComponent={host.linkComponent}
-            onClick={item.onClick}
-          />
-        ) : (
-          <PillAction key={item.id ?? item.label} icon={item.icon} label={item.label} expanded={item.expanded} onClick={item.onClick} />
-        ),
-      )}
+      {items.map((item) => draw(item))}
+      {gone.map(({ item, spot }) => draw(item, spot))}
     </PillActions>
   );
+}
+
+const keyOf = (item: PillActionItem) => item.id ?? item.label;
+
+/** Where an action is drawn in its pill (from the pill's padding edge, as an absolute box is placed) */
+interface Spot {
+  left: number;
+  top: number;
+}
+
+/**
+ * The actions gone from the list, for a moment: the pill shrinks to the new list over them (it clips
+ * them), then they go, fading as it ends. They used to vanish at once, the pill shrinking after.
+ * Only for the pill of actions, not cut short by a wheel (`keep`): a wheel's row scrolls.
+ */
+function useGoneActions(items: readonly PillActionItem[], track: { current: HTMLElement | null }, keep: boolean) {
+  const spots = useRef(new Map<string, Spot>());
+  const [shown, setShown] = useState(items);
+  const [gone, setGone] = useState<{ item: PillActionItem; spot: Spot }[]>([]);
+  if (items !== shown) {
+    // (set while rendering: the ones leaving show in the same frame as the new list)
+    const now = new Set(items.map(keyOf));
+    const leaving = keep
+      ? shown.filter((item) => !now.has(keyOf(item)) && spots.current.has(keyOf(item))).map((item) => ({ item, spot: spots.current.get(keyOf(item))! }))
+      : [];
+    setShown(items);
+    if (leaving.length > 0 || gone.length > 0) setGone([...gone.filter(({ item }) => !now.has(keyOf(item)) && !leaving.some((one) => keyOf(one.item) === keyOf(item))), ...leaving]);
+  }
+
+  // Where each one is, once laid out: where it stays as it leaves
+  useIsomorphicLayoutEffect(() => {
+    const row = track.current;
+    if (!row) return;
+    const drawn = [...row.children].filter((child) => !child.hasAttribute("data-action-leaving")) as HTMLElement[];
+    spots.current = new Map(items.flatMap((item, index) => (drawn[index] ? [[keyOf(item), { left: drawn[index].offsetLeft, top: drawn[index].offsetTop }]] : [])));
+  });
+
+  // Gone once the pill has shrunk over them: they fade as it ends
+  const goneKeys = gone.map(({ item }) => keyOf(item)).join("\n");
+  useEffect(() => {
+    const row = track.current;
+    if (!row || gone.length === 0) return;
+    const leaving = [...row.querySelectorAll<HTMLElement>(":scope > [data-action-leaving]")];
+    const pill = row.closest<HTMLElement>('[data-mp="pill"]') ?? row;
+    const { change } = readMorphTimings(pill);
+    if (prefersReducedMotion() || change <= 0 || leaving.some((element) => typeof element.animate !== "function")) {
+      setGone([]);
+      return;
+    }
+    const fades = leaving.map((element) =>
+      element.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: change, easing: "linear", fill: "forwards" }),
+    );
+    const timer = setTimeout(() => setGone([]), change);
+    return () => {
+      clearTimeout(timer);
+      fades.forEach((fade) => fade.cancel());
+    };
+  }, [goneKeys]);
+
+  return gone;
 }
 
 /** The actions in the pill opening or folding away (playInside), or held closed until they open */

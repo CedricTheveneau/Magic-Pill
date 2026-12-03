@@ -258,14 +258,23 @@ function placeAll(
   root.transform = `translate(${left}px, ${top}px)`;
   root.width = `${right - left}px`;
   root.height = `${bottom - top}px`;
-  const put = (shape: HTMLElement, rect: DOMRect, element: HTMLElement, radius: number) => {
+  const put = (shape: HTMLElement, rect: DOMRect, element: HTMLElement, radius: number, cut = false) => {
     const scale = element.offsetWidth > 0 ? rect.width / element.offsetWidth : 1;
-    shape.style.width = `${rect.width}px`;
-    shape.style.height = `${rect.height}px`;
-    shape.style.transform = `translate(${rect.left - left}px, ${rect.top - top}px)`;
-    shape.style.borderRadius = `${Math.min(radius * scale, rect.width / 2, rect.height / 2)}px`;
+    const corner = Math.min(radius * scale, rect.width / 2, rect.height / 2);
+    // Cut short a little past the overlay, far enough that its cut ends (their corners, rounded by
+    // the blur too) stay outside it: the filter ran over all of a sidebar's shape at every frame,
+    // clipped or not (Safari), and the goo stuttered on a phone
+    const spare = cut ? margin + corner : Number.POSITIVE_INFINITY;
+    const x = Math.max(rect.left, left - spare);
+    const y = Math.max(rect.top, top - spare);
+    const width = Math.max(0, Math.min(rect.right, right + spare) - x);
+    const height = Math.max(0, Math.min(rect.bottom, bottom + spare) - y);
+    shape.style.width = `${width}px`;
+    shape.style.height = `${height}px`;
+    shape.style.transform = `translate(${x - left}px, ${y - top}px)`;
+    shape.style.borderRadius = `${corner}px`;
   };
-  put(overlay.anchor, a, pills.anchor, radii.anchor);
+  put(overlay.anchor, a, pills.anchor, radii.anchor, true);
   put(overlay.moving, m, pills.moving, radii.moving);
 }
 
@@ -367,10 +376,14 @@ export function playSplit(anchor: HTMLElement, moving: HTMLElement, kind: "split
       moving.animate(kind === "split" ? [tuck, out] : [out, tuck], { ...options, easing: POP });
     }
     // Its content (a flag's icon) comes in once it's out, and goes first on the way back:
-    // tucked in, it would show over the anchor's own
-    const content = [...moving.children].filter(
-      (child) => !["panel", "outgoing"].includes(child.getAttribute("data-mp") ?? ""),
-    );
+    // tucked in, it would show over the anchor's own. Out as a circle, only what a circle shows (its
+    // icon): its message, squeezed to nothing, wrapped a word a line as it faded in, before the pill
+    // opened and laid it out at its width
+    const circle = kind === "split" && ["rest", "hidden"].includes(moving.dataset.presence ?? "");
+    const content = [...moving.children].filter((child) => {
+      const part = child.getAttribute("data-mp") ?? "";
+      return !["panel", "outgoing"].includes(part) && (!circle || part === "icon");
+    });
     const total = timing.duration + fade;
     for (const child of content) {
       if (kind === "split") {

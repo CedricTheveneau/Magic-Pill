@@ -360,12 +360,42 @@ describe("the satellites' electrons", () => {
       expect(actions.dataset.presence).toBe("compact");
       const own = animate.mock.contexts.flatMap((context, index) => (context === actions ? [animate.mock.calls[index][0] as Keyframe[]] : []));
       expect(own.some((frames) => frames[0]?.width === "128px" && frames[1]?.width === "240px")).toBe(true);
-      // Its edge facing the host travels as the host does: from where it was
+      // Its edge facing the host travels as the host does: from where it was. From the first frame,
+      // it's placed by that edge at the size it starts from (placed at 240 px while drawn at 128 px,
+      // it sat 112 px off for a frame: a flicker)
       const slide = own.find((frames) => typeof frames[0]?.translate === "string");
-      const after = Number.parseFloat(actions.style.left) + 240;
+      const after = Number.parseFloat(actions.style.left) + 128;
       expect(Number.parseFloat(String(slide?.[0].translate))).toBeCloseTo(before - after, 0);
       for (let step = 0; step < 10; step++) await act(async () => void vi.advanceTimersByTime(100));
       expect(actions.dataset.presence).toBe("compact");
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+    }
+  });
+
+  it("shrinks the actions' pill to a shorter list over the ones leaving, then lets them go", async () => {
+    const fades: { cancel: () => void }[] = [];
+    const animate = vi.fn(() => {
+      const animation = { id: "", cancel() {}, finished: Promise.resolve(), playState: "running" };
+      fades.push(animation);
+      return animation;
+    });
+    Object.defineProperty(HTMLElement.prototype, "animate", { value: animate, configurable: true, writable: true });
+    const action = (label: string) => ({ icon: <span>•</span>, label });
+    try {
+      render(<App />);
+      act(() => pill().setActions([action("Write"), action("Done"), action("New"), action("Search")]));
+      for (let step = 0; step < 10; step++) await act(async () => void vi.advanceTimersByTime(100));
+      act(() => pill().setActions([action("Write"), action("Done")]));
+      // Still drawn, out of the row and out of reach: the pill's size is the new list's, and it clips them
+      const row = document.querySelector<HTMLElement>('[data-satellite="actions"] [data-mp="actions"]')!;
+      const leaving = [...row.querySelectorAll<HTMLElement>("[data-action-leaving]")];
+      expect(leaving.map((element) => element.textContent)).toEqual(["•New", "•Search"]);
+      expect(leaving.every((element) => element.style.position === "absolute" && element.getAttribute("aria-hidden") === "true")).toBe(true);
+      expect(row.querySelectorAll(":scope > :not([data-action-leaving])")).toHaveLength(2);
+      // Gone once it has shrunk (its change duration)
+      for (let step = 0; step < 10; step++) await act(async () => void vi.advanceTimersByTime(100));
+      expect(row.querySelectorAll("[data-action-leaving]")).toHaveLength(0);
     } finally {
       delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
     }

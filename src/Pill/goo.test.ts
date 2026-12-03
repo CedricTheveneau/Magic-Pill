@@ -99,6 +99,35 @@ describe("playSplit", () => {
     document.body.innerHTML = "";
   });
 
+  it("draws a long anchor (a sidebar) only around the moving pill: the filter runs on that much", async () => {
+    const { anchor, moving } = pills();
+    vi.spyOn(anchor, "getBoundingClientRect").mockReturnValue({ left: 24, top: 0, right: 199, bottom: 2000, width: 175, height: 2000 } as DOMRect);
+    vi.spyOn(moving, "getBoundingClientRect").mockReturnValue({ left: 211, top: 990, right: 283, bottom: 1062, width: 72, height: 72 } as DOMRect);
+    playSplit(anchor, moving, "split", { delay: 0, duration: 200 });
+    await sleep(30);
+    const [shape] = [...document.querySelectorAll<HTMLElement>('[data-mp="goo"] div > div')];
+    const root = document.querySelector<HTMLElement>('[data-mp="goo"]')!;
+    // Past the overlay at both ends (its cut ends never show), far short of the sidebar's 2000 px
+    expect(Number.parseFloat(shape.style.height)).toBeGreaterThan(Number.parseFloat(root.style.height));
+    expect(Number.parseFloat(shape.style.height)).toBeLessThan(1000);
+  });
+
+  it("out as a circle, fades in only what a circle shows: its icon, not its message", async () => {
+    const { anchor, moving } = pills();
+    moving.dataset.presence = "rest";
+    const icon = document.createElement("span");
+    icon.dataset.mp = "icon";
+    const message = document.createElement("span");
+    message.dataset.mp = "message";
+    moving.append(icon, message);
+    playSplit(anchor, moving, "split", { delay: 0, duration: 40 });
+    await sleep(30);
+    const animated = new Set(animate.mock.contexts);
+    expect(animated.has(icon)).toBe(true);
+    // Squeezed to nothing in the circle, it wrapped a word a line as it faded in
+    expect(animated.has(message)).toBe(false);
+  });
+
   it("draws the moving pill in the overlay while it splits, then hands it back", async () => {
     const { anchor, moving } = pills();
     playSplit(anchor, moving, "split", { delay: 0, duration: 40 });
