@@ -651,6 +651,9 @@ export function playNecks(pills: HTMLElement[], duration: number): () => void {
       shape.height = `${rect.height}px`;
       shape.transform = `translate(${rect.left - left}px, ${rect.top - top}px)`;
       shape.borderRadius = `${Math.min(radii[index] * scale, rect.width / 2, rect.height / 2)}px`;
+      // As see-through as the pill: the goo fades with it. Orbitals fading into their electron drew
+      // their necks to each other at full strength, left over once they had gone (debris)
+      shape.opacity = getComputedStyle(pills[index]).opacity;
     });
     blur.setAttribute("stdDeviation", (goo * gooAmount(Math.min(1, elapsed / longest))).toFixed(2));
     if (elapsed >= longest) return stop();

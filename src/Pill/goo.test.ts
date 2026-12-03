@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { atEdgeOf, DROPLET, dropShadow, gooAmount, playOrbit, playSplit, splitEasing, springEasing, tuckedOffset } from "./goo";
+import { atEdgeOf, DROPLET, dropShadow, gooAmount, playNecks, playOrbit, playSplit, splitEasing, springEasing, tuckedOffset } from "./goo";
 
 describe("the curves", () => {
   it("bouncy is a spring that overshoots and settles at 1", () => {
@@ -268,5 +268,30 @@ describe("playOrbit, a droplet", () => {
     moving.style.zIndex = "49";
     playOrbit(anchor, [{ element: moving, delay: 0, droplet: true }], "close", { duration: 300 });
     expect(moving.style.zIndex).toBe("49");
+  });
+});
+
+describe("playNecks", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.body.innerHTML = "";
+  });
+
+  it("draws each pill's goo as see-through as the pill: it fades with them, with no leftovers", () => {
+    // Orbitals fading into their electron: their necks to each other were drawn at full strength
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => frames.push(callback));
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    const electron = document.createElement("div");
+    const orbital = document.createElement("div");
+    orbital.style.opacity = "0.4";
+    document.body.append(electron, orbital);
+    vi.spyOn(electron, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, width: 72, height: 72, right: 72, bottom: 72 } as DOMRect);
+    vi.spyOn(orbital, "getBoundingClientRect").mockReturnValue({ left: 80, top: 0, width: 44, height: 44, right: 124, bottom: 44 } as DOMRect);
+    const stop = playNecks([electron, orbital], 300);
+    frames.shift()?.(performance.now());
+    const shapes = [...document.querySelectorAll<HTMLElement>('[data-mp="goo"] div > div')];
+    expect(shapes.map((shape) => shape.style.opacity)).toEqual(["1", "0.4"]);
+    stop();
   });
 });
