@@ -202,6 +202,36 @@ describe("the satellites' electrons", () => {
     }
   });
 
+  it("keeps the host's room and spot while an electron goes back into it, and moves it once it's in", async () => {
+    // Its page opened: the electron goes into the host's end where it is. The host used to open its label
+    // and slide back to the centre at once, over the electron, which shrank behind it
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.satellite ? 72 : this.dataset.mp === "pill" ? 300 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.mp === "pill" ? 72 : 0;
+    });
+    vi.stubGlobal("innerWidth", 1200);
+    vi.stubGlobal("innerHeight", 800);
+    const { rerender } = render(<App />);
+    start({ label: "Focus timer", href: "/focus" });
+    await act(async () => void vi.advanceTimersByTime(100));
+    const spot = host().style.getPropertyValue("translate");
+    expect(host().style.getPropertyValue("--_mp-shift-x")).toBe("88px");
+    expect(spot).not.toBe("");
+
+    rerender(<App pathname="/focus" />);
+    expect(electron()?.dataset.presence).toBe("hidden");
+    await act(async () => void vi.advanceTimersByTime(FADE + EXIT - 50));
+    expect(host().style.getPropertyValue("--_mp-shift-x")).toBe("88px");
+    expect(host().style.getPropertyValue("translate")).toBe(spot);
+    await act(async () => void vi.advanceTimersByTime(100));
+    expect(host().style.getPropertyValue("--_mp-shift-x")).toBe("");
+    // (centred alone: jsdom lays it out at 0, so the shift is the screen's half less its own)
+    expect(host().style.getPropertyValue("translate")).toBe("450px");
+    expect(spot).toBe("406px");
+  });
+
   it("keeps the host's room and spot with its satellites through a trip, to open there at its size", async () => {
     // A 300 × 72 host and a 72 px electron after it, at the bottom of a 1200 px screen: the electron's room
     // (88 px) and the group's shift. They used to go while the electron was tucked in for the trip, the

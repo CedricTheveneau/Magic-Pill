@@ -455,6 +455,8 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
   // A navbar's label opened by the pointer or the keyboard (it grows the host): "open", or since when
   // it's closing
   const labelOpened = useRef<"open" | number | undefined>(undefined);
+  // Until when (performance.now()) the host and the others wait for satellites going back into it
+  const joinUntil = useRef(0);
   // The host as it will be open at its new placement, on a trip through the circle (openHost)
   const tripHost = useRef<{ inputs: string; value: ReturnType<typeof openHost> } | null>(null);
 
@@ -618,16 +620,18 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       return Math.round(outer ? hostCross + hostThick - (start + thick) : start - hostCross);
     };
     const spotOf = (box: Box) => `${alongOf(box) < hostAlong ? "before" : "after"} ${rowOf(box)}`;
-    // Where the host is going (its spot, its shift, and its length as planned: a label folding for them
-    // takes a while; not where an animation has it): what one coming out of it comes out of, what one
-    // going back into it heads for, while the group gathers again without it
-    const along = !vertical && trip === layout ? plannedHost : undefined;
+    // Where the host is going (its spot and the shift it has now, not where an animation has it):
+    // what one going back into it heads for, while the group gathers again without it
     const hostAt = (): Box => ({
-      left: (along ? along.left : root.offsetLeft) + (vertical ? 0 : applied.current.shift),
+      left: root.offsetLeft + (vertical ? 0 : applied.current.shift),
       top: root.offsetTop + (vertical ? applied.current.shift : 0),
-      width: along ? along.width : root.offsetWidth,
+      width: root.offsetWidth,
       height: root.offsetHeight,
     });
+    // What one coming out of it comes out of: the same, at the length the plan has (a label folding
+    // for them takes a while). Not for one going in: the host it heads for lays out without it
+    const along = !vertical && trip === layout ? plannedHost : undefined;
+    const splitAt = (): Box => (along ? { ...hostAt(), left: along.left + applied.current.shift, width: along.width } : hostAt());
     // The host's centre at its spot: where it closes to a circle
     const hostCentre = () =>
       vertical
@@ -651,7 +655,33 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
     const previous = applied.current;
     // At a new placement, the first pass that moves it is one that animates (a pass following a
     // resize, at once, may come first: the host would jump there)
-    const settling = holding || (!animate && previous.placement !== undefined && previous.placement !== placement);
+    // Going back into the host (tucked in on their page, ended, the actions hidden): the host and the
+    // others wait where they are until they're in, and move then. The mirror of coming out (the host
+    // settles first, then they come out): the host used to open its label and slide at once, over
+    // them, and they shrank behind it
+    if (animate && !reduced && !tucked && !holding) {
+      const joining = entries
+        .filter(
+          (entry) =>
+            entry.presence === "hidden" &&
+            presences.current.get(entry.electron.id) === "compact" &&
+            (entry.leaving ? (entry.electron.input.ending ?? host.electronEnding) : "join") !== "pop",
+        )
+        .map((entry) => elements.current.get(entry.electron.id));
+      const actionsWere = presences.current.get(ACTIONS);
+      if (!atomOut && (actionsWere === "compact" || actionsWere === "rest")) joining.push(atomElement ?? undefined);
+      const lasts = joining.filter((element): element is HTMLElement => !!element).map((element) => {
+        const { fade, exit } = durations(element);
+        return fade + exit;
+      });
+      const until = performance.now() + Math.max(0, ...lasts);
+      if (lasts.length && until > joinUntil.current) {
+        joinUntil.current = until;
+        setTimeout(() => arrange.current(true), until - performance.now() + 20);
+      }
+    }
+    const joinHold = performance.now() < joinUntil.current;
+    const settling = holding || joinHold || (!animate && previous.placement !== undefined && previous.placement !== placement);
     const vector = (shift: number, onSide: boolean) => (onSide ? { x: 0, y: shift } : { x: shift, y: 0 });
     const was = vector(previous.shift, previous.vertical);
     const now = vector(trip.shift, vertical);
@@ -787,7 +817,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         if (length !== wheelLength) setWheelLength(length);
       }
       // (not to a new spot in a pass following a resize: through the host, once it has settled)
-      if (box && atomOut && settled && !rejoining.current.has(ACTIONS) && !holding && (animate || !moved) && turnPhase.current !== "closing") {
+      if (box && atomOut && settled && !rejoining.current.has(ACTIONS) && !holding && !joinHold && (animate || !moved) && turnPhase.current !== "closing") {
         // By the edge that faces the host: an action's label opening on hover grows away from it
         const before = alongOf(box) < hostAlong;
         const width = atomElement.offsetWidth || box.width;
@@ -835,7 +865,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
           // At their size as they are now: turned while they were in, they don't grow from their old shape
           cancel(atomElement, MORPH, true);
           cancel(atomElement, MOVE);
-          drop(root, atomElement, "split", 0, durations(atomElement).enter, hostAt, slide, settlesIn(root));
+          drop(root, atomElement, "split", 0, durations(atomElement).enter, splitAt, slide, settlesIn(root));
         } else if (moving && was === "compact" && !withHost && Number.isFinite(from.left) && Number.isFinite(from.top) && Math.hypot(from.left - left, from.top - top) > gap) {
           // Moving with the group (gathered or spread, another one coming or going): to a circle where
           // they are, then to their new spot, opening there (as for turning, without turning; the host
@@ -913,7 +943,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         element.style.left = `${box.left}px`;
         element.style.top = `${box.top}px`;
         rows.current.set(electron.id, String(crossOf(box)));
-        drop(root, element, "split", 0, durations(element).enter, hostAt, slide, settlesIn(root));
+        drop(root, element, "split", 0, durations(element).enter, splitAt, slide, settlesIn(root));
         return;
       }
       const moved = was === "compact" && spots.current.has(electron.id) && spots.current.get(electron.id) !== spotOf(box);
@@ -928,7 +958,8 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       // Another one is going back in: this one waits with the host. And a pass following a resize
       // (a phone turned) leaves one with a new spot where it is: the next one, once it has settled,
       // takes it there through the host
-      if (holding || (moved && !animate)) return;
+      // (and while others go back into the host: it waits with it, and they move together once they're in)
+      if (holding || joinHold || (moved && !animate)) return;
       spots.current.set(electron.id, spotOf(box));
       // From where it was placed, not where an animation (a split, a slide) has it now
       const from = { left: Number.parseFloat(element.style.left), top: Number.parseFloat(element.style.top) };
@@ -954,7 +985,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         const before = out[index - 1];
         const neighbour = before ? elements.current.get(before.electron.id) : undefined;
         const anchor = neighbour && before && !hopping.has(before.electron.id) && nextTo(boxes[before.electron.id], box, gap) ? neighbour : root;
-        if (anchor === root) drop(root, element, "split", 0, durations(element).enter, hostAt, slide, settlesIn(root));
+        if (anchor === root) drop(root, element, "split", 0, durations(element).enter, splitAt, slide, settlesIn(root));
         else drop(anchor, element, "split", 0, durations(element).enter);
       } else if (moving && placed && Math.hypot(from.left - box.left, from.top - box.top) > gap && !reduced) {
         // Moving with the group, further than a nudge: down to a droplet where it is (its content
