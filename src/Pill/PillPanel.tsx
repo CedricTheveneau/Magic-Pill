@@ -6,7 +6,7 @@ import { useInternalPill } from "./PillContext";
 import type { PillPanelProps, PillPanelTriggerProps } from "./types";
 import CloseIcon from "../icons/CloseIcon";
 import { getInputModality, trackInputModality } from "../utils/inputModality";
-import { mergeRefs } from "../utils/react";
+import { mergeRefs, useIsomorphicLayoutEffect } from "../utils/react";
 
 /**
  * Content shown when the pill's presence is `panel`. One per pill, or several
@@ -25,19 +25,25 @@ export const PillPanel = forwardRef<HTMLDivElement, PillPanelProps>(function Pil
 
   // Only on changes: a pill that starts as a panel doesn't steal the focus
   const wasOpenRef = useRef(isOpen);
+  const wasShownRef = useRef(isOpen);
   useEffect(trackInputModality, []);
   useEffect(() => {
     const wasOpen = wasOpenRef.current;
     wasOpenRef.current = isOpen;
-    if (isOpen && !wasOpen) {
-      panelRef.current?.focus({ preventScroll: true });
-    } else if (!isOpen && wasOpen) {
-      // Only when the focus would otherwise be lost (it was in the now hidden panel)
-      const active = document.activeElement;
-      if (!active || active === document.body || rootRef.current?.contains(active)) {
-        // After a tap, it isn't keyboard focus: don't show it as such (L22)
-        panelTriggerRef.current?.focus(getInputModality() === "pointer" ? { focusVisible: false } : undefined);
-      }
+    if (isOpen && !wasOpen) panelRef.current?.focus({ preventScroll: true });
+  }, [isOpen]);
+  // Before the pill measures where it closes to (its layout effect runs after this one, Pill/morph.ts):
+  // the label the focus opens on the trigger is in that size. Given back after, the pill closed to its
+  // size without it, then grew again as the label opened, an electron in, then out again (A35)
+  useIsomorphicLayoutEffect(() => {
+    const wasShown = wasShownRef.current;
+    wasShownRef.current = isOpen;
+    if (isOpen || !wasShown) return;
+    // Only when the focus would otherwise be lost (it was in the now hidden panel)
+    const active = document.activeElement;
+    if (!active || active === document.body || rootRef.current?.contains(active)) {
+      // After a tap, it isn't keyboard focus: don't show it as such (L22)
+      panelTriggerRef.current?.focus(getInputModality() === "pointer" ? { focusVisible: false } : undefined);
     }
   }, [isOpen, panelTriggerRef, rootRef]);
 

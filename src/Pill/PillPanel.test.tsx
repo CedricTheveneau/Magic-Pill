@@ -126,6 +126,36 @@ describe("PillPanel and PillPanelTrigger", () => {
     expect(focus).toHaveBeenCalledExactlyOnceWith(undefined);
   });
 
+  it("give the focus back before the pill measures the size it closes to (A35)", () => {
+    // Arrange: the pill animates its size, and reads it with the focus where it is then
+    Object.defineProperty(HTMLElement.prototype, "animate", {
+      value: () => ({ id: "", cancel() {}, finished: new Promise(() => {}), playState: "running" }),
+      configurable: true,
+      writable: true,
+    });
+    const focused: (Element | null)[] = [];
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.mp === "pill" && this.dataset.presence === "compact") focused.push(document.activeElement);
+      return 300;
+    });
+    try {
+      render(<ExpandablePill />);
+      const trigger = screen.getByRole("button", { name: "Learn more" });
+      fireEvent.click(trigger);
+      focused.length = 0;
+
+      // Act
+      fireEvent.keyDown(panel(), { key: "Escape" });
+
+      // Assert: the label the focus opens on its trigger is in the size it closes to
+      expect(focused.length).toBeGreaterThan(0);
+      expect(focused[0]).toBe(trigger);
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+      vi.restoreAllMocks();
+    }
+  });
+
   it("close on Escape and give the focus back", () => {
     // Arrange
     render(<ExpandablePill />);
