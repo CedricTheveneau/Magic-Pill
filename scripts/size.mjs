@@ -151,8 +151,13 @@ const PROBES = [
     // the host to settle before they come out of it, from its planned edge,
     // then 35.50 kB for the polish of QA round 2 (PR 6): 34.22 kB with the actions gone from a list
     // drawn where they were while their pill shrinks over them; with room for the other fixes of the
-    // round (#166-#168): 35.30 kB with all four merged
-    budget: 35.5 * KB,
+    // round (#166-#168): 35.30 kB with all four merged,
+    // then 36.25 kB for QA round 3's fixes: 36.09 kB with a droplet going into the pill's own box
+    // (A37), the electron and the actions going in at once, at their size (A38, B14), a waiting
+    // droplet hidden and redirected from where it's drawn (A33), the far end sliding once as the
+    // actions open in the pill (A34), the actions resizing in the pill for another list (B13), the
+    // turned actions sliding from their circle (A39), and a panel's opening held while they go in (A36)
+    budget: 36.25 * KB,
   },
 ];
 const STYLESHEETS = [
