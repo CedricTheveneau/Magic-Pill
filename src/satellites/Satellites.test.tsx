@@ -7,7 +7,7 @@ import Pill from "../Pill/Pill";
 import { PillNavbar } from "../PillNavbar/PillNavbar";
 import { getStore, pill, resetStores, type ElectronOptions } from "../store/store";
 import { satellites, usePillActions } from "./index";
-import { drop } from "./Satellites";
+import { drop, settlesIn } from "./Satellites";
 import type { PillActionItem } from "../store/store";
 import { playOrbit } from "../Pill/goo";
 
@@ -202,6 +202,36 @@ describe("the satellites' electrons", () => {
     }
   });
 
+  it("keeps the host's room and spot while an electron goes back into it, and moves it once it's in", async () => {
+    // Its page opened: the electron goes into the host's end where it is. The host used to open its label
+    // and slide back to the centre at once, over the electron, which shrank behind it
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.satellite ? 72 : this.dataset.mp === "pill" ? 300 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.mp === "pill" ? 72 : 0;
+    });
+    vi.stubGlobal("innerWidth", 1200);
+    vi.stubGlobal("innerHeight", 800);
+    const { rerender } = render(<App />);
+    start({ label: "Focus timer", href: "/focus" });
+    await act(async () => void vi.advanceTimersByTime(100));
+    const spot = host().style.getPropertyValue("translate");
+    expect(host().style.getPropertyValue("--_mp-shift-x")).toBe("88px");
+    expect(spot).not.toBe("");
+
+    rerender(<App pathname="/focus" />);
+    expect(electron()?.dataset.presence).toBe("hidden");
+    await act(async () => void vi.advanceTimersByTime(FADE + EXIT - 50));
+    expect(host().style.getPropertyValue("--_mp-shift-x")).toBe("88px");
+    expect(host().style.getPropertyValue("translate")).toBe(spot);
+    await act(async () => void vi.advanceTimersByTime(100));
+    expect(host().style.getPropertyValue("--_mp-shift-x")).toBe("");
+    // (centred alone: jsdom lays it out at 0, so the shift is the screen's half less its own)
+    expect(host().style.getPropertyValue("translate")).toBe("450px");
+    expect(spot).toBe("406px");
+  });
+
   it("keeps the host's room and spot with its satellites through a trip, to open there at its size", async () => {
     // A 300 × 72 host and a 72 px electron after it, at the bottom of a 1200 px screen: the electron's room
     // (88 px) and the group's shift. They used to go while the electron was tucked in for the trip, the
@@ -260,9 +290,11 @@ describe("the satellites' electrons", () => {
     expect(host().offsetWidth).toBeGreaterThanOrEqual(240);
   });
 
-  it("collapses the satellites to move with the group: the actions to a circle, an electron to a droplet", async () => {
+  it("slides the satellites along their side as the group gathers: no circle, no droplet", async () => {
     // A 300 px host on a 1200 px screen, the actions (128 px) before it, an electron after it: a second
-    // electron makes the group gather again, everything moving 44 px
+    // electron makes the group gather again, everything moving 44 px along its side. They used to go
+    // down to a circle (the actions) and a droplet (an electron) to move further than a gap: it looked
+    // like they were leaving, and a few pixels (Safari's toolbar) cost a shrink and a grow
     vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
       if (this.dataset.satellite === "actions") return this.dataset.presence === "rest" ? 72 : 128;
       if (this.dataset.satellite) return 72;
@@ -285,9 +317,14 @@ describe("the satellites' electrons", () => {
       start({ id: "upload", label: "Upload", href: "/notes" });
       await act(async () => void vi.advanceTimersByTime(10));
       const actions = document.querySelector<HTMLElement>('[data-satellite="actions"]')!;
-      expect(actions.dataset.presence).toBe("rest");
-      const hop = animate.mock.contexts.flatMap((context, index) => (context === first ? [animate.mock.calls[index][0] as Keyframe[]] : []));
-      expect(hop.some((frames) => frames[1]?.offset === 0.3 && Number(frames[1]?.scale) < 0.5)).toBe(true);
+      expect(actions.dataset.presence).toBe("compact");
+      const framesOf = (element: HTMLElement) =>
+        animate.mock.contexts.flatMap((context, index) => (context === element ? [animate.mock.calls[index][0] as Keyframe[]] : []));
+      const slid = (element: HTMLElement) => framesOf(element).some((frames) => frames.length === 2 && String(frames[0]?.translate).includes("px"));
+      expect(slid(first)).toBe(true);
+      expect(slid(actions)).toBe(true);
+      // Nothing shrinks on the way
+      for (const element of [first, actions]) expect(framesOf(element).some((frames) => frames.some((frame) => frame.scale !== undefined))).toBe(false);
       for (let step = 0; step < 20; step++) await act(async () => void vi.advanceTimersByTime(100));
       expect(actions.dataset.presence).toBe("compact");
     } finally {
@@ -478,8 +515,10 @@ describe("the satellites' electrons", () => {
     render(<App placement="bottom" />);
     start({ label: "Focus timer", href: "/focus" });
     await act(async () => void vi.advanceTimersByTime(10));
-    // In the host's row, the navbar told the room they'll take at once
-    expect(electron()!.style.top).toBe("704px");
+    // In the host's row (704 px down, 72 px high: held by its bottom edge, as the host is at the bottom,
+    // so Safari's toolbar moves them together), the navbar told the room they'll take at once
+    expect(electron()!.style.top).toBe("auto");
+    expect(electron()!.style.bottom).toBe("24px");
     expect(host().style.getPropertyValue("--_mp-room-x")).toBe("88px");
     // The room doesn't cap the host yet: 290 px long, it would be cut short at once (a jump)
     expect(host().style.getPropertyValue("--_mp-shift-x")).toBe("");
@@ -622,6 +661,23 @@ describe("an electron's orbitals", () => {
 
     act(() => void items()[1].dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
     expect(document.activeElement).toBe(link());
+    advance(1000);
+    expect(menu()).toBeNull();
+  });
+
+  it("closes once: asked again while closing (a tap away, then another), they don't start over", () => {
+    render(<App />);
+    start(timer());
+    longPress();
+    vi.mocked(playOrbit).mockClear();
+    const tapAway = () => act(() => void document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })));
+    tapAway();
+    advance(50);
+    tapAway();
+    advance(50);
+    tapAway();
+    // They started over from their spots each time, springing back out as the mouse moved
+    expect(vi.mocked(playOrbit).mock.calls.filter(([, , kind]) => kind === "close")).toHaveLength(1);
     advance(1000);
     expect(menu()).toBeNull();
   });
@@ -1013,6 +1069,37 @@ describe("the page's actions", () => {
     return { finish: async () => act(async () => finish()) };
   }
 
+  it("switched into the pill, go into it at their size, shrinking only as the droplet", () => {
+    // Their size morph to a circle ran with the droplet from their start edge: they shrank short of the pill
+    const animate = vi.fn((..._args: unknown[]) => ({ id: "", cancel() {}, finished: Promise.resolve(), playState: "finished" }));
+    Object.defineProperty(HTMLElement.prototype, "animate", { value: animate, configurable: true, writable: true });
+    try {
+      const { rerender } = render(
+        <>
+          <App />
+          <Inbox />
+        </>,
+      );
+      advance(100);
+      const own = atom()!;
+      vi.spyOn(own, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, width: 240, height: 72, right: 240, bottom: 72, x: 0, y: 0, toJSON: () => ({}) } as DOMRect);
+      animate.mockClear();
+      rerender(
+        <>
+          <App actionsStyle="inside" />
+          <Inbox />
+        </>,
+      );
+      const held = animate.mock.contexts.flatMap((context, index) => (context === own ? [animate.mock.calls[index]] : []));
+      expect(held).toContainEqual([
+        [expect.objectContaining({ width: "240px", height: "72px" }), expect.objectContaining({ width: "240px", height: "72px" })],
+        expect.objectContaining({ duration: FADE + EXIT, fill: "forwards" }),
+      ]);
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+    }
+  });
+
   it("switched into the pill, go back into it in their own pill first: the pill shows them once it's in", () => {
     const { rerender } = render(
       <>
@@ -1166,11 +1253,47 @@ describe("a droplet out of a host that slides", () => {
     document.body.innerHTML = "";
   });
 
+  it("waits, hidden, for a host still changing size (its label folding for it), then comes out of its edge", () => {
+    const { anchor, element, animate, at } = pills();
+    drop(anchor, element, "split", 0, 500, at, undefined, 420);
+    expect(delays()).toEqual([420]);
+    expect(animate).toHaveBeenCalledWith([{ opacity: 0 }, { opacity: 0 }], expect.objectContaining({ duration: 420 }));
+    // A join doesn't wait: it goes into the host as it is
+    drop(anchor, element, "join", 0, 500, at, undefined, 420);
+    expect(delays()).toEqual([0]);
+    document.body.innerHTML = "";
+  });
+
   it("follows the host while it's attached when they go the same way", () => {
     const { anchor, element, animate, at } = pills();
     drop(anchor, element, "split", 0, 500, at, { x: -250, y: 0, duration: 300 });
     expect(delays()).toEqual([0]);
     expect(animate).toHaveBeenCalledWith([{ translate: "-250px 0px" }, { translate: "0px 0px" }], expect.objectContaining({ duration: 300 }));
     document.body.innerHTML = "";
+  });
+});
+
+describe("how long until a host stops changing size", () => {
+  const running = (props: Partial<Animation> & { transitionProperty?: string }, end: number, now: number) =>
+    ({ playState: "running", currentTime: now, effect: { getComputedTiming: () => ({ endTime: end }) }, ...props }) as unknown as Animation;
+
+  it("counts its morph and its labels folding, not what doesn't change its size", () => {
+    const root = document.createElement("div");
+    const animations = [
+      running({ transitionProperty: "grid-template-columns" }, 750, 300),
+      running({ transitionProperty: "opacity" }, 2000, 0),
+      running({ id: "mp-satellite-shift" }, 1500, 0),
+      running({ transitionProperty: "padding-right" }, 750, 100),
+    ];
+    Object.assign(root, { getAnimations: () => animations });
+    expect(settlesIn(root)).toBe(650);
+    animations.push(running({ id: "mp-morph" }, 1200, 200));
+    expect(settlesIn(root)).toBe(1000);
+  });
+
+  it("is 0 when nothing resizes it, or what does has finished", () => {
+    const root = document.createElement("div");
+    Object.assign(root, { getAnimations: () => [running({ transitionProperty: "width", playState: "finished" }, 750, 750)] });
+    expect(settlesIn(root)).toBe(0);
   });
 });

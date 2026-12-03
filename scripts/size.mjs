@@ -146,8 +146,10 @@ const PROBES = [
     // then 34 kB: 32.41 kB with the round 2 polish (the wheel's track for a finger, droplets waiting for a host
     // sliding against their way out, the trip's open host measured once per placement, the quick
     // start's above); 33.63 kB with #159-#161 merged (the fold as an electron comes out, the actions in
-    // and out of the pill with the goo, the orbitals following their electron)
-    budget: 34 * KB,
+    // and out of the pill with the goo, the orbitals following their electron),
+    // then 34.75 kB for one order of moves (QA round 2, PR 1): 34.05 kB with the satellites waiting for
+    // the host to settle before they come out of it, from its planned edge
+    budget: 34.75 * KB,
   },
 ];
 const STYLESHEETS = [
