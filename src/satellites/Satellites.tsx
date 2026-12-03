@@ -937,6 +937,9 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
           ? from.top + from.height / 2 - height / 2
           : placement.startsWith("bottom") ? from.top + from.height - height : from.top;
         place(atomElement, left, top, height, byBottom);
+        // Where they are as they close: turned, they slide to their spot from there. From the column's
+        // height, they went back up to its top once a circle, and slid down again (A39)
+        atomPlaced.current = { left, top, width, height };
       }
       // With a wheel, short of room: their row cut short to what shows (set after a render only, like turning)
       if (animate && atomOut && actionsBox.current) {

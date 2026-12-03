@@ -1356,6 +1356,42 @@ describe("the page's actions turning across", () => {
     expect(actions().dataset.orientation).toBe("vertical");
   });
 
+  it("turned, slide to their spot from the circle they closed to, at the host's level (A39)", () => {
+    // A 300 px host at the bottom of a 1200 × 800 screen; the actions a 72 × 128 column beside it, or a
+    // 128 × 72 row, or a 72 px circle
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.satellite === "actions") return this.dataset.presence === "rest" || this.dataset.orientation === "vertical" ? 72 : 128;
+      return this.dataset.mp === "pill" ? 300 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.satellite === "actions") return this.dataset.presence !== "rest" && this.dataset.orientation === "vertical" ? 128 : 72;
+      return this.dataset.mp === "pill" ? 72 : 0;
+    });
+    vi.stubGlobal("innerWidth", 1200);
+    vi.stubGlobal("innerHeight", 800);
+    const animate = vi.fn((..._args: unknown[]) => ({ id: "", cancel() {}, finished: Promise.resolve(), playState: "finished" }));
+    Object.defineProperty(HTMLElement.prototype, "animate", { value: animate, configurable: true, writable: true });
+    try {
+      const actions = () => document.querySelector<HTMLElement>('[data-satellite="actions"]')!;
+      const { rerender } = render(<App actionsOrientation="vertical" />);
+      act(() => pill().setActions([{ icon: <span>✎</span>, label: "Write" }, { icon: <span>✓</span>, label: "Done" }]));
+      advance(1000);
+      animate.mockClear();
+      rerender(<App actionsOrientation="horizontal" />);
+      advance(FADE + CHANGE + 20);
+      advance(CHANGE + 20);
+      const slides = animate.mock.contexts.flatMap((context, index) => {
+        const [frames, options] = animate.mock.calls[index] as [Keyframe[], KeyframeAnimationOptions];
+        return context === actions() && options?.id === "mp-satellite-shift" && typeof frames[0]?.translate === "string" ? [frames[0].translate] : [];
+      });
+      // Along the host's edge only: they used to go back up to the column's top (56 px), then down again
+      expect(slides.length).toBeGreaterThan(0);
+      for (const translate of slides) expect(Math.abs(Number.parseFloat(String(translate).split(" ")[1] ?? "0"))).toBeLessThan(1);
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+    }
+  });
+
   it("settles instead of turning back and forth when the turned pill measures oddly (its size animating)", () => {
     // A 390 px phone: the host 290 px wide (240 folded), the actions 128 × 72 along it; turned, their pill
     // measures 200 × 128 while its size animates. Laid out on that, they'd turn back and forth forever
