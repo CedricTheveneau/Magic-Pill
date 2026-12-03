@@ -41,6 +41,8 @@ export interface SatelliteHost {
   pathname?: string;
   /** A notification has the pill, or it's on its way to or from one (the electrons tuck in, unless kept out) */
   notifying: boolean;
+  /** Its panel is open (or opening): the satellites go beside the panel, or into the pill when they'd cut it short */
+  panel?: boolean;
   linkComponent?: LinkComponent;
   variant?: PillVariant;
   theme?: PillTheme;
