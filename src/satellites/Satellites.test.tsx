@@ -373,6 +373,42 @@ describe("the satellites' electrons", () => {
     }
   });
 
+  it("going to the other side with another list, go into the host at the size they had (B14)", async () => {
+    // As above: a 300 px host on a 1200 px screen, 56 px an action, 16 px of padding
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.satellite === "actions") return this.dataset.presence === "rest" ? 72 : 16 + 56 * this.querySelectorAll('[data-mp="action"]:not([data-action-leaving])').length;
+      if (this.dataset.satellite) return 72;
+      return this.dataset.mp === "pill" ? 300 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.mp === "pill" ? 72 : 0;
+    });
+    vi.stubGlobal("innerWidth", 1200);
+    vi.stubGlobal("innerHeight", 800);
+    const animate = vi.fn((..._args: unknown[]) => ({ id: "", cancel() {}, finished: Promise.resolve(), playState: "finished" }));
+    Object.defineProperty(HTMLElement.prototype, "animate", { value: animate, configurable: true, writable: true });
+    const action = (label: string) => ({ icon: <span>•</span>, label });
+    try {
+      const { rerender } = render(<App actionsSide="start" />);
+      act(() => pill().setActions([action("Write"), action("Done")]));
+      for (let step = 0; step < 10; step++) await act(async () => void vi.advanceTimersByTime(100));
+      const actions = document.querySelector<HTMLElement>('[data-satellite="actions"]')!;
+      animate.mockClear();
+      act(() => {
+        pill().setActions([action("Write"), action("Done"), action("New"), action("Search")]);
+        rerender(<App actionsSide="end" />);
+      });
+      await act(async () => void vi.advanceTimersByTime(10));
+      // Held at two actions' size (they took four's at once, where they were, over the host)
+      const held = animate.mock.contexts.flatMap((context, index) =>
+        context === actions && (animate.mock.calls[index][1] as KeyframeAnimationOptions)?.id === "mp-satellite-hold" ? [animate.mock.calls[index][0] as Keyframe[]] : [],
+      );
+      expect(held).toContainEqual([expect.objectContaining({ width: "128px" }), expect.objectContaining({ width: "128px" })]);
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+    }
+  });
+
   it("shrinks the actions' pill to a shorter list over the ones leaving, then lets them go", async () => {
     const fades: { cancel: () => void }[] = [];
     const animate = vi.fn(() => {

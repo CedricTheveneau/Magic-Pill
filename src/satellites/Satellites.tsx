@@ -36,6 +36,8 @@ import type { SatelliteHost } from "./types";
 // One level under the host: an electron (or the page's actions) comes out from behind it and goes
 // back in behind it, its face never drawn over the pill (their orbitals are one level lower still)
 const ELECTRON_STYLE = { position: "fixed", zIndex: "calc(var(--mp-z-index, 50) - 1)", margin: 0 } as CSSProperties;
+/** The page's actions held at the size they had while they go into the host (another list laid out already) */
+const HOLD_SIZE = "mp-satellite-hold";
 /** The room the satellites take beside a horizontal host, as planned (`--_mp-shift-x` applies it, maybe later) */
 const PLANNED_ROOM = "--_mp-room-x";
 /** The page's actions' entry among the satellites' presences */
@@ -900,7 +902,18 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       } else if (animate && atomOut && was === "compact" && (!settled || moved) && !reduced && !rejoining.current.has(ACTIONS) && !spotHold) {
         // Changing sides: back into the host, then out again on its new side (turned if they turn too)
         const turnTo = layout.actionsAcross;
+        // In at the size they had: another list that sends them to the other side is laid out already.
+        // They took its size at once, where they were (over the host, at 700 px), then went in (B14)
+        const old = atomPlaced.current;
+        const hold =
+          old && !reduced && typeof atomElement.animate === "function"
+            ? atomElement.animate(
+                [0, 1].map(() => ({ width: `${old.width}px`, height: `${old.height}px`, minWidth: "0px", maxWidth: "none", minHeight: "0px", maxHeight: "none" })),
+                { id: HOLD_SIZE, duration: 60_000, fill: "forwards" },
+              )
+            : undefined;
         rejoin(ACTIONS, atomElement, () => {
+          hold?.cancel();
           presences.current.set(ACTIONS, "hidden");
           spots.current.delete(ACTIONS);
           setActionsAcross(turnTo);
