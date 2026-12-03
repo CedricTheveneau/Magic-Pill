@@ -16,7 +16,7 @@ import {
 
 import Pill from "../Pill/Pill";
 import { atEdgeOf, atPoint, DROPLET, playNecks, playOrbit, SPLIT, type Inside } from "../Pill/goo";
-import { cancel, MORPH, MOVE } from "../Pill/morph";
+import { cancel, holdOpening, MORPH, MOVE, replayOpening } from "../Pill/morph";
 import { PillProgress } from "../Pill/PillProgress";
 import type { PillPlacement, PillPresence } from "../Pill/types";
 import { findActiveIndex } from "../PillNavbar/matchPath";
@@ -442,6 +442,8 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
   const [inPanel, setInPanel] = useState(false);
   if (inPanel && !host.panel) setInPanel(false);
   const panelTucked = inPanel && host.panel;
+  // The panel's opening, held while they go in (A36)
+  const panelHeld = useRef(false);
   // Switched out of the pill, waiting for the ones in it to fold away
   const comingOut = detached && !!actions && !tucked && !panelTucked && (waits || handoff === "out");
   const actionsPresence: PillPresence =
@@ -841,7 +843,11 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         // An open panel takes the room they free at once (its max size): it grows into it as the group
         // re-centres (it jumped wider, half off the screen, then slid back)
         const after = root.offsetWidth;
-        if (moving && host.panel && Math.abs(after - before) > 0.5) {
+        if (panelHeld.current) {
+          // Opening, held while they went in: it opens now, in one motion, to the room they freed
+          panelHeld.current = false;
+          replayOpening(root);
+        } else if (moving && host.panel && Math.abs(after - before) > 0.5) {
           root.animate([{ inlineSize: `${before}px` }, { inlineSize: `${after}px` }], { id: SHIFT, duration: timings.change, easing: "ease-in-out" });
         }
       }
@@ -1153,6 +1159,22 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
     );
     if (passing.size > 1) playNecks([...passing], timings.change);
 
+    // Going in for a panel opening with no room for them beside it: the panel waits, held at its start,
+    // until they're in, and opens then to its full length in one motion (above, as the room goes). It
+    // opened part way as they went in, then again once they were in: two motions, one over the other
+    if (animate && moving && panelTucked && !panelHeld.current && entries.some((entry) => presences.current.get(entry.electron.id) === "compact")) {
+      if (holdOpening(root)) {
+        panelHeld.current = true;
+        // (in case no room is given back: it opens then anyway)
+        const { fade, exit } = durations(root);
+        setTimeout(() => {
+          if (!panelHeld.current) return;
+          panelHeld.current = false;
+          replayOpening(root);
+        }, fade + exit + 200);
+      }
+    }
+    if (!host.panel) panelHeld.current = false;
     // Holding: the next pass, once it's back in, takes the others' changes
     if (animate && !holding) {
       for (const entry of entries) {

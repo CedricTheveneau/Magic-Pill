@@ -2,7 +2,7 @@ import { createElement, useRef } from "react";
 import { render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ExitWatch, captureSwap, planExit, planMorph, planSwap, useSizeMorph, type PanelBox, type Size } from "./morph";
+import { ExitWatch, captureSwap, holdOpening, planExit, planMorph, planSwap, replayOpening, useSizeMorph, type PanelBox, type Size } from "./morph";
 import type { PillPresence } from "./types";
 
 const TIMINGS = { fade: 150, change: 250 };
@@ -444,6 +444,56 @@ describe("useSizeMorph", () => {
     rerender(createElement(Probe, { presence: "compact" }));
 
     // Assert
+    expect(animate).not.toHaveBeenCalled();
+  });
+});
+
+describe("holdOpening and replayOpening (A36)", () => {
+  /** A pill whose panel's opening is running, as useSizeMorph starts it */
+  function opening() {
+    const pill = document.createElement("div");
+    const morph = { id: "mp-morph", playState: "running", currentTime: 16 as number | null, pause: vi.fn(), cancel: vi.fn() };
+    morph.pause.mockImplementation(() => void (morph.playState = "paused"));
+    morph.cancel.mockImplementation(() => void (morph.playState = "idle"));
+    const other = { id: "mp-satellite-shift", playState: "running", currentTime: 16, pause: vi.fn(), cancel: vi.fn() };
+    const animate = vi.fn();
+    Object.assign(pill, {
+      getAnimations: () => [morph, other].filter((animation) => animation.playState !== "idle"),
+      animate,
+    });
+    return { pill, morph, other, animate };
+  }
+
+  it("holds the pill's opening at its start, and nothing else", () => {
+    const { pill, morph, other } = opening();
+    expect(holdOpening(pill)).toBe(true);
+    expect(morph.pause).toHaveBeenCalled();
+    expect(morph.currentTime).toBe(0);
+    expect(other.pause).not.toHaveBeenCalled();
+  });
+
+  it("plays it again from where it's held to the size it has now, in one motion", () => {
+    const { pill, morph, animate } = opening();
+    holdOpening(pill);
+    // Held as a 184 × 72 pill; with the room freed, its panel opens to 382 × 237
+    let size = { width: 184, height: 72 };
+    Object.defineProperty(pill, "offsetWidth", { get: () => size.width });
+    Object.defineProperty(pill, "offsetHeight", { get: () => size.height });
+    morph.cancel.mockImplementation(() => {
+      morph.playState = "idle";
+      size = { width: 382, height: 237 };
+    });
+    expect(replayOpening(pill)).toBe(true);
+    expect(morph.cancel).toHaveBeenCalled();
+    const [frames, options] = animate.mock.calls[0] as [Keyframe[], KeyframeAnimationOptions];
+    expect(frames[0]).toMatchObject({ width: "184px", height: "72px" });
+    expect(frames[frames.length - 1]).toMatchObject({ width: "382px", height: "237px" });
+    expect(options).toMatchObject({ id: "mp-morph" });
+  });
+
+  it("does nothing when nothing was held", () => {
+    const { pill, animate } = opening();
+    expect(replayOpening(pill)).toBe(false);
     expect(animate).not.toHaveBeenCalled();
   });
 });
