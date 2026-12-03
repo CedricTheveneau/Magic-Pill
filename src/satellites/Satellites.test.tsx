@@ -1223,6 +1223,54 @@ describe("the page's actions", () => {
     }
   });
 
+  it("in the pill, resize their row for another list, over the ones leaving (B13)", () => {
+    const four: PillActionItem[] = [...write, { icon: <span>+</span>, label: "New" }, { icon: <span>⌕</span>, label: "Search" }];
+    const animate = vi.fn((..._args: unknown[]) => ({ id: "", cancel() {}, finished: Promise.resolve(), playState: "finished" }));
+    Object.defineProperty(HTMLElement.prototype, "animate", { value: animate, configurable: true, writable: true });
+    // A row as long as the actions in it (the ones leaving are out of it)
+    const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetWidth")!;
+    Object.defineProperty(HTMLElement.prototype, "offsetWidth", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.dataset.mp === "actions" ? this.querySelectorAll(":scope > :not([data-action-leaving])").length * 50 : 0;
+      },
+    });
+    try {
+      const { rerender } = render(
+        <>
+          <App actionsStyle="inside" />
+          <Inbox />
+        </>,
+      );
+      advance(1000);
+      const resizes = () =>
+        animate.mock.contexts.flatMap((context, index) =>
+          context === inside() && (animate.mock.calls[index][1] as KeyframeAnimationOptions)?.duration === CHANGE ? [animate.mock.calls[index][0]] : [],
+        );
+      animate.mockClear();
+      rerender(
+        <>
+          <App actionsStyle="inside" />
+          <Inbox items={four} />
+        </>,
+      );
+      expect(resizes()).toContainEqual([expect.objectContaining({ width: "100px" }), expect.objectContaining({ width: "200px" })]);
+      animate.mockClear();
+      rerender(
+        <>
+          <App actionsStyle="inside" />
+          <Inbox />
+        </>,
+      );
+      expect(resizes()).toContainEqual([expect.objectContaining({ width: "200px" }), expect.objectContaining({ width: "100px" })]);
+      // The two leaving stay in the row, out of it, while it shrinks over them
+      expect(inside()!.querySelectorAll("[data-action-leaving]")).toHaveLength(2);
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+      Object.defineProperty(HTMLElement.prototype, "offsetWidth", width);
+    }
+  });
+
   it("in the pill, fold away before they go when there are none", async () => {
     const fold = watchFold();
     try {

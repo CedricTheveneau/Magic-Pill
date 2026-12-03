@@ -159,7 +159,8 @@ export function ActionList({
 }): ReactNode {
   const track = useRef<HTMLDivElement | null>(null);
   useActionsWheel(track);
-  const gone = useGoneActions(items, track, wheel === undefined && !inside);
+  const gone = useGoneActions(items, track, wheel === undefined);
+  useInsideResize(items, track, !!inside && wheel === undefined && !leaving);
   const draw = (item: PillActionItem, spot?: Spot) => {
     const key = keyOf(item);
     // Gone from the list: where it was, out of the row (the pill's size is the new list's), out of reach
@@ -192,7 +193,13 @@ export function ActionList({
       data-inside={inside ? "" : undefined}
       data-leaving={leaving ? "" : undefined}
       data-wheel={wheel !== undefined ? "" : undefined}
-      style={wheel !== undefined ? ({ "--_mp-wheel-length": `${wheel}px` } as CSSProperties) : undefined}
+      style={
+        {
+          ...(wheel !== undefined ? { "--_mp-wheel-length": `${wheel}px` } : {}),
+          // In the pill: the ones leaving are placed in the row, which clips them as it shrinks (B13)
+          ...(inside ? { position: "relative" } : {}),
+        } as CSSProperties
+      }
     >
       {items.map((item) => draw(item))}
       {gone.map(({ item, spot }) => draw(item, spot))}
@@ -201,6 +208,41 @@ export function ActionList({
 }
 
 const keyOf = (item: PillActionItem) => item.id ?? item.label;
+
+/**
+ * In the pill itself, another list (two actions, then four): their row resizes from one list's length
+ * to the other, the pill following it at each frame (and the satellites the pill, over the same
+ * time), and a shorter list shrinks over the ones leaving (useGoneActions). It changed in one frame
+ * (B13). Not while they open or fold away (playInside), nor cut short by a wheel (its row scrolls).
+ */
+function useInsideResize(items: readonly PillActionItem[], track: { current: HTMLElement | null }, resizes: boolean) {
+  const length = useRef<number | undefined>(undefined);
+  useIsomorphicLayoutEffect(() => {
+    const row = track.current;
+    if (!row) return;
+    const vertical = getComputedStyle(row).flexDirection.startsWith("column");
+    const now = vertical ? row.offsetHeight : row.offsetWidth;
+    const before = length.current;
+    length.current = now;
+    if (!resizes || before === undefined || Math.abs(before - now) < 0.5) return;
+    const pill = row.closest<HTMLElement>('[data-mp="pill"]');
+    if (!pill || typeof row.animate !== "function" || prefersReducedMotion()) return;
+    // (opening or folding away: their own motion has the row's length)
+    if ((row.getAnimations?.() ?? []).some((animation) => animation.id === INSIDE)) return;
+    const { change } = readMorphTimings(pill);
+    if (change <= 0) return;
+    const size = vertical ? "height" : "width";
+    const bounds = vertical ? { minHeight: "0px", maxHeight: "none" } : { minWidth: "0px", maxWidth: "none" };
+    row.style.overflow = "clip";
+    const resize = row.animate([{ ...bounds, [size]: `${before}px` }, { ...bounds, [size]: `${now}px` }], {
+      id: INSIDE,
+      duration: change,
+      easing: "ease-in-out",
+    });
+    const done = () => row.style.removeProperty("overflow");
+    resize.finished.then(done, done);
+  }, [items]);
+}
 
 /** Where an action is drawn in its pill (from the pill's padding edge, as an absolute box is placed) */
 interface Spot {
