@@ -323,9 +323,11 @@ describe("the satellites' electrons", () => {
       expect(actions.dataset.presence).toBe("compact");
       const own = animate.mock.contexts.flatMap((context, index) => (context === actions ? [animate.mock.calls[index][0] as Keyframe[]] : []));
       expect(own.some((frames) => frames[0]?.width === "128px" && frames[1]?.width === "240px")).toBe(true);
-      // Its edge facing the host travels as the host does: from where it was
+      // Its edge facing the host travels as the host does: from where it was. From the first frame,
+      // it's placed by that edge at the size it starts from (placed at 240 px while drawn at 128 px,
+      // it sat 112 px off for a frame: a flicker)
       const slide = own.find((frames) => typeof frames[0]?.translate === "string");
-      const after = Number.parseFloat(actions.style.left) + 240;
+      const after = Number.parseFloat(actions.style.left) + 128;
       expect(Number.parseFloat(String(slide?.[0].translate))).toBeCloseTo(before - after, 0);
       for (let step = 0; step < 10; step++) await act(async () => void vi.advanceTimersByTime(100));
       expect(actions.dataset.presence).toBe("compact");

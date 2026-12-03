@@ -755,8 +755,11 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         const from = { left: Number.parseFloat(atomElement.style.left), top: Number.parseFloat(atomElement.style.top) };
         // And across it by the screen's edge, where the pill is: a column next to a bottom pill grows up
         // from its level as actions come, instead of jumping up and growing down
-        const left = vertical ? (placement === "right" ? box.left + box.width - width : box.left) : before ? box.left + box.width - width : box.left;
-        const top = vertical ? (before ? box.top + box.height - height : box.top) : placement.startsWith("bottom") ? box.top + box.height - height : box.top;
+        const placedAt = (width: number, height: number) => ({
+          left: vertical ? (placement === "right" ? box.left + box.width - width : box.left) : before ? box.left + box.width - width : box.left,
+          top: vertical ? (before ? box.top + box.height - height : box.top) : placement.startsWith("bottom") ? box.top + box.height - height : box.top,
+        });
+        const { left, top } = placedAt(width, height);
         atomElement.style.left = `${left}px`;
         atomElement.style.top = `${top}px`;
         spots.current.set(ACTIONS, spotOf(box));
@@ -821,6 +824,11 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
               ],
               { id: SHIFT, duration: timings.change, easing: "ease-in-out" },
             );
+            // From the first frame at the size they start from, by that edge: placed at their new size,
+            // they sat by the other edge for a frame, until the next pass (a flicker, A24)
+            const start = placedAt(placedLast.width, placedLast.height);
+            atomElement.style.left = `${start.left}px`;
+            atomElement.style.top = `${start.top}px`;
           }
           // Resized, their edge facing the host is what travels (with the host): as their size animates,
           // each pass places them by that edge, at the size they have then
