@@ -912,7 +912,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         // They took its size at once, where they were (over the host, at 700 px), then went in (B14)
         const old = atomPlaced.current;
         const hold =
-          old && !reduced && typeof atomElement.animate === "function"
+          old && typeof atomElement.animate === "function"
             ? atomElement.animate(
                 [0, 1].map(() => ({ width: `${old.width}px`, height: `${old.height}px`, minWidth: "0px", maxWidth: "none", minHeight: "0px", maxHeight: "none" })),
                 { id: HOLD_SIZE, duration: 60_000, fill: "forwards" },
