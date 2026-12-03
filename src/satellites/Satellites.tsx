@@ -158,7 +158,12 @@ export function drop(
   return stop;
 }
 
-/** What changes a pill's size as it animates: its morph, or its navbar's labels folding or opening. */
+/** The page's actions folding away in the pill or opening in it (Actions.tsx) */
+const INSIDE_ACTIONS = "mp-inside-actions";
+/** Longer than this, an animation holds a size rather than moving to one (Actions.tsx holds for a minute) */
+const HOLD = 10_000;
+
+/** What changes a pill's size as it animates: its morph, its navbar's labels, its actions folding or opening. */
 const SIZING = /^(grid-template-columns|width|height|inline-size|block-size|max-width|max-inline-size|padding|margin)/;
 
 /**
@@ -169,9 +174,10 @@ export function settlesIn(root: HTMLElement): number {
   let left = 0;
   for (const animation of root.getAnimations?.({ subtree: true }) ?? []) {
     const property = (animation as Animation & { transitionProperty?: string }).transitionProperty;
-    if (animation.id !== MORPH && !(property && SIZING.test(property))) continue;
+    if (animation.id !== MORPH && animation.id !== INSIDE_ACTIONS && !(property && SIZING.test(property))) continue;
     if (animation.playState !== "running") continue;
     const end = animation.effect?.getComputedTiming().endTime;
+    if (typeof end === "number" && end > HOLD) continue;
     const now = Number(animation.currentTime ?? 0);
     if (typeof end === "number" && Number.isFinite(end)) left = Math.max(left, end - now);
   }
@@ -411,6 +417,8 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
   const [inPanel, setInPanel] = useState(false);
   if (inPanel && !host.panel) setInPanel(false);
   const panelTucked = inPanel && host.panel;
+  // Switched out of the pill, waiting for the ones in it to fold away
+  const comingOut = detached && !!actions && !tucked && !panelTucked && (waits || handoff === "out");
   const actionsPresence: PillPresence =
     detached && actions && !tucked && !panelTucked && !waits && handoff !== "out" ? (turnPhase.current ? "rest" : "compact") : "hidden";
   // Going into the pill (actionsStyle "inside" now): their own pill, if it's out, stays until it's in
@@ -465,6 +473,8 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
   const labelOpened = useRef<"open" | number | undefined>(undefined);
   // Until when (performance.now()) the host and the others wait for satellites going back into it
   const joinUntil = useRef(0);
+  // Until when none changes side or row (the actions opening in the pill they went into)
+  const spotsUntil = useRef(0);
   // The host as it will be open at its new placement, on a trip through the circle (openHost)
   const tripHost = useRef<{ inputs: string; value: ReturnType<typeof openHost> } | null>(null);
 
@@ -523,7 +533,9 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       vertical,
       rtl: style.direction === "rtl",
       electrons: sized(out),
-      actions: actionsInput(!!atomOut),
+      // (and while they wait to come out of the pill, folding away in it first: the group moves to where it
+      // will be with them once, the electrons with it; it gathered without them, then spread again)
+      actions: actionsInput(!!atomOut || comingOut),
       nearest: host.nearestToPill,
       side: host.electronSide,
       line: host.electronLine,
@@ -659,8 +671,9 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       return Math.round(outer ? hostCross + hostThick - (start + thick) : start - hostCross);
     };
     const spotOf = (box: Box) => `${alongOf(box) < hostAlong ? "before" : "after"} ${rowOf(box)}`;
-    // Where the host is going (its spot and the shift it has now, not where an animation has it):
-    // what one going back into it heads for, while the group gathers again without it
+    // Where the host is going (its spot and the shift it has now, not where an animation has it).
+    // One going back into it heads for it as it's drawn: it waits for them where it is (joinUntil), and
+    // its layout may already hold what it's about to show (the actions switched into it)
     const hostAt = (): Box => ({
       left: root.offsetLeft + (vertical ? 0 : applied.current.shift),
       top: root.offsetTop + (vertical ? applied.current.shift : 0),
@@ -676,29 +689,12 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       vertical
         ? atPoint(root.offsetLeft + root.offsetWidth / 2, hostAlong)
         : atPoint(hostAlong, root.offsetTop + root.offsetHeight / 2);
-    // One that changes side or row (or actions that turn) goes back into the host first: meanwhile,
-    // the host and the others stay where they are; then the host moves as it comes out at its new spot
-    const changing = (id: string, box: Box | undefined) =>
-      !!box && presences.current.get(id) === "compact" && spots.current.has(id) && spots.current.get(id) !== spotOf(box);
-    const turning = !!atomElement && !!atomOut && layout.actionsAcross !== across.current && presences.current.get(ACTIONS) === "compact";
-    const startsRejoin =
-      animate &&
-      !reduced &&
-      (out.some(({ electron }) => !rejoining.current.has(electron.id) && changing(electron.id, boxes[electron.id])) ||
-        (!!atomOut && !rejoining.current.has(ACTIONS) && (turning || changing(ACTIONS, boxes.actions))));
-    const holding = startsRejoin || rejoining.current.size > 0;
-
-    // The host moves to keep the group where its placement says, and leaves the satellites their room
-    // From the shift it had to the new one, even onto the other axis (a sidebar now): a placement's
-    // move through the circle was measured with the old one still there, so it goes on from it
-    const previous = applied.current;
-    // At a new placement, the first pass that moves it is one that animates (a pass following a
-    // resize, at once, may come first: the host would jump there)
     // Going back into the host (tucked in on their page, ended, the actions hidden): the host and the
     // others wait where they are until they're in, and move then. The mirror of coming out (the host
     // settles first, then they come out): the host used to open its label and slide at once, over
-    // them, and they shrank behind it
-    if (animate && !reduced && !tucked && !holding) {
+    // them, and they shrank behind it. The others don't start changing side or row meanwhile: they'd do it
+    // twice (once for the host as it is, once for it with them in)
+    if (animate && !reduced && !tucked && rejoining.current.size === 0) {
       const joining = entries
         .filter(
           (entry) =>
@@ -709,17 +705,50 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         .map((entry) => elements.current.get(entry.electron.id));
       const actionsWere = presences.current.get(ACTIONS);
       if (!atomOut && (actionsWere === "compact" || actionsWere === "rest")) joining.push(atomElement ?? undefined);
-      const lasts = joining.filter((element): element is HTMLElement => !!element).map((element) => {
+      const going = joining.filter((element): element is HTMLElement => !!element);
+      const lasts = going.map((element) => {
         const { fade, exit } = durations(element);
         return fade + exit;
       });
-      const until = performance.now() + Math.max(0, ...lasts);
+      const now = performance.now();
+      const until = now + Math.max(0, ...lasts);
       if (lasts.length && until > joinUntil.current) {
         joinUntil.current = until;
-        setTimeout(() => arrange.current(true), until - performance.now() + 20);
+        setTimeout(() => arrange.current(true), until - now + 20);
+      }
+      // Switched into the pill: none changes side or row until they've opened in it too (Actions.tsx,
+      // a frame later). Planned from the pill without them, an electron went to a new spot, then back
+      // as the pill grew. The pill and the others still move with it meanwhile
+      if (atomElement && going.includes(atomElement) && host.actionsStyle === "inside" && goingIn.current) {
+        const inPill = durations(root);
+        const settled = until + inPill.fade + inPill.change + 50;
+        if (settled > spotsUntil.current) {
+          spotsUntil.current = settled;
+          setTimeout(() => arrange.current(true), settled - now + 20);
+        }
       }
     }
     const joinHold = performance.now() < joinUntil.current;
+    const spotHold = joinHold || performance.now() < spotsUntil.current;
+    // One that changes side or row (or actions that turn) goes back into the host first: meanwhile,
+    // the host and the others stay where they are; then the host moves as it comes out at its new spot
+    const changing = (id: string, box: Box | undefined) =>
+      !!box && presences.current.get(id) === "compact" && spots.current.has(id) && spots.current.get(id) !== spotOf(box);
+    const turning = !!atomElement && !!atomOut && layout.actionsAcross !== across.current && presences.current.get(ACTIONS) === "compact";
+    const startsRejoin =
+      animate &&
+      !reduced &&
+      !spotHold &&
+      (out.some(({ electron }) => !rejoining.current.has(electron.id) && changing(electron.id, boxes[electron.id])) ||
+        (!!atomOut && !rejoining.current.has(ACTIONS) && (turning || changing(ACTIONS, boxes.actions))));
+    const holding = startsRejoin || rejoining.current.size > 0;
+
+    // The host moves to keep the group where its placement says, and leaves the satellites their room
+    // From the shift it had to the new one, even onto the other axis (a sidebar now): a placement's
+    // move through the circle was measured with the old one still there, so it goes on from it
+    const previous = applied.current;
+    // At a new placement, the first pass that moves it is one that animates (a pass following a
+    // resize, at once, may come first: the host would jump there)
     const settling = holding || joinHold || (!animate && previous.placement !== undefined && previous.placement !== placement);
     const vector = (shift: number, onSide: boolean) => (onSide ? { x: 0, y: shift } : { x: shift, y: 0 });
     const was = vector(previous.shift, previous.vertical);
@@ -731,11 +760,25 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
     if (!settling && (Math.abs(was.x - now.x) > 0.5 || Math.abs(was.y - now.y) > 0.5)) {
       if (trip.shift) root.style.setProperty("translate", `${now.x}px ${now.y}px`);
       else root.style.removeProperty("translate");
-      if (moving) {
-        slide = { x: was.x - now.x, y: was.y - now.y, duration: timings.change };
+      if (moving && comingOut) {
+        // Its actions folding away in it as they come out of it (Actions.tsx): it slides in step with
+        // that fold (still while their content fades, then as they shrink, one curve), so its far edge
+        // stays where it is. Sliding at once while still long, it ran over an electron beside it
+        const { fade, change } = durations(root);
+        const from = `${was.x - now.x}px ${was.y - now.y}px`;
+        slide = { x: was.x - now.x, y: was.y - now.y, duration: fade + change };
+        root.animate([{ translate: from }, { translate: from, offset: fade / (fade + change || 1) }, { translate: "0px 0px" }], {
+          id: SHIFT,
+          duration: fade + change,
+          easing: "ease-in-out",
+          composite: "add",
+        });
+      } else if (moving) {
+        // Over the time it resizes, if it's resizing (a panel opening)
+        slide = { x: was.x - now.x, y: was.y - now.y, duration: glide };
         root.animate([{ translate: `${was.x - now.x}px ${was.y - now.y}px` }, { translate: "0px 0px" }], {
           id: SHIFT,
-          duration: timings.change,
+          duration: glide,
           easing: "ease-in-out",
           composite: "add",
         });
@@ -804,7 +847,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       const moved = !!box && spots.current.has(ACTIONS) && spots.current.get(ACTIONS) !== spotOf(box);
       // Before or after the host (a spot is its side, then its row)
       const sideChanged = moved && spots.current.get(ACTIONS)!.split(" ")[0] !== spotOf(box!).split(" ")[0];
-      if (animate && atomOut && was === "compact" && !settled && !sideChanged && !reduced && !rejoining.current.has(ACTIONS)) {
+      if (animate && atomOut && was === "compact" && !settled && !sideChanged && !reduced && !rejoining.current.has(ACTIONS) && !spotHold) {
         // Turning on the same side: to a circle at the pill's level, the host and the others holding
         // meanwhile; turned once it's a circle, then placed (it slides there) and opened, below
         const turnTo = layout.actionsAcross;
@@ -829,7 +872,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
           setActionsAcross(turnTo);
           refresh();
         }, fade + change + 20);
-      } else if (animate && atomOut && was === "compact" && (!settled || moved) && !reduced && !rejoining.current.has(ACTIONS)) {
+      } else if (animate && atomOut && was === "compact" && (!settled || moved) && !reduced && !rejoining.current.has(ACTIONS) && !spotHold) {
         // Changing sides: back into the host, then out again on its new side (turned if they turn too)
         const turnTo = layout.actionsAcross;
         rejoin(ACTIONS, atomElement, () => {
@@ -838,7 +881,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
           setActionsAcross(turnTo);
           refresh();
         });
-      } else if (animate && atomOut && !settled && !rejoining.current.has(ACTIONS)) {
+      } else if (animate && atomOut && !settled && !rejoining.current.has(ACTIONS) && !spotHold) {
         // They turn after a render only, never while following the host as it resizes (no back and forth)
         setActionsAcross(layout.actionsAcross);
       }
@@ -944,12 +987,22 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         }
       } else if (animate && !atomOut && (was === "compact" || was === "rest")) {
         const { fade, exit } = durations(atomElement);
+        // Back into the host at the size they have, shrinking only as the droplet (as an electron goes
+        // in, and as they come out: from their size drawn small). Their size morph to a circle ran
+        // with it from their start edge: their centre went away from the host, and they shrank short of it
+        const { width: heldWidth, height: heldHeight } = atomElement.getBoundingClientRect();
+        const holdSize = () => {
+          if (reduced || typeof atomElement.animate !== "function" || heldWidth <= 0) return;
+          const size = { width: `${heldWidth}px`, height: `${heldHeight}px`, minWidth: "0px", maxWidth: "none" };
+          atomElement.animate([size, size], { id: SPLIT, duration: fade + exit, fill: "forwards" });
+        };
         if (styleChanged && host.actionsStyle === "inside" && goingIn.current) {
           // Switched into the pill: back into it as when they hide, the pill showing them once they're in
           // (handoff.ts). They used to bud into their spot in the pill as it showed them already: twice,
           // and the pill jumped to its new length at once
           setHandoff(host.store, "in");
-          drop(root, atomElement, "join", fade, exit, hostAt);
+          drop(root, atomElement, "join", fade, exit);
+          holdSize();
           setTimeout(() => {
             goingIn.current = false;
             setHandoff(host.store, undefined);
@@ -958,7 +1011,8 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         } else if (tucked) {
           bud(root, atomElement, "join", 0, Math.max(exit, fade + durations(atomElement).change), hostCentre());
         } else {
-          drop(root, atomElement, "join", fade, exit, hostAt);
+          drop(root, atomElement, "join", fade, exit);
+          holdSize();
         }
         spots.current.delete(ACTIONS);
       }
@@ -980,7 +1034,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         return;
       }
       const moved = was === "compact" && spots.current.has(electron.id) && spots.current.get(electron.id) !== spotOf(box);
-      if (animate && moved && !reduced) {
+      if (animate && moved && !reduced && !spotHold) {
         spots.current.set(electron.id, spotOf(box));
         rejoin(electron.id, element, () => {
           splitNext.current.add(electron.id);
@@ -992,7 +1046,8 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       // (a phone turned) leaves one with a new spot where it is: the next one, once it has settled,
       // takes it there through the host
       // (and while others go back into the host: it waits with it, and they move together once they're in)
-      if (holding || joinHold || (moved && !animate)) return;
+      // (one whose spot changes meanwhile waits where it is too: spotHold)
+      if (holding || joinHold || (moved && (!animate || spotHold))) return;
       spots.current.set(electron.id, spotOf(box));
       // From where it was placed, not where an animation (a split, a slide) has it now
       const from = { left: Number.parseFloat(element.style.left), top: Number.parseFloat(element.style.top) };
@@ -1059,7 +1114,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
           // gets there, so it shrank on its own, away from the circle, as if it popped
           bud(root, element, "join", 0, Math.max(exit, fade + change), hostCentre());
         } else {
-          drop(root, element, "join", fade, exit, hostAt);
+          drop(root, element, "join", fade, exit);
         }
       }
       for (const entry of entries) presences.current.set(entry.electron.id, entry.presence);

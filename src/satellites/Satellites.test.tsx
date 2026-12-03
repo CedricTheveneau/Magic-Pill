@@ -1050,6 +1050,37 @@ describe("the page's actions", () => {
     return { finish: async () => act(async () => finish()) };
   }
 
+  it("switched into the pill, go into it at their size, shrinking only as the droplet", () => {
+    // Their size morph to a circle ran with the droplet from their start edge: they shrank short of the pill
+    const animate = vi.fn((..._args: unknown[]) => ({ id: "", cancel() {}, finished: Promise.resolve(), playState: "finished" }));
+    Object.defineProperty(HTMLElement.prototype, "animate", { value: animate, configurable: true, writable: true });
+    try {
+      const { rerender } = render(
+        <>
+          <App />
+          <Inbox />
+        </>,
+      );
+      advance(100);
+      const own = atom()!;
+      vi.spyOn(own, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, width: 240, height: 72, right: 240, bottom: 72, x: 0, y: 0, toJSON: () => ({}) } as DOMRect);
+      animate.mockClear();
+      rerender(
+        <>
+          <App actionsStyle="inside" />
+          <Inbox />
+        </>,
+      );
+      const held = animate.mock.contexts.flatMap((context, index) => (context === own ? [animate.mock.calls[index]] : []));
+      expect(held).toContainEqual([
+        [expect.objectContaining({ width: "240px", height: "72px" }), expect.objectContaining({ width: "240px", height: "72px" })],
+        expect.objectContaining({ duration: FADE + EXIT, fill: "forwards" }),
+      ]);
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+    }
+  });
+
   it("switched into the pill, go back into it in their own pill first: the pill shows them once it's in", () => {
     const { rerender } = render(
       <>
