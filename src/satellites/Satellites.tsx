@@ -27,7 +27,7 @@ import { prefersReducedMotion } from "../utils/timing";
 import { VISUALLY_HIDDEN } from "../utils/visuallyHidden";
 import { planSatellites, type Box, type SatelliteLayout } from "./layout";
 import { setHandoff, useHandoff } from "./handoff";
-import { durations, otherPills, toPixels } from "./measure";
+import { durations, otherPills, SHIFT, toPixels } from "./measure";
 import { Orbitals } from "./Orbitals";
 import { ActionList, useHostActions } from "./Actions";
 import type { SatelliteHost } from "./types";
@@ -36,7 +36,6 @@ import type { SatelliteHost } from "./types";
 // One level under the host: an electron (or the page's actions) comes out from behind it and goes
 // back in behind it, its face never drawn over the pill (their orbitals are one level lower still)
 const ELECTRON_STYLE = { position: "fixed", zIndex: "calc(var(--mp-z-index, 50) - 1)", margin: 0 } as CSSProperties;
-const SHIFT = "mp-satellite-shift";
 /** The room the satellites take beside a horizontal host, as planned (`--_mp-shift-x` applies it, maybe later) */
 const PLANNED_ROOM = "--_mp-room-x";
 /** The page's actions' entry among the satellites' presences */

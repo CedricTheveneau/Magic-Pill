@@ -12,6 +12,7 @@ import { getStore, type PillActionItem } from "../store/store";
 import { useIsomorphicLayoutEffect } from "../utils/react";
 import { prefersReducedMotion } from "../utils/timing";
 import { getHandoff, setHandoff, useHandoff } from "./handoff";
+import { slideInStep } from "./measure";
 import type { SatelliteHost } from "./types";
 
 /**
@@ -367,7 +368,14 @@ export function InsideActions({ host }: { host: SatelliteHost }) {
     line.animate([closed.divider, closed.divider], hold);
     const frame = requestAnimationFrame(() => {
       stopInside(list, line);
-      playInside(list, line, "in");
+      const opening = playInside(list, line, "in");
+      // The group's slide for them, planned a frame ago on the change's curve: on theirs now, so the
+      // host's far edge (and an electron beside it) moves only by what their length doesn't make up (A34)
+      const timing = opening?.effect?.getTiming();
+      if (timing && typeof timing.duration === "number") {
+        const { fade, change } = readMorphTimings(pill);
+        slideInStep(pill, timing.duration, change / (fade + change));
+      }
     });
     return () => {
       cancelAnimationFrame(frame);
