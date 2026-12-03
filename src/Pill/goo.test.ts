@@ -54,6 +54,25 @@ describe("tuckedOffset", () => {
     const long = { left: 112, top: 178, width: 300, height: 72 };
     expect(tuckedOffset(sidebar, long)).toEqual({ x: 96 - 36 - 262, y: 0, scale: 0.24 });
   });
+
+  it("an upright column beside a pill goes into the pill, not level with its own middle (A37)", () => {
+    // The page's actions standing upright to the right of a bottom pill, their middle well above it
+    const pill = { left: 32, top: 756, width: 240, height: 72 };
+    const column = { left: 289, top: 588, width: 72, height: 240 };
+    const { x, y, scale } = tuckedOffset(pill, column, 0.15);
+    const middle = { x: column.left + column.width / 2 + x, y: column.top + column.height / 2 + y };
+    // Its droplet ends inside the pill's height, by its end, instead of 70 px above it
+    expect(middle.y - (column.height * scale) / 2).toBeGreaterThanOrEqual(pill.top);
+    expect(middle.y + (column.height * scale) / 2).toBeLessThanOrEqual(pill.top + pill.height);
+    expect(middle.x + (column.width * scale) / 2).toBeCloseTo(pill.left + pill.width);
+  });
+
+  it("an electron above a pill's end goes into the pill, not past its end", () => {
+    const pill = { left: 32, top: 756, width: 240, height: 72 };
+    const above = { left: 250, top: 668, width: 72, height: 72 };
+    const { x, scale } = tuckedOffset(pill, above, 0.15);
+    expect(above.left + above.width / 2 + x + (above.width * scale) / 2).toBeLessThanOrEqual(pill.left + pill.width);
+  });
 });
 
 describe("dropShadow", () => {
@@ -260,6 +279,17 @@ describe("playOrbit, a droplet", () => {
     const [frames, options] = calls(moving)[0] as [Keyframe[], KeyframeAnimationOptions];
     expect(frames[0]).toEqual({ translate: "-30px", scale: "0.6" });
     expect(options).toMatchObject({ delay: 120, fill: "both" });
+  });
+
+  it("a droplet still waiting, hidden, to come out goes back in hidden, instead of showing where it waited (A33)", () => {
+    const { anchor, moving } = pills();
+    Object.assign(moving, { getAnimations: () => [{ id: "mp-split", playState: "running", cancel() {} }] });
+    moving.style.translate = "-90px 0px";
+    moving.style.scale = "0.15";
+    moving.style.opacity = "0";
+    playOrbit(anchor, [{ element: moving, delay: 0, from: atEdgeOf(anchor, undefined, DROPLET), droplet: true }], "close", { duration: 300 });
+    const [[fade]] = calls(moving).filter(([frames]) => "opacity" in frames[0]);
+    expect(fade.every((frame: Keyframe) => frame.opacity === 0)).toBe(true);
   });
 
   it("starts small at the anchor's edge, seen the whole way, and shows its content once grown", () => {

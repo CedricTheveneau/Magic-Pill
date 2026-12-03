@@ -246,9 +246,23 @@
         inline-size: 15rem;
       }
 
+      /* Its label isn't cut short: the field gives the room (B16: squeezed
+         with it, the live label shrank as it opened, then jumped) */
+      & [data-mp="action"][type="submit"] {
+        flex-shrink: 0;
+      }
+
+      /* Being sent, it can give it all: what it holds goes with it, rather
+         than showing past its edge (it's read-only meanwhile) */
+      &[aria-busy="true"] [data-mp="field"] {
+        overflow: clip;
+      }
+
       /* Short of room (PillForm/room.ts): the button folds its label, still
-         its name; the field keeps room to type in */
-      &[data-tight] [data-mp="action"][type="submit"][data-expanded]:not(:focus-visible) {
+         its name; the field keeps room to type in. Not while it's being sent:
+         its live label ("Adding you…") says what's happening then, and the
+         field, read-only, yields it the room (B16) */
+      &[data-tight]:not([aria-busy="true"]) [data-mp="action"][type="submit"][data-expanded]:not(:focus-visible) {
         & [data-mp="action-body"] {
           padding-inline-end: calc((var(--_mp-action-size) - 1.25rem) / 2);
         }

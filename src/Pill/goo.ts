@@ -103,14 +103,20 @@ export function tuckedOffset(anchor: Box, moving: Box, start = 1): Tucked {
   if (!fits(moving.height, anchor.height)) scale = Math.min(scale, anchor.height / moving.height);
   scale = Math.max(0.1, scale);
   const sideways = Math.abs(dx) / (anchor.width / 2 + moving.width / 2) >= Math.abs(dy) / (anchor.height / 2 + moving.height / 2);
+  // Across, inside the anchor too: an upright column beside a pill has its middle above the pill,
+  // and went in beside it, by an electron, instead of into the pill (A37)
+  const within = (centre: number, start: number, room: number, size: number) =>
+    size >= room ? start + room / 2 : Math.min(Math.max(centre, start + size / 2), start + room - size / 2);
   if (sideways) {
     const sign = Math.sign(dx) || 1;
     const edge = anchorX + (sign * anchor.width) / 2;
-    return { x: edge - (sign * moving.width * scale) / 2 - movingX, y: 0, scale };
+    const y = within(movingY, anchor.top, anchor.height, moving.height * scale) - movingY;
+    return { x: edge - (sign * moving.width * scale) / 2 - movingX, y, scale };
   }
   const sign = Math.sign(dy) || 1;
   const edge = anchorY + (sign * anchor.height) / 2;
-  return { x: 0, y: edge - (sign * moving.height * scale) / 2 - movingY, scale };
+  const x = within(movingX, anchor.left, anchor.width, moving.width * scale) - movingX;
+  return { x, y: edge - (sign * moving.height * scale) / 2 - movingY, scale };
 }
 
 export interface Shadow {
@@ -580,8 +586,11 @@ export function playOrbit(electron: HTMLElement, items: BudItem[], kind: "open" 
     if (!opaque) {
       element.animate(frames.map(({ opacity, offset }) => (offset === undefined ? { opacity } : { opacity, offset })), { ...options, easing: "linear" });
     } else if (kind === "close") {
-      // Seen the whole way, and gone as it gets there (what it went into shows it from then on)
-      element.animate([{ opacity: shown }, { opacity: shown, offset: 0.85 }, { opacity: 0 }], { ...options, easing: "linear" });
+      // Seen the whole way, and gone as it gets there (what it went into shows it from then on). Going
+      // back in while it was on its way out, as seen then: one still waiting, hidden, to come out stays
+      // hidden (it showed, small, wherever it waited, A33)
+      const seen = here ? Math.min(here.opacity, shown) : shown;
+      element.animate([{ opacity: seen }, { opacity: seen, offset: 0.85 }, { opacity: 0 }], { ...options, easing: "linear" });
     }
     if (droplet) {
       // Its content once it's grown to its size; going back, gone before it shrinks, from where it

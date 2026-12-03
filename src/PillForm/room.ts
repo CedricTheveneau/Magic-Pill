@@ -20,6 +20,9 @@ export function useFormRoom(formRef: RefObject<HTMLFormElement | null>) {
       const field = form.querySelector<HTMLElement>('[data-mp="field"]');
       const submit = form.querySelector<HTMLElement>('[data-mp="action"][type="submit"][data-expanded]');
       if (!field || !submit) return form.removeAttribute("data-tight");
+      // Being sent, the button's live label takes the room the field gives (forms.css): decided again
+      // once it's done or refused, as the field takes its room back (B16)
+      if (form.getAttribute("aria-busy") === "true") return;
       const least = LEAST * (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
       // How much longer the pill can get: up to its largest size, or its container's width for one in
       // the page (a pill growing out of a circle isn't short of room)

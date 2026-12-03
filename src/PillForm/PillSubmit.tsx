@@ -48,10 +48,15 @@ function useLabelMorph(buttonRef: RefObject<HTMLElement | null>, label: string) 
     const text = buttonRef.current?.querySelector<HTMLElement>('[data-mp="label"] > span');
     if (!text) return;
     text.getAnimations?.().forEach((animation) => animation.cancel());
-    const width = text.offsetWidth;
+    // Its text's own length (it clips it): the label it's in may be folded, or unfolding (B16)
+    const width = text.scrollWidth;
     const from = previous.current;
     previous.current = { label, width };
     if (!from || from.label === label || !from.width || !text.animate || prefersReducedMotion()) return;
+    // Folded, or unfolding: the label's own unfolding shows the new one. The text's width animated,
+    // the folded label took it at once (a label sized to its content can't be narrower): the button
+    // jumped 75 px wider, then grew (B16)
+    if (text.parentElement && getComputedStyle(text.parentElement).opacity !== "1") return;
     text.animate(
       [
         { width: `${from.width}px`, opacity: 0, transform: "translateY(40%)" },

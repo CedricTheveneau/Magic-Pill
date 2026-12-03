@@ -14,6 +14,35 @@ export function toPixels(value: string, element: HTMLElement, fallback: number):
   return amount;
 }
 
+/** A satellite's slide along the host's edge, and the host's own as the group re-centres (Satellites.tsx) */
+export const SHIFT = "mp-satellite-shift";
+
+/**
+ * Puts the slides that have just started (the host's, and the satellites' beside it: begun less than
+ * `fresh` ms ago) on the curve of something that resizes the host and starts now: moving all the way
+ * from their first keyframe to their last by `reached` of `duration`, then still. The page's actions
+ * opening in the pill (Actions.tsx) start a frame after the slide the group plans for them, and grow
+ * on their own curve: the host's far edge went in by 25 px and back, its slide ahead of its growth.
+ */
+export function slideInStep(host: HTMLElement, duration: number, reached: number, fresh = 100) {
+  const elements = [host, ...document.querySelectorAll<HTMLElement>('[data-mp="pill"][data-satellite]')];
+  for (const element of elements) {
+    for (const animation of element.getAnimations?.() ?? []) {
+      if (animation.id !== SHIFT || animation.playState !== "running" || Number(animation.currentTime ?? 0) > fresh) continue;
+      const effect = animation.effect as KeyframeEffect | null;
+      const frames = effect?.getKeyframes?.();
+      if (!effect || !frames || frames.length < 2) continue;
+      // Only a slide (the host's length animating on a panel's way is left alone)
+      const first = frames[0].translate;
+      const last = frames[frames.length - 1].translate;
+      if (first === undefined || last === undefined) continue;
+      effect.setKeyframes([{ translate: first }, { translate: last, offset: reached }, { translate: last }]);
+      effect.updateTiming({ duration });
+      animation.currentTime = 0;
+    }
+  }
+}
+
 /** A pill's timings, as the stylesheet sets them for it. */
 export function durations(element: HTMLElement) {
   const style = getComputedStyle(element);

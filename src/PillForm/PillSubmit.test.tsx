@@ -184,4 +184,72 @@ describe("a form in the pill itself, short of room", () => {
     expect(form().hasAttribute("data-tight")).toBe(false);
     vi.restoreAllMocks();
   });
+
+  it("leaves it as it is while it's sent: the field yields the button's live label its room (B16)", async () => {
+    // A phone: folded, then sent. Squeezed to nothing meanwhile, the field would unfold it again, and
+    // fold it back once it's done
+    const sizes = { pill: 345, field: 60 };
+    layOut(sizes);
+    const sending = deferred();
+    render(
+      <Pill placement="bottom" style={{ maxInlineSize: "345px" }}>
+        <PillForm onSend={() => sending.promise}>
+          <PillInput label="Your email" hideLabel type="email" name="email" defaultValue="camille@example.com" />
+          <PillSubmit label="Subscribe" expanded />
+        </PillForm>
+      </Pill>,
+    );
+    expect(form().hasAttribute("data-tight")).toBe(true);
+    await act(async () => void fireEvent.submit(form()));
+    expect(form().getAttribute("aria-busy")).toBe("true");
+    sizes.field = 0;
+    sizes.pill = 200;
+    act(() => void window.dispatchEvent(new Event("resize")));
+    expect(form().hasAttribute("data-tight")).toBe(true);
+    vi.restoreAllMocks();
+  });
+});
+
+describe("the submit's label, replaced", () => {
+  it("widens or narrows with the new one when it's open, not while it's folded or unfolding (B16)", () => {
+    const animate = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "animate", { value: animate, configurable: true, writable: true });
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return 8 * (this.textContent?.length ?? 0);
+    });
+    try {
+      const { rerender } = render(
+        <Pill>
+          <PillForm>
+            <PillSubmit label="Subscribe" expanded />
+          </PillForm>
+        </Pill>,
+      );
+      const labelBox = () => document.querySelector<HTMLElement>('[type="submit"] [data-mp="label"]')!;
+      // Folded (or just starting to unfold): the label's own unfolding shows the new one
+      labelBox().style.opacity = "0";
+      rerender(
+        <Pill>
+          <PillForm>
+            <PillSubmit label="Adding you…" expanded />
+          </PillForm>
+        </Pill>,
+      );
+      expect(animate).not.toHaveBeenCalled();
+      // Open: from the old text's length to the new one's
+      labelBox().style.opacity = "1";
+      rerender(
+        <Pill>
+          <PillForm>
+            <PillSubmit label="Nearly there…" expanded />
+          </PillForm>
+        </Pill>,
+      );
+      expect(animate).toHaveBeenCalledTimes(1);
+      expect(animate.mock.calls[0][0]).toMatchObject([{ width: `${8 * 11}px` }, { width: `${8 * 13}px` }]);
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+      vi.restoreAllMocks();
+    }
+  });
 });

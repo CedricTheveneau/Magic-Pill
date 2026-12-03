@@ -494,6 +494,45 @@ function readPanel(pill: HTMLElement): { element: HTMLElement; box: PanelBox } |
 }
 
 /**
+ * A panel opening, held at its start (`holdOpening`) while what makes room for it moves out of the
+ * way (an electron going into the pill, magic-pill/satellites), then played again (`replayOpening`)
+ * to the size it has once that room is free: one motion. It opened part way as the electron went
+ * in, then widened again once it was in (A36).
+ */
+export function holdOpening(element: HTMLElement): boolean {
+  let held = false;
+  for (const animation of element.getAnimations?.({ subtree: true }) ?? []) {
+    if (animation.id !== MORPH) continue;
+    animation.pause();
+    animation.currentTime = 0;
+    held = true;
+  }
+  return held;
+}
+
+/** The opening `holdOpening` held, from where it's held to the pill's size now. Whether one was held. */
+export function replayOpening(element: HTMLElement): boolean {
+  const held = (element.getAnimations?.({ subtree: true }) ?? []).filter((animation) => animation.id === MORPH && animation.playState === "paused");
+  if (held.length === 0) return false;
+  // As drawn, held at its first frame
+  const from = readSize(element);
+  cancel(element, MORPH, true);
+  if (prefersReducedMotion()) return true;
+  const to = readSettledSize(element);
+  const panel = readPanel(element);
+  const plan = planMorph(from, to, "compact", "panel", readMorphTimings(element), panel?.box);
+  if (!plan) return true;
+  const options = { ...plan.options, id: MORPH };
+  element.animate(plan.pill, options);
+  if (plan.panel && panel) {
+    panel.element.animate(plan.panel, options);
+    const footer = panel.element.querySelector<HTMLElement>('[data-mp="panel-footer"]');
+    if (footer) footer.animate([{ position: "relative" }, { position: "relative" }], options);
+  }
+  return true;
+}
+
+/**
  * Animates the pill's size on each presence change. Off for `unstyled` pills,
  * with reduced motion, and where the Web Animations API is missing.
  */

@@ -373,6 +373,42 @@ describe("the satellites' electrons", () => {
     }
   });
 
+  it("going to the other side with another list, go into the host at the size they had (B14)", async () => {
+    // As above: a 300 px host on a 1200 px screen, 56 px an action, 16 px of padding
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.satellite === "actions") return this.dataset.presence === "rest" ? 72 : 16 + 56 * this.querySelectorAll('[data-mp="action"]:not([data-action-leaving])').length;
+      if (this.dataset.satellite) return 72;
+      return this.dataset.mp === "pill" ? 300 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.mp === "pill" ? 72 : 0;
+    });
+    vi.stubGlobal("innerWidth", 1200);
+    vi.stubGlobal("innerHeight", 800);
+    const animate = vi.fn((..._args: unknown[]) => ({ id: "", cancel() {}, finished: Promise.resolve(), playState: "finished" }));
+    Object.defineProperty(HTMLElement.prototype, "animate", { value: animate, configurable: true, writable: true });
+    const action = (label: string) => ({ icon: <span>•</span>, label });
+    try {
+      const { rerender } = render(<App actionsSide="start" />);
+      act(() => pill().setActions([action("Write"), action("Done")]));
+      for (let step = 0; step < 10; step++) await act(async () => void vi.advanceTimersByTime(100));
+      const actions = document.querySelector<HTMLElement>('[data-satellite="actions"]')!;
+      animate.mockClear();
+      act(() => {
+        pill().setActions([action("Write"), action("Done"), action("New"), action("Search")]);
+        rerender(<App actionsSide="end" />);
+      });
+      await act(async () => void vi.advanceTimersByTime(10));
+      // Held at two actions' size (they took four's at once, where they were, over the host)
+      const held = animate.mock.contexts.flatMap((context, index) =>
+        context === actions && (animate.mock.calls[index][1] as KeyframeAnimationOptions)?.id === "mp-satellite-hold" ? [animate.mock.calls[index][0] as Keyframe[]] : [],
+      );
+      expect(held).toContainEqual([expect.objectContaining({ width: "128px" }), expect.objectContaining({ width: "128px" })]);
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+    }
+  });
+
   it("shrinks the actions' pill to a shorter list over the ones leaving, then lets them go", async () => {
     const fades: { cancel: () => void }[] = [];
     const animate = vi.fn(() => {
@@ -1112,7 +1148,10 @@ describe("the page's actions", () => {
       );
       advance(100);
       const own = atom()!;
-      vi.spyOn(own, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, width: 240, height: 72, right: 240, bottom: 72, x: 0, y: 0, toJSON: () => ({}) } as DOMRect);
+      // Laid out at their size, drawn small (still coming out): held at the size they're laid out at (A33)
+      vi.spyOn(own, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, width: 36, height: 11, right: 36, bottom: 11, x: 0, y: 0, toJSON: () => ({}) } as DOMRect);
+      Object.defineProperty(own, "offsetWidth", { value: 240, configurable: true });
+      Object.defineProperty(own, "offsetHeight", { value: 72, configurable: true });
       animate.mockClear();
       rerender(
         <>
@@ -1124,6 +1163,45 @@ describe("the page's actions", () => {
       expect(held).toContainEqual([
         [expect.objectContaining({ width: "240px", height: "72px" }), expect.objectContaining({ width: "240px", height: "72px" })],
         expect.objectContaining({ duration: FADE + EXIT, fill: "forwards" }),
+      ]);
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+    }
+  });
+
+  it("go in at once when there are none (leaving the page), with the electrons, held at their size until they're in", () => {
+    // They stood still while their content faded, an electron going in meanwhile, then turned into a circle
+    // in one frame as the morph to a circle ended (only their width and height were held), then went in
+    const animate = vi.fn((..._args: unknown[]) => ({ id: "", cancel() {}, finished: Promise.resolve(), playState: "finished" }));
+    Object.defineProperty(HTMLElement.prototype, "animate", { value: animate, configurable: true, writable: true });
+    try {
+      const { rerender } = render(
+        <>
+          <App />
+          <Inbox />
+        </>,
+      );
+      advance(100);
+      const own = atom()!;
+      Object.defineProperty(own, "offsetWidth", { value: 72, configurable: true });
+      Object.defineProperty(own, "offsetHeight", { value: 240, configurable: true });
+      animate.mockClear();
+      vi.mocked(playOrbit).mockClear();
+      rerender(
+        <>
+          <App />
+          <Inbox items={null} />
+        </>,
+      );
+      const join = vi.mocked(playOrbit).mock.calls.find(([, items, kind]) => kind === "close" && items[0]?.element === own);
+      expect(join?.[1][0].delay).toBe(0);
+      const held = animate.mock.contexts.flatMap((context, index) => (context === own ? [animate.mock.calls[index]] : []));
+      expect(held).toContainEqual([
+        [
+          expect.objectContaining({ width: "72px", height: "240px", minHeight: "0px", maxHeight: "none" }),
+          expect.objectContaining({ width: "72px", height: "240px", minHeight: "0px", maxHeight: "none" }),
+        ],
+        expect.objectContaining({ duration: EXIT, fill: "forwards" }),
       ]);
     } finally {
       delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
@@ -1181,6 +1259,54 @@ describe("the page's actions", () => {
     }
   });
 
+  it("in the pill, resize their row for another list, over the ones leaving (B13)", () => {
+    const four: PillActionItem[] = [...write, { icon: <span>+</span>, label: "New" }, { icon: <span>⌕</span>, label: "Search" }];
+    const animate = vi.fn((..._args: unknown[]) => ({ id: "", cancel() {}, finished: Promise.resolve(), playState: "finished" }));
+    Object.defineProperty(HTMLElement.prototype, "animate", { value: animate, configurable: true, writable: true });
+    // A row as long as the actions in it (the ones leaving are out of it)
+    const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetWidth")!;
+    Object.defineProperty(HTMLElement.prototype, "offsetWidth", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.dataset.mp === "actions" ? this.querySelectorAll(":scope > :not([data-action-leaving])").length * 50 : 0;
+      },
+    });
+    try {
+      const { rerender } = render(
+        <>
+          <App actionsStyle="inside" />
+          <Inbox />
+        </>,
+      );
+      advance(1000);
+      const resizes = () =>
+        animate.mock.contexts.flatMap((context, index) =>
+          context === inside() && (animate.mock.calls[index][1] as KeyframeAnimationOptions)?.duration === CHANGE ? [animate.mock.calls[index][0]] : [],
+        );
+      animate.mockClear();
+      rerender(
+        <>
+          <App actionsStyle="inside" />
+          <Inbox items={four} />
+        </>,
+      );
+      expect(resizes()).toContainEqual([expect.objectContaining({ width: "100px" }), expect.objectContaining({ width: "200px" })]);
+      animate.mockClear();
+      rerender(
+        <>
+          <App actionsStyle="inside" />
+          <Inbox />
+        </>,
+      );
+      expect(resizes()).toContainEqual([expect.objectContaining({ width: "200px" }), expect.objectContaining({ width: "100px" })]);
+      // The two leaving stay in the row, out of it, while it shrinks over them
+      expect(inside()!.querySelectorAll("[data-action-leaving]")).toHaveLength(2);
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+      Object.defineProperty(HTMLElement.prototype, "offsetWidth", width);
+    }
+  });
+
   it("in the pill, fold away before they go when there are none", async () => {
     const fold = watchFold();
     try {
@@ -1228,6 +1354,42 @@ describe("the page's actions turning across", () => {
     advance(CHANGE + 20);
     expect(actions().dataset.presence).toBe("compact");
     expect(actions().dataset.orientation).toBe("vertical");
+  });
+
+  it("turned, slide to their spot from the circle they closed to, at the host's level (A39)", () => {
+    // A 300 px host at the bottom of a 1200 × 800 screen; the actions a 72 × 128 column beside it, or a
+    // 128 × 72 row, or a 72 px circle
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.satellite === "actions") return this.dataset.presence === "rest" || this.dataset.orientation === "vertical" ? 72 : 128;
+      return this.dataset.mp === "pill" ? 300 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.satellite === "actions") return this.dataset.presence !== "rest" && this.dataset.orientation === "vertical" ? 128 : 72;
+      return this.dataset.mp === "pill" ? 72 : 0;
+    });
+    vi.stubGlobal("innerWidth", 1200);
+    vi.stubGlobal("innerHeight", 800);
+    const animate = vi.fn((..._args: unknown[]) => ({ id: "", cancel() {}, finished: Promise.resolve(), playState: "finished" }));
+    Object.defineProperty(HTMLElement.prototype, "animate", { value: animate, configurable: true, writable: true });
+    try {
+      const actions = () => document.querySelector<HTMLElement>('[data-satellite="actions"]')!;
+      const { rerender } = render(<App actionsOrientation="vertical" />);
+      act(() => pill().setActions([{ icon: <span>✎</span>, label: "Write" }, { icon: <span>✓</span>, label: "Done" }]));
+      advance(1000);
+      animate.mockClear();
+      rerender(<App actionsOrientation="horizontal" />);
+      advance(FADE + CHANGE + 20);
+      advance(CHANGE + 20);
+      const slides = animate.mock.contexts.flatMap((context, index) => {
+        const [frames, options] = animate.mock.calls[index] as [Keyframe[], KeyframeAnimationOptions];
+        return context === actions() && options?.id === "mp-satellite-shift" && typeof frames[0]?.translate === "string" ? [frames[0].translate] : [];
+      });
+      // Along the host's edge only: they used to go back up to the column's top (56 px), then down again
+      expect(slides.length).toBeGreaterThan(0);
+      for (const translate of slides) expect(Math.abs(Number.parseFloat(String(translate).split(" ")[1] ?? "0"))).toBeLessThan(1);
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+    }
   });
 
   it("settles instead of turning back and forth when the turned pill measures oddly (its size animating)", () => {

@@ -16,7 +16,7 @@ import {
 
 import Pill from "../Pill/Pill";
 import { atEdgeOf, atPoint, DROPLET, playNecks, playOrbit, SPLIT, type Inside } from "../Pill/goo";
-import { cancel, MORPH, MOVE } from "../Pill/morph";
+import { cancel, holdOpening, MORPH, MOVE, replayOpening } from "../Pill/morph";
 import { PillProgress } from "../Pill/PillProgress";
 import type { PillPlacement, PillPresence } from "../Pill/types";
 import { findActiveIndex } from "../PillNavbar/matchPath";
@@ -27,7 +27,7 @@ import { prefersReducedMotion } from "../utils/timing";
 import { VISUALLY_HIDDEN } from "../utils/visuallyHidden";
 import { planSatellites, type Box, type SatelliteLayout } from "./layout";
 import { setHandoff, useHandoff } from "./handoff";
-import { durations, otherPills, toPixels } from "./measure";
+import { durations, otherPills, SHIFT, toPixels } from "./measure";
 import { Orbitals } from "./Orbitals";
 import { ActionList, useHostActions } from "./Actions";
 import type { SatelliteHost } from "./types";
@@ -36,7 +36,8 @@ import type { SatelliteHost } from "./types";
 // One level under the host: an electron (or the page's actions) comes out from behind it and goes
 // back in behind it, its face never drawn over the pill (their orbitals are one level lower still)
 const ELECTRON_STYLE = { position: "fixed", zIndex: "calc(var(--mp-z-index, 50) - 1)", margin: 0 } as CSSProperties;
-const SHIFT = "mp-satellite-shift";
+/** The page's actions held at the size they had while they go into the host (another list laid out already) */
+const HOLD_SIZE = "mp-satellite-hold";
 /** The room the satellites take beside a horizontal host, as planned (`--_mp-shift-x` applies it, maybe later) */
 const PLANNED_ROOM = "--_mp-room-x";
 /** The page's actions' entry among the satellites' presences */
@@ -441,6 +442,8 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
   const [inPanel, setInPanel] = useState(false);
   if (inPanel && !host.panel) setInPanel(false);
   const panelTucked = inPanel && host.panel;
+  // The panel's opening, held while they go in (A36)
+  const panelHeld = useRef(false);
   // Switched out of the pill, waiting for the ones in it to fold away
   const comingOut = detached && !!actions && !tucked && !panelTucked && (waits || handoff === "out");
   const actionsPresence: PillPresence =
@@ -840,7 +843,11 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         // An open panel takes the room they free at once (its max size): it grows into it as the group
         // re-centres (it jumped wider, half off the screen, then slid back)
         const after = root.offsetWidth;
-        if (moving && host.panel && Math.abs(after - before) > 0.5) {
+        if (panelHeld.current) {
+          // Opening, held while they went in: it opens now, in one motion, to the room they freed
+          panelHeld.current = false;
+          replayOpening(root);
+        } else if (moving && host.panel && Math.abs(after - before) > 0.5) {
           root.animate([{ inlineSize: `${before}px` }, { inlineSize: `${after}px` }], { id: SHIFT, duration: timings.change, easing: "ease-in-out" });
         }
       }
@@ -901,7 +908,18 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       } else if (animate && atomOut && was === "compact" && (!settled || moved) && !reduced && !rejoining.current.has(ACTIONS) && !spotHold) {
         // Changing sides: back into the host, then out again on its new side (turned if they turn too)
         const turnTo = layout.actionsAcross;
+        // In at the size they had: another list that sends them to the other side is laid out already.
+        // They took its size at once, where they were (over the host, at 700 px), then went in (B14)
+        const old = atomPlaced.current;
+        const hold =
+          old && typeof atomElement.animate === "function"
+            ? atomElement.animate(
+                [0, 1].map(() => ({ width: `${old.width}px`, height: `${old.height}px`, minWidth: "0px", maxWidth: "none", minHeight: "0px", maxHeight: "none" })),
+                { id: HOLD_SIZE, duration: 60_000, fill: "forwards" },
+              )
+            : undefined;
         rejoin(ACTIONS, atomElement, () => {
+          hold?.cancel();
           presences.current.set(ACTIONS, "hidden");
           spots.current.delete(ACTIONS);
           setActionsAcross(turnTo);
@@ -925,6 +943,9 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
           ? from.top + from.height / 2 - height / 2
           : placement.startsWith("bottom") ? from.top + from.height - height : from.top;
         place(atomElement, left, top, height, byBottom);
+        // Where they are as they close: turned, they slide to their spot from there. From the column's
+        // height, they went back up to its top once a circle, and slid down again (A39)
+        atomPlaced.current = { left, top, width, height };
       }
       // With a wheel, short of room: their row cut short to what shows (set after a render only, like turning)
       if (animate && atomOut && actionsBox.current) {
@@ -1021,11 +1042,16 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         // Back into the host at the size they have, shrinking only as the droplet (as an electron goes
         // in, and as they come out: from their size drawn small). Their size morph to a circle ran
         // with it from their start edge: their centre went away from the host, and they shrank short of it
-        const { width: heldWidth, height: heldHeight } = atomElement.getBoundingClientRect();
-        const holdSize = () => {
+        // (their size as laid out: still coming out, they're drawn small, and held at that they went in
+        // as a dot off to the side of the host, A33)
+        const heldWidth = atomElement.offsetWidth;
+        const heldHeight = atomElement.offsetHeight;
+        const holdSize = (duration: number) => {
           if (reduced || typeof atomElement.animate !== "function" || heldWidth <= 0) return;
-          const size = { width: `${heldWidth}px`, height: `${heldHeight}px`, minWidth: "0px", maxWidth: "none" };
-          atomElement.animate([size, size], { id: SPLIT, duration: fade + exit, fill: "forwards" });
+          // Every size the morph to a circle sets, the bounds too: held by its width and height only, a
+          // column turned into a circle in one frame as that morph ended, before it was in (A38)
+          const size = { width: `${heldWidth}px`, height: `${heldHeight}px`, minWidth: "0px", maxWidth: "none", minHeight: "0px", maxHeight: "none" };
+          atomElement.animate([size, size], { id: SPLIT, duration, fill: "forwards" });
         };
         if (styleChanged && host.actionsStyle === "inside" && goingIn.current) {
           // Switched into the pill: back into it as when they hide, the pill showing them once they're in
@@ -1033,7 +1059,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
           // and the pill jumped to its new length at once
           setHandoff(host.store, "in");
           drop(root, atomElement, "join", fade, exit);
-          holdSize();
+          holdSize(fade + exit);
           setTimeout(() => {
             goingIn.current = false;
             setHandoff(host.store, undefined);
@@ -1042,8 +1068,13 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         } else if (tucked) {
           bud(root, atomElement, "join", 0, Math.max(exit, fade + durations(atomElement).change), hostCentre());
         } else {
-          drop(root, atomElement, "join", fade, exit);
-          holdSize();
+          // At once, with the electrons going in (leaving the page): their content fades in the droplet.
+          // After it faded first, they stood still while an electron went in, then went in themselves
+          drop(root, atomElement, "join", 0, exit);
+          holdSize(exit);
+          // Going in from now on, even while the others hold their places (an electron changing rows):
+          // seen as still out, each pass played the way in again, from the start (A38)
+          presences.current.set(ACTIONS, "hidden");
         }
         spots.current.delete(ACTIONS);
       }
@@ -1128,6 +1159,22 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
     );
     if (passing.size > 1) playNecks([...passing], timings.change);
 
+    // Going in for a panel opening with no room for them beside it: the panel waits, held at its start,
+    // until they're in, and opens then to its full length in one motion (above, as the room goes). It
+    // opened part way as they went in, then again once they were in: two motions, one over the other
+    if (animate && moving && panelTucked && !panelHeld.current && entries.some((entry) => presences.current.get(entry.electron.id) === "compact")) {
+      if (holdOpening(root)) {
+        panelHeld.current = true;
+        // (in case no room is given back: it opens then anyway)
+        const { fade, exit } = durations(root);
+        setTimeout(() => {
+          if (!panelHeld.current) return;
+          panelHeld.current = false;
+          replayOpening(root);
+        }, fade + exit + 200);
+      }
+    }
+    if (!host.panel) panelHeld.current = false;
     // Holding: the next pass, once it's back in, takes the others' changes
     if (animate && !holding) {
       for (const entry of entries) {
