@@ -184,6 +184,29 @@ export function settlesIn(root: HTMLElement): number {
   return left;
 }
 
+/**
+ * Places a satellite, fixed: beside a host at the bottom of the screen, held by its bottom edge as the
+ * host is. Safari's toolbar moves the host as the page scrolls (or as a new page comes): they move
+ * with it at once, with no pass. Held by their top, they stayed where they were, under the address
+ * bar, until the next pass, then slid (or shrank to a circle) to catch up.
+ */
+function place(element: HTMLElement, left: number, top: number, height: number, byBottom: boolean) {
+  element.style.left = `${left}px`;
+  if (byBottom) {
+    element.style.top = "auto";
+    element.style.bottom = `${window.innerHeight - top - height}px`;
+  } else {
+    element.style.top = `${top}px`;
+    element.style.removeProperty("bottom");
+  }
+}
+
+/** Where a satellite was placed (its top on the screen now), whichever edge holds it. */
+function placedTop(element: HTMLElement, height: number): number {
+  if (element.style.top === "auto" && element.style.bottom) return window.innerHeight - Number.parseFloat(element.style.bottom) - height;
+  return Number.parseFloat(element.style.top);
+}
+
 /** The screen's length along the host's edge, less its offsets. */
 const mainRoom = (vertical: boolean, offset: number) =>
   (vertical ? window.innerHeight : document.documentElement.clientWidth || window.innerWidth) - offset * 2;
@@ -656,6 +679,8 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
     const glide = moving ? Math.max(timings.change, settlesIn(root)) : timings.change;
 
     const boxes = layout.boxes;
+    // Held by their bottom edge beside a host at the bottom of the screen (see place)
+    const byBottom = !vertical && placement.startsWith("bottom");
     // Along the host's edge: where its centre will be, and which side of it a box is on, in which row
     const hostAlong = (vertical ? root.offsetTop : root.offsetLeft) + layout.shift + (vertical ? root.offsetHeight : root.offsetWidth) / 2;
     const alongOf = (box: Box) => (vertical ? box.top + box.height / 2 : box.left + box.width / 2);
@@ -856,7 +881,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         // out already (they used to close to a circle off their spot, over the host)
         turnFrom.current = atomPlaced.current ?? {
           left: Number.parseFloat(atomElement.style.left),
-          top: Number.parseFloat(atomElement.style.top),
+          top: placedTop(atomElement, atomElement.offsetHeight),
           width: atomElement.offsetWidth,
           height: atomElement.offsetHeight,
         };
@@ -898,8 +923,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         const top = vertical
           ? from.top + from.height / 2 - height / 2
           : placement.startsWith("bottom") ? from.top + from.height - height : from.top;
-        atomElement.style.left = `${left}px`;
-        atomElement.style.top = `${top}px`;
+        place(atomElement, left, top, height, byBottom);
       }
       // With a wheel, short of room: their row cut short to what shows (set after a render only, like turning)
       if (animate && atomOut && actionsBox.current) {
@@ -914,13 +938,12 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         const width = atomElement.offsetWidth || box.width;
         const height = atomElement.offsetHeight || box.height;
         // From where it was placed, not where an animation has it now
-        const from = { left: Number.parseFloat(atomElement.style.left), top: Number.parseFloat(atomElement.style.top) };
+        const from = { left: Number.parseFloat(atomElement.style.left), top: placedTop(atomElement, atomPlaced.current?.height ?? height) };
         // And across it by the screen's edge, where the pill is: a column next to a bottom pill grows up
         // from its level as actions come, instead of jumping up and growing down
         const left = vertical ? (placement === "right" ? box.left + box.width - width : box.left) : before ? box.left + box.width - width : box.left;
         const top = vertical ? (before ? box.top + box.height - height : box.top) : placement.startsWith("bottom") ? box.top + box.height - height : box.top;
-        atomElement.style.left = `${left}px`;
-        atomElement.style.top = `${top}px`;
+        place(atomElement, left, top, height, byBottom);
         spots.current.set(ACTIONS, spotOf(box));
         // Another list of actions, same spot: their own size changed, and their edge facing the host moved
         // only as the host did (sliding to keep the group centred, or not at all). They go with it,
@@ -1027,8 +1050,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       if (rejoining.current.has(electron.id)) return;
       if (splitNext.current.delete(electron.id)) {
         // Back in: out at its new spot, as the host moves
-        element.style.left = `${box.left}px`;
-        element.style.top = `${box.top}px`;
+        place(element, box.left, box.top, box.height, byBottom);
         rows.current.set(electron.id, String(crossOf(box)));
         drop(root, element, "split", 0, durations(element).enter, splitAt, slide, settlesIn(root));
         return;
@@ -1050,9 +1072,8 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       if (holding || joinHold || (moved && (!animate || spotHold))) return;
       spots.current.set(electron.id, spotOf(box));
       // From where it was placed, not where an animation (a split, a slide) has it now
-      const from = { left: Number.parseFloat(element.style.left), top: Number.parseFloat(element.style.top) };
-      element.style.left = `${box.left}px`;
-      element.style.top = `${box.top}px`;
+      const from = { left: Number.parseFloat(element.style.left), top: placedTop(element, box.height) };
+      place(element, box.left, box.top, box.height, byBottom);
       const row = String(crossOf(box));
       const changedRow = rows.current.has(electron.id) && rows.current.get(electron.id) !== row;
       rows.current.set(electron.id, row);

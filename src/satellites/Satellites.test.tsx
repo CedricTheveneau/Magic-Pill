@@ -515,8 +515,10 @@ describe("the satellites' electrons", () => {
     render(<App placement="bottom" />);
     start({ label: "Focus timer", href: "/focus" });
     await act(async () => void vi.advanceTimersByTime(10));
-    // In the host's row, the navbar told the room they'll take at once
-    expect(electron()!.style.top).toBe("704px");
+    // In the host's row (704 px down, 72 px high: held by its bottom edge, as the host is at the bottom,
+    // so Safari's toolbar moves them together), the navbar told the room they'll take at once
+    expect(electron()!.style.top).toBe("auto");
+    expect(electron()!.style.bottom).toBe("24px");
     expect(host().style.getPropertyValue("--_mp-room-x")).toBe("88px");
     // The room doesn't cap the host yet: 290 px long, it would be cut short at once (a jump)
     expect(host().style.getPropertyValue("--_mp-shift-x")).toBe("");
