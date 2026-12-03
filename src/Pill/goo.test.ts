@@ -220,6 +220,19 @@ describe("playOrbit, a droplet", () => {
   };
   const calls = (element: HTMLElement) => animate.mock.contexts.flatMap((context, index) => (context === element ? [animate.mock.calls[index]] : []));
 
+  it("going back while still on its way out, starts from where it's drawn, held there through its delay", () => {
+    const { anchor, moving } = pills();
+    // On its way out: a running split, drawn 30 px short of its spot at 0.6 of its size
+    Object.assign(moving, { getAnimations: () => [{ id: "mp-split", playState: "running", cancel() {} }] });
+    moving.style.translate = "-30px 0px";
+    moving.style.scale = "0.6";
+    moving.style.opacity = "0.8";
+    playOrbit(anchor, [{ element: moving, delay: 120, from: atEdgeOf(anchor, undefined, DROPLET) }], "close", { duration: 300 });
+    const [frames, options] = calls(moving)[0] as [Keyframe[], KeyframeAnimationOptions];
+    expect(frames[0]).toEqual({ translate: "-30px", scale: "0.6" });
+    expect(options).toMatchObject({ delay: 120, fill: "both" });
+  });
+
   it("starts small at the anchor's edge, seen the whole way, and shows its content once grown", () => {
     const { anchor, moving, content } = pills();
     playOrbit(anchor, [{ element: moving, delay: 0, from: atEdgeOf(anchor, undefined, DROPLET), droplet: true }], "open", { duration: 500 });

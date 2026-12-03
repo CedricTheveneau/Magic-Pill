@@ -665,6 +665,23 @@ describe("an electron's orbitals", () => {
     expect(menu()).toBeNull();
   });
 
+  it("closes once: asked again while closing (a tap away, then another), they don't start over", () => {
+    render(<App />);
+    start(timer());
+    longPress();
+    vi.mocked(playOrbit).mockClear();
+    const tapAway = () => act(() => void document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })));
+    tapAway();
+    advance(50);
+    tapAway();
+    advance(50);
+    tapAway();
+    // They started over from their spots each time, springing back out as the mouse moved
+    expect(vi.mocked(playOrbit).mock.calls.filter(([, , kind]) => kind === "close")).toHaveLength(1);
+    advance(1000);
+    expect(menu()).toBeNull();
+  });
+
   it("runs an orbital and stays open, or closes with orbitalsStayOpen={false}", () => {
     const onClick = vi.fn();
     const { rerender } = render(<App />);
