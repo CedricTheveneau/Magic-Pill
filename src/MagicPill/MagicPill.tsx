@@ -492,6 +492,7 @@ const MagicPill = forwardRef<HTMLElement, MagicPillProps>(function MagicPill(
           target.kind === "notification" ||
           displayed.scene.kind === "notification" ||
           (hasBase && !isOpen(displayed.presence)),
+        panel: displayed.presence === "panel",
         linkComponent,
         variant,
         theme: rest.theme,

@@ -290,9 +290,11 @@ describe("the satellites' electrons", () => {
     expect(host().offsetWidth).toBeGreaterThanOrEqual(240);
   });
 
-  it("collapses the satellites to move with the group: the actions to a circle, an electron to a droplet", async () => {
+  it("slides the satellites along their side as the group gathers: no circle, no droplet", async () => {
     // A 300 px host on a 1200 px screen, the actions (128 px) before it, an electron after it: a second
-    // electron makes the group gather again, everything moving 44 px
+    // electron makes the group gather again, everything moving 44 px along its side. They used to go
+    // down to a circle (the actions) and a droplet (an electron) to move further than a gap: it looked
+    // like they were leaving, and a few pixels (Safari's toolbar) cost a shrink and a grow
     vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
       if (this.dataset.satellite === "actions") return this.dataset.presence === "rest" ? 72 : 128;
       if (this.dataset.satellite) return 72;
@@ -315,9 +317,14 @@ describe("the satellites' electrons", () => {
       start({ id: "upload", label: "Upload", href: "/notes" });
       await act(async () => void vi.advanceTimersByTime(10));
       const actions = document.querySelector<HTMLElement>('[data-satellite="actions"]')!;
-      expect(actions.dataset.presence).toBe("rest");
-      const hop = animate.mock.contexts.flatMap((context, index) => (context === first ? [animate.mock.calls[index][0] as Keyframe[]] : []));
-      expect(hop.some((frames) => frames[1]?.offset === 0.3 && Number(frames[1]?.scale) < 0.5)).toBe(true);
+      expect(actions.dataset.presence).toBe("compact");
+      const framesOf = (element: HTMLElement) =>
+        animate.mock.contexts.flatMap((context, index) => (context === element ? [animate.mock.calls[index][0] as Keyframe[]] : []));
+      const slid = (element: HTMLElement) => framesOf(element).some((frames) => frames.length === 2 && String(frames[0]?.translate).includes("px"));
+      expect(slid(first)).toBe(true);
+      expect(slid(actions)).toBe(true);
+      // Nothing shrinks on the way
+      for (const element of [first, actions]) expect(framesOf(element).some((frames) => frames.some((frame) => frame.scale !== undefined))).toBe(false);
       for (let step = 0; step < 20; step++) await act(async () => void vi.advanceTimersByTime(100));
       expect(actions.dataset.presence).toBe("compact");
     } finally {

@@ -25,7 +25,7 @@ import { NO_ELECTRONS, type Electron } from "../store/store";
 import { useIsomorphicLayoutEffect } from "../utils/react";
 import { prefersReducedMotion } from "../utils/timing";
 import { VISUALLY_HIDDEN } from "../utils/visuallyHidden";
-import { planSatellites, type Box } from "./layout";
+import { planSatellites, type Box, type SatelliteLayout } from "./layout";
 import { setHandoff, useHandoff } from "./handoff";
 import { durations, otherPills, toPixels } from "./measure";
 import { Orbitals } from "./Orbitals";
@@ -102,6 +102,9 @@ interface Slide {
  * of the window's edge sends one event per frame. Was 200 ms: a pause you could feel once you let go
  */
 const SETTLED = 120;
+
+/** How long a panel opens (styles.css, [data-presence="panel"]'s max size), without the satellites' room */
+const panelLength = (offset: number) => `min(var(--mp-panel-width, 32rem), 100vw - ${offset * 2}px)`;
 
 /** A host's slide longer than this (px) can run against a droplet's way out (see drop) */
 const AGAINST = 24;
@@ -403,8 +406,13 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
   useEffect(() => {
     if (leavingPill) setLeavingPill(false);
   }, [leavingPill]);
+  // An open panel with no room for them beside it at its full width: they go into the pill (at its
+  // edge, as on their own page), and the panel takes the room they free. Until it closes
+  const [inPanel, setInPanel] = useState(false);
+  if (inPanel && !host.panel) setInPanel(false);
+  const panelTucked = inPanel && host.panel;
   const actionsPresence: PillPresence =
-    detached && actions && !tucked && !waits && handoff !== "out" ? (turnPhase.current ? "rest" : "compact") : "hidden";
+    detached && actions && !tucked && !panelTucked && !waits && handoff !== "out" ? (turnPhase.current ? "rest" : "compact") : "hidden";
   // Going into the pill (actionsStyle "inside" now): their own pill, if it's out, stays until it's in
   const goingIn = useRef(false);
   const wasDetached = useRef(detached);
@@ -431,7 +439,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       findActiveIndex(host.pathname, [{ href: electron.origin }]) === 0;
     return onOrigin ? "hidden" : "compact";
   };
-  const entries = [...shown.current.values()].map((entry) => ({ ...entry, presence: presenceOf(entry) }));
+  const entries = [...shown.current.values()].map((entry) => ({ ...entry, presence: panelTucked ? ("hidden" as const) : presenceOf(entry) }));
 
   const elements = useRef(new Map<string, HTMLElement>());
   // What the host was given: its shift along its edge (down it, for a sidebar) and their room beside it
@@ -556,13 +564,41 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
     else if (labelOpened.current === "open") labelOpened.current = performance.now();
     const closing = labelOpened.current;
     const pointing = closing === "open" || (closing !== undefined && performance.now() - closing < durations(root).change * 2);
+    // An open panel: planned beside the panel at the length it opens to (it morphs there), not the
+    // navbar under it (they were planned beside the navbar, and the panel covered them). When the room
+    // they take would cut it short, they go into the pill instead (inPanel), and it takes that room
+    let panelPlan: SatelliteLayout | undefined;
+    let panelBox: Box | undefined;
+    if (host.panel && !vertical && !panelTucked && (out.length > 0 || !!atomOut)) {
+      // Its length without their room: the max size a panel opens to (styles.css, without the room),
+      // read on a probe of that length inside it (its tokens). Not on the pill: it may not show
+      // it as a panel yet in this pass, and its morph sets its max size meanwhile
+      const probe = document.createElement("div");
+      probe.style.cssText = `position:absolute;visibility:hidden;block-size:0;inline-size:${panelLength(offset)}`;
+      root.append(probe);
+      // (its computed length: an open panel hides the pill's other children)
+      const whole = Number.parseFloat(getComputedStyle(probe).inlineSize) || 0;
+      probe.remove();
+      if (whole > 0) {
+        panelBox = alignedBox(root, placement, vertical, rtl, { width: whole, height: root.offsetHeight });
+        panelPlan = planSatellites({ ...input, host: panelBox, hostMin: undefined });
+        // Beside it in its row, their room fitting with it at that length: they stay out. Else (above
+        // it, over it, or cutting it short) they go in
+        const beside = panelPlan.reserve > 0 && panelPlan.movedBeside.length === 0;
+        if (!beside || whole + panelPlan.reserve > input.viewport.width - offset * 2 + 0.5) {
+          setInPanel(true);
+          return;
+        }
+      }
+    }
     const layout =
-      canFold && pointing && !squeezed && root.offsetWidth > (fitsOpen ? open! : least!) + 0.5
+      panelPlan ??
+      (canFold && pointing && !squeezed && root.offsetWidth > (fitsOpen ? open! : least!) + 0.5
         ? planSatellites(fitsOpen ? { ...input, hostMin: undefined } : input)
-        : chosen;
+        : chosen);
     // The host as that plan has it: the length it's going to (its label folding or opening for them
     // takes a while), not the one it has now
-    const plannedHost = layout === asOpen ? openBox! : layout === asFolded ? foldedBox! : input.host;
+    const plannedHost = layout === panelPlan ? panelBox! : layout === asOpen ? openBox! : layout === asFolded ? foldedBox! : input.host;
     // On a trip through the circle (tucked in meanwhile), the host keeps the room and the spot it will
     // have with its satellites out at its new placement: it opens there at its size, and they come out
     // with nothing else moving (it used to open wide, then shrink at once and slide as they came out)
@@ -603,6 +639,9 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
     const reduced = prefersReducedMotion();
     const moving = animate && !reduced && typeof root.animate === "function";
     const timings = durations(out[0] ? elements.current.get(out[0].electron.id)! : root);
+    // How long a satellite slides along its side: the change's time, or until the host has settled
+    // if it's still resizing (a panel opening: they move with it, not ahead of it)
+    const glide = moving ? Math.max(timings.change, settlesIn(root)) : timings.change;
 
     const boxes = layout.boxes;
     // Along the host's edge: where its centre will be, and which side of it a box is on, in which row
@@ -726,7 +765,16 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       }
       const waits = folding && performance.now() - foldingSince.current! < timings.change * 2;
       if (reserve && !waits && room !== `${reserve}px`) root.style.setProperty("--_mp-shift-x", `${reserve}px`);
-      else if (!reserve && previous.reserve && room === `${previous.reserve}px`) root.style.removeProperty("--_mp-shift-x");
+      else if (!reserve && previous.reserve && room === `${previous.reserve}px`) {
+        const before = root.offsetWidth;
+        root.style.removeProperty("--_mp-shift-x");
+        // An open panel takes the room they free at once (its max size): it grows into it as the group
+        // re-centres (it jumped wider, half off the screen, then slid back)
+        const after = root.offsetWidth;
+        if (moving && host.panel && Math.abs(after - before) > 0.5) {
+          root.animate([{ inlineSize: `${before}px` }, { inlineSize: `${after}px` }], { id: SHIFT, duration: timings.change, easing: "ease-in-out" });
+        }
+      }
       applied.current = { shift: trip.shift, reserve, vertical, placement };
     }
 
@@ -866,31 +914,18 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
           cancel(atomElement, MORPH, true);
           cancel(atomElement, MOVE);
           drop(root, atomElement, "split", 0, durations(atomElement).enter, splitAt, slide, settlesIn(root));
-        } else if (moving && was === "compact" && !withHost && Number.isFinite(from.left) && Number.isFinite(from.top) && Math.hypot(from.left - left, from.top - top) > gap) {
-          // Moving with the group (gathered or spread, another one coming or going): to a circle where
-          // they are, then to their new spot, opening there (as for turning, without turning; the host
-          // and the others don't wait)
-          atomElement.style.left = `${from.left}px`;
-          atomElement.style.top = `${from.top}px`;
-          turnFrom.current = { left: from.left, top: from.top, width, height };
-          turnPhase.current = "closing";
-          const { fade, change } = durations(atomElement);
-          setTimeout(() => {
-            turnFrom.current = null;
-            turnPhase.current = "turned";
-            refresh();
-          }, fade + change + 20);
-          refresh();
         } else if (moving && (was === "compact" || was === "rest") && Number.isFinite(from.left) && Number.isFinite(from.top)) {
-          // A little further (the host resizing), or resized where they are: they slide there, at their
-          // old size growing (or shrinking) to the new one on the way, so both their edges move together
+          // Further along their side (the host resizing, the group gathering or spreading), or resized where
+          // they are: they slide there, at their old size growing (or shrinking) to the new one on the way,
+          // so both their edges move together. Never through a circle on their side and row: a few pixels
+          // (Safari's toolbar) cost a shrink and a grow, and the circle looked like they were leaving
           if (withHost && placedLast) {
             atomElement.animate(
               [
                 { width: `${placedLast.width}px`, height: `${placedLast.height}px` },
                 { width: `${width}px`, height: `${height}px` },
               ],
-              { id: SHIFT, duration: timings.change, easing: "ease-in-out" },
+              { id: SHIFT, duration: glide, easing: "ease-in-out" },
             );
           }
           // Resized, their edge facing the host is what travels (with the host): as their size animates,
@@ -901,7 +936,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
             slides.push({ element: atomElement, from: vertical ? top + shift.y : left + shift.x, to: vertical ? top : left });
             atomElement.animate([{ translate: `${shift.x}px ${shift.y}px` }, { translate: "0px 0px" }], {
               id: SHIFT,
-              duration: timings.change,
+              duration: glide,
               easing: "ease-in-out",
               composite: "add",
             });
@@ -930,8 +965,6 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       if (animate && !rejoining.current.has(ACTIONS) && !holding && (settled || !atomOut)) presences.current.set(ACTIONS, actionsPresence);
     }
     const crossOf = rowOf;
-    // The ones going down to a droplet to move in this pass: a new one doesn't come out of them
-    const hopping = new Set<string>();
     out.forEach(({ electron }, index) => {
       const element = elements.current.get(electron.id)!;
       const box = boxes[electron.id];
@@ -984,42 +1017,16 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         // Out of the one next to it, or of the host
         const before = out[index - 1];
         const neighbour = before ? elements.current.get(before.electron.id) : undefined;
-        const anchor = neighbour && before && !hopping.has(before.electron.id) && nextTo(boxes[before.electron.id], box, gap) ? neighbour : root;
+        const anchor = neighbour && before && nextTo(boxes[before.electron.id], box, gap) ? neighbour : root;
         if (anchor === root) drop(root, element, "split", 0, durations(element).enter, splitAt, slide, settlesIn(root));
         else drop(anchor, element, "split", 0, durations(element).enter);
-      } else if (moving && placed && Math.hypot(from.left - box.left, from.top - box.top) > gap && !reduced) {
-        // Moving with the group, further than a nudge: down to a droplet where it is (its content
-        // first), to its new spot, and back to its size there (its content last)
-        hopping.add(electron.id);
-        const { fade, change } = durations(element);
-        const options = { id: SHIFT, duration: fade * 2 + change };
-        const at = `${from.left - box.left}px ${from.top - box.top}px`;
-        element.animate(
-          [
-            { translate: at, easing: "ease-in-out" },
-            { translate: at, offset: 0.3, easing: "ease-in-out" },
-            { translate: "0px 0px", offset: 0.7 },
-            { translate: "0px 0px" },
-          ],
-          { ...options, composite: "add" },
-        );
-        element.animate(
-          [
-            { scale: 1, easing: "ease-in" },
-            { scale: DROPLET * 2, offset: 0.3 },
-            { scale: DROPLET * 2, offset: 0.7, easing: "ease-out" },
-            { scale: 1 },
-          ],
-          options,
-        );
-        const content = [{ opacity: 1 }, { opacity: 0, offset: 0.2 }, { opacity: 0, offset: 0.8 }, { opacity: 1 }];
-        for (const child of element.children) (child as HTMLElement).animate(content, options);
       } else if (moving && placed && (Math.abs(from.left - box.left) > 0.5 || Math.abs(from.top - box.top) > 0.5)) {
-        // A nudge (the host resizing): it slides there
+        // Along its side, in its row (the host resizing, the group gathering or spreading): it slides
+        // there, however far (it went down to a droplet and back past a few pixels: Safari's toolbar)
         slides.push({ element, from: vertical ? from.top : from.left, to: vertical ? box.top : box.left });
         element.animate([{ translate: `${from.left - box.left}px ${from.top - box.top}px` }, { translate: "0px 0px" }], {
           id: SHIFT,
-          duration: timings.change,
+          duration: glide,
           easing: "ease-in-out",
           composite: "add",
         });
