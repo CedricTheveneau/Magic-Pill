@@ -509,6 +509,18 @@ const budding = new WeakMap<HTMLElement, () => void>();
  * electron out of its host or out of the one next to it, the page's actions.
  */
 export function playOrbit(electron: HTMLElement, items: BudItem[], kind: "open" | "close", timing: { duration: number }): () => void {
+  // Going back in while still on its way out: from where it's drawn now. It started over from its
+  // spot, a jump (the orbitals closing as the page scrolled while they opened)
+  const drawn = new Map<HTMLElement, { translate: string; scale: string; opacity: number }>();
+  for (const { element } of items) {
+    if (kind !== "close" || !(element.getAnimations?.() ?? []).some((animation) => animation.id === SPLIT && animation.playState === "running")) continue;
+    const now = getComputedStyle(element);
+    drawn.set(element, {
+      translate: !now.translate || now.translate === "none" ? "0px 0px" : now.translate,
+      scale: !now.scale || now.scale === "none" ? "1" : now.scale,
+      opacity: Number.parseFloat(now.opacity) || 0,
+    });
+  }
   for (const { element } of items) {
     budding.get(element)?.();
     // (a droplet's content too)
@@ -549,10 +561,12 @@ export function playOrbit(electron: HTMLElement, items: BudItem[], kind: "open" 
     const end = getComputedStyle(element).scale;
     type Frame = { translate: string; scale: string; opacity: number; offset?: number };
     const inside: Frame = { translate: `${start.x}px ${start.y}px`, scale: String(start.scale), opacity: opaque ? shown : 0 };
-    const out: Frame = { translate: "0px 0px", scale: end === "none" ? "1" : end, opacity: shown };
+    const here = drawn.get(element);
+    const out: Frame = here ?? { translate: "0px 0px", scale: end === "none" ? "1" : end, opacity: shown };
     // Opaque once out of the electron (and until it's back in): it shows only outside it
     const frames: Frame[] = kind === "open" ? [inside, { ...out, offset: 0.35 }, out] : [out, { ...out, offset: 0.65 }, inside];
-    const options: KeyframeAnimationOptions = { id: SPLIT, duration: timing.duration, delay, fill: kind === "open" ? "backwards" : "forwards" };
+    // (going back, held where it starts during its delay too: where it's drawn, if it was on its way out)
+    const options: KeyframeAnimationOptions = { id: SPLIT, duration: timing.duration, delay, fill: kind === "open" ? "backwards" : "both" };
     // Opacity and position on their own curves: the overshoot is the position's. A droplet is drawn
     // out small, attached by the neck, growing as it goes, and comes free once it has nearly its size
     // (the other way round going back): its position follows its size
@@ -664,6 +678,9 @@ export function playNecks(pills: HTMLElement[], duration: number): () => void {
       shape.height = `${rect.height}px`;
       shape.transform = `translate(${rect.left - left}px, ${rect.top - top}px)`;
       shape.borderRadius = `${Math.min(radii[index] * scale, rect.width / 2, rect.height / 2)}px`;
+      // As see-through as the pill: the goo fades with it. Orbitals fading into their electron drew
+      // their necks to each other at full strength, left over once they had gone (debris)
+      shape.opacity = getComputedStyle(pills[index]).opacity;
     });
     blur.setAttribute("stdDeviation", (goo * gooAmount(Math.min(1, elapsed / longest))).toFixed(2));
     if (elapsed >= longest) return stop();

@@ -302,7 +302,9 @@ export function Orbitals({
   };
 
   const close = (quick = false) => {
-    if (!ring) return;
+    // Once: closing again (the pointer moving away, a tap away, their electron going) started them
+    // over from their spots each time, springing back out as the mouse moved
+    if (!ring || closing.current) return;
     clearTimers();
     setHot(-1);
     closing.current = true;

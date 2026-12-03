@@ -147,6 +147,8 @@ const PROBES = [
     // sliding against their way out, the trip's open host measured once per placement, the quick
     // start's above); 33.63 kB with #159-#161 merged (the fold as an electron comes out, the actions in
     // and out of the pill with the goo, the orbitals following their electron),
+    // then 34.75 kB for one order of moves (QA round 2, PR 1): 34.05 kB with the satellites waiting for
+    // the host to settle before they come out of it, from its planned edge,
     // then 35.50 kB for the polish of QA round 2 (PR 6): 34.22 kB with the actions gone from a list
     // drawn where they were while their pill shrinks over them; with room for the other fixes of the
     // round (#166-#168): 35.30 kB with all four merged

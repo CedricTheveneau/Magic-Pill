@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { atEdgeOf, DROPLET, dropShadow, gooAmount, playOrbit, playSplit, splitEasing, springEasing, tuckedOffset } from "./goo";
+import { atEdgeOf, DROPLET, dropShadow, gooAmount, playNecks, playOrbit, playSplit, splitEasing, springEasing, tuckedOffset } from "./goo";
 
 describe("the curves", () => {
   it("bouncy is a spring that overshoots and settles at 1", () => {
@@ -249,6 +249,19 @@ describe("playOrbit, a droplet", () => {
   };
   const calls = (element: HTMLElement) => animate.mock.contexts.flatMap((context, index) => (context === element ? [animate.mock.calls[index]] : []));
 
+  it("going back while still on its way out, starts from where it's drawn, held there through its delay", () => {
+    const { anchor, moving } = pills();
+    // On its way out: a running split, drawn 30 px short of its spot at 0.6 of its size
+    Object.assign(moving, { getAnimations: () => [{ id: "mp-split", playState: "running", cancel() {} }] });
+    moving.style.translate = "-30px 0px";
+    moving.style.scale = "0.6";
+    moving.style.opacity = "0.8";
+    playOrbit(anchor, [{ element: moving, delay: 120, from: atEdgeOf(anchor, undefined, DROPLET) }], "close", { duration: 300 });
+    const [frames, options] = calls(moving)[0] as [Keyframe[], KeyframeAnimationOptions];
+    expect(frames[0]).toEqual({ translate: "-30px", scale: "0.6" });
+    expect(options).toMatchObject({ delay: 120, fill: "both" });
+  });
+
   it("starts small at the anchor's edge, seen the whole way, and shows its content once grown", () => {
     const { anchor, moving, content } = pills();
     playOrbit(anchor, [{ element: moving, delay: 0, from: atEdgeOf(anchor, undefined, DROPLET), droplet: true }], "open", { duration: 500 });
@@ -297,5 +310,30 @@ describe("playOrbit, a droplet", () => {
     moving.style.zIndex = "49";
     playOrbit(anchor, [{ element: moving, delay: 0, droplet: true }], "close", { duration: 300 });
     expect(moving.style.zIndex).toBe("49");
+  });
+});
+
+describe("playNecks", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.body.innerHTML = "";
+  });
+
+  it("draws each pill's goo as see-through as the pill: it fades with them, with no leftovers", () => {
+    // Orbitals fading into their electron: their necks to each other were drawn at full strength
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => frames.push(callback));
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    const electron = document.createElement("div");
+    const orbital = document.createElement("div");
+    orbital.style.opacity = "0.4";
+    document.body.append(electron, orbital);
+    vi.spyOn(electron, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, width: 72, height: 72, right: 72, bottom: 72 } as DOMRect);
+    vi.spyOn(orbital, "getBoundingClientRect").mockReturnValue({ left: 80, top: 0, width: 44, height: 44, right: 124, bottom: 44 } as DOMRect);
+    const stop = playNecks([electron, orbital], 300);
+    frames.shift()?.(performance.now());
+    const shapes = [...document.querySelectorAll<HTMLElement>('[data-mp="goo"] div > div')];
+    expect(shapes.map((shape) => shape.style.opacity)).toEqual(["1", "0.4"]);
+    stop();
   });
 });
