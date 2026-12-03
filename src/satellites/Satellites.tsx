@@ -1021,7 +1021,10 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         // Back into the host at the size they have, shrinking only as the droplet (as an electron goes
         // in, and as they come out: from their size drawn small). Their size morph to a circle ran
         // with it from their start edge: their centre went away from the host, and they shrank short of it
-        const { width: heldWidth, height: heldHeight } = atomElement.getBoundingClientRect();
+        // (their size as laid out: still coming out, they're drawn small, and held at that they went in
+        // as a dot off to the side of the host, A33)
+        const heldWidth = atomElement.offsetWidth;
+        const heldHeight = atomElement.offsetHeight;
         const holdSize = (duration: number) => {
           if (reduced || typeof atomElement.animate !== "function" || heldWidth <= 0) return;
           // Every size the morph to a circle sets, the bounds too: held by its width and height only, a

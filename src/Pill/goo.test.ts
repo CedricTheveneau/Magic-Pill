@@ -281,6 +281,17 @@ describe("playOrbit, a droplet", () => {
     expect(options).toMatchObject({ delay: 120, fill: "both" });
   });
 
+  it("a droplet still waiting, hidden, to come out goes back in hidden, instead of showing where it waited (A33)", () => {
+    const { anchor, moving } = pills();
+    Object.assign(moving, { getAnimations: () => [{ id: "mp-split", playState: "running", cancel() {} }] });
+    moving.style.translate = "-90px 0px";
+    moving.style.scale = "0.15";
+    moving.style.opacity = "0";
+    playOrbit(anchor, [{ element: moving, delay: 0, from: atEdgeOf(anchor, undefined, DROPLET), droplet: true }], "close", { duration: 300 });
+    const [[fade]] = calls(moving).filter(([frames]) => "opacity" in frames[0]);
+    expect(fade.every((frame: Keyframe) => frame.opacity === 0)).toBe(true);
+  });
+
   it("starts small at the anchor's edge, seen the whole way, and shows its content once grown", () => {
     const { anchor, moving, content } = pills();
     playOrbit(anchor, [{ element: moving, delay: 0, from: atEdgeOf(anchor, undefined, DROPLET), droplet: true }], "open", { duration: 500 });

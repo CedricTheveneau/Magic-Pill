@@ -586,8 +586,11 @@ export function playOrbit(electron: HTMLElement, items: BudItem[], kind: "open" 
     if (!opaque) {
       element.animate(frames.map(({ opacity, offset }) => (offset === undefined ? { opacity } : { opacity, offset })), { ...options, easing: "linear" });
     } else if (kind === "close") {
-      // Seen the whole way, and gone as it gets there (what it went into shows it from then on)
-      element.animate([{ opacity: shown }, { opacity: shown, offset: 0.85 }, { opacity: 0 }], { ...options, easing: "linear" });
+      // Seen the whole way, and gone as it gets there (what it went into shows it from then on). Going
+      // back in while it was on its way out, as seen then: one still waiting, hidden, to come out stays
+      // hidden (it showed, small, wherever it waited, A33)
+      const seen = here ? Math.min(here.opacity, shown) : shown;
+      element.animate([{ opacity: seen }, { opacity: seen, offset: 0.85 }, { opacity: 0 }], { ...options, easing: "linear" });
     }
     if (droplet) {
       // Its content once it's grown to its size; going back, gone before it shrinks, from where it

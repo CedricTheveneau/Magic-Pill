@@ -1112,7 +1112,10 @@ describe("the page's actions", () => {
       );
       advance(100);
       const own = atom()!;
-      vi.spyOn(own, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, width: 240, height: 72, right: 240, bottom: 72, x: 0, y: 0, toJSON: () => ({}) } as DOMRect);
+      // Laid out at their size, drawn small (still coming out): held at the size they're laid out at (A33)
+      vi.spyOn(own, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, width: 36, height: 11, right: 36, bottom: 11, x: 0, y: 0, toJSON: () => ({}) } as DOMRect);
+      Object.defineProperty(own, "offsetWidth", { value: 240, configurable: true });
+      Object.defineProperty(own, "offsetHeight", { value: 72, configurable: true });
       animate.mockClear();
       rerender(
         <>
@@ -1144,7 +1147,8 @@ describe("the page's actions", () => {
       );
       advance(100);
       const own = atom()!;
-      vi.spyOn(own, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, width: 72, height: 240, right: 72, bottom: 240, x: 0, y: 0, toJSON: () => ({}) } as DOMRect);
+      Object.defineProperty(own, "offsetWidth", { value: 72, configurable: true });
+      Object.defineProperty(own, "offsetHeight", { value: 240, configurable: true });
       animate.mockClear();
       vi.mocked(playOrbit).mockClear();
       rerender(
