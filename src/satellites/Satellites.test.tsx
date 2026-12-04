@@ -1340,6 +1340,71 @@ describe("the page's actions", () => {
     }
   });
 
+  it("in the pill, resize from the length their row is drawn at, a wheel having cut it since (round 4)", () => {
+    const four: PillActionItem[] = [...write, { icon: <span>+</span>, label: "New" }, { icon: <span>⌕</span>, label: "Search" }];
+    const animate = vi.fn((..._args: unknown[]) => ({ id: "", cancel() {}, finished: Promise.resolve(), playState: "finished" }));
+    Object.defineProperty(HTMLElement.prototype, "animate", { value: animate, configurable: true, writable: true });
+    // Observers called by hand: the wheel cuts the row once it's laid out (a pass later)
+    const observers: { callback: ResizeObserverCallback; targets: Element[] }[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        private entry: { callback: ResizeObserverCallback; targets: Element[] };
+        constructor(callback: ResizeObserverCallback) {
+          this.entry = { callback, targets: [] };
+          observers.push(this.entry);
+        }
+        observe(target: Element) {
+          this.entry.targets.push(target);
+        }
+        unobserve() {}
+        disconnect() {
+          this.entry.targets = [];
+        }
+      },
+    );
+    // 50 px an action, or 44 px once a wheel cuts the row to one
+    let cut = false;
+    const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetWidth")!;
+    Object.defineProperty(HTMLElement.prototype, "offsetWidth", {
+      configurable: true,
+      get(this: HTMLElement) {
+        if (this.dataset.mp !== "actions") return 0;
+        return cut ? 44 : this.querySelectorAll(":scope > :not([data-action-leaving])").length * 50;
+      },
+    });
+    try {
+      const { rerender } = render(
+        <>
+          <App actionsStyle="inside" />
+          <Inbox />
+        </>,
+      );
+      advance(1000);
+      // Cut to 44 px by the wheel, after the two were laid out at 100 px
+      cut = true;
+      for (const { callback, targets } of observers) {
+        if (targets.includes(inside()!)) callback([], {} as ResizeObserver);
+      }
+      animate.mockClear();
+      rerender(
+        <>
+          <App actionsStyle="inside" />
+          <Inbox items={four} />
+        </>,
+      );
+      // Still 44 px: nothing to resize. From the 100 px it had before the cut, it grew, then shrank back
+      const fromFull = animate.mock.contexts.some(
+        (context, index) => context === inside() && (animate.mock.calls[index][0] as Keyframe[])[0]?.width === "100px",
+      );
+      expect(fromFull).toBe(false);
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+      Object.defineProperty(HTMLElement.prototype, "offsetWidth", width);
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("in the pill, fold away before they go when there are none", async () => {
     const fold = watchFold();
     try {

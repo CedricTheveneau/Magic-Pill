@@ -217,6 +217,18 @@ const keyOf = (item: PillActionItem) => item.id ?? item.label;
  */
 function useInsideResize(items: readonly PillActionItem[], track: { current: HTMLElement | null }, resizes: boolean) {
   const length = useRef<number | undefined>(undefined);
+  // Its length as drawn, whatever changed it: measured only as the list changed, it was still the
+  // length two actions had in full when their wheel then cut them short, and the first list after
+  // grew from there before shrinking to its cut (round 4)
+  useEffect(() => {
+    const row = track.current;
+    if (!row || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      length.current = getComputedStyle(row).flexDirection.startsWith("column") ? row.offsetHeight : row.offsetWidth;
+    });
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [track]);
   useIsomorphicLayoutEffect(() => {
     const row = track.current;
     if (!row) return;
