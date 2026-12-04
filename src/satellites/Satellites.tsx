@@ -969,8 +969,17 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       }
       // (not to a new spot in a pass following a resize: through the host, once it has settled)
       if (box && atomOut && settled && !rejoining.current.has(ACTIONS) && !holding && !joinHold && (animate || !moved) && turnPhase.current !== "closing") {
-        // By the edge that faces the host: an action's label opening on hover grows away from it
-        const before = alongOf(box) < hostAlong;
+        // By the edge that faces the host: an action's label opening on hover grows away from it. In a
+        // row of their own above or below it (actionsSide="beside"), by the end lined up with it: by
+        // the far one, they grew from the end that moves, and another list's size jumped (round 4)
+        const hostLength = vertical ? root.offsetHeight : root.offsetWidth;
+        const hostStart = hostAlong - hostLength / 2;
+        const boxStart = vertical ? box.top : box.left;
+        const boxEnd = boxStart + (vertical ? box.height : box.width);
+        const acrossHost = boxEnd > hostStart + 0.5 && boxStart < hostStart + hostLength - 0.5;
+        const before = acrossHost
+          ? Math.abs(boxEnd - (hostStart + hostLength)) < Math.abs(boxStart - hostStart)
+          : alongOf(box) < hostAlong;
         const width = atomElement.offsetWidth || box.width;
         const height = atomElement.offsetHeight || box.height;
         // From where it was placed, not where an animation has it now

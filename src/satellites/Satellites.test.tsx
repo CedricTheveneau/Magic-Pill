@@ -373,6 +373,39 @@ describe("the satellites' electrons", () => {
     }
   });
 
+  it("beside the host, in a row of their own, resize for another list from the end lined up with it (round 4)", async () => {
+    // A 300 px host on a 1200 px screen, the actions above it from its start: 56 px an action, 16 px of padding
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.satellite === "actions") return this.dataset.presence === "rest" ? 72 : 16 + 56 * this.querySelectorAll('[data-mp="action"]:not([data-action-leaving])').length;
+      if (this.dataset.satellite) return 72;
+      return this.dataset.mp === "pill" ? 300 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.mp === "pill" ? 72 : 0;
+    });
+    vi.stubGlobal("innerWidth", 1200);
+    vi.stubGlobal("innerHeight", 800);
+    const animate = vi.fn((..._args: unknown[]) => ({ id: "", cancel() {}, finished: Promise.resolve(), playState: "finished" }));
+    Object.defineProperty(HTMLElement.prototype, "animate", { value: animate, configurable: true, writable: true });
+    const action = (label: string) => ({ icon: <span>•</span>, label });
+    try {
+      render(<App actionsSide="beside" />);
+      act(() => pill().setActions([action("Write"), action("Done")]));
+      for (let step = 0; step < 10; step++) await act(async () => void vi.advanceTimersByTime(100));
+      const actions = document.querySelector<HTMLElement>('[data-satellite="actions"]')!;
+      const left = actions.style.left;
+      animate.mockClear();
+      act(() => pill().setActions([action("Write"), action("Done"), action("New"), action("Search")]));
+      await act(async () => void vi.advanceTimersByTime(10));
+      // Their start stays put, and their size animates: held by their far end, it jumped
+      expect(actions.style.left).toBe(left);
+      const own = animate.mock.contexts.flatMap((context, index) => (context === actions ? [animate.mock.calls[index][0] as Keyframe[]] : []));
+      expect(own.some((frames) => frames[0]?.width === "128px" && frames[1]?.width === "240px")).toBe(true);
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+    }
+  });
+
   it("going to the other side with another list, go into the host at the size they had (B14)", async () => {
     // As above: a 300 px host on a 1200 px screen, 56 px an action, 16 px of padding
     vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
