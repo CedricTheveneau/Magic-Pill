@@ -2,6 +2,7 @@
 import {
   Fragment,
   forwardRef,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -476,6 +477,30 @@ const MagicPill = forwardRef<HTMLElement, MagicPillProps>(function MagicPill(
       }
     };
 
+  // A panel opening while the satellites have to go into the pill for it (no room for them beside it):
+  // the pill keeps what it shows until they're in, then opens its panel as it always does. It opened
+  // at once, and showed its panel in the small pill while they went in (round 4). "pending": asked
+  // for, the satellites deciding in this pass (their layout effect runs before this component's);
+  // "waiting": they're going in; "open": shown
+  const wantsPanel = displayed.presence === "panel";
+  const [panelGate, setPanelGate] = useState<"closed" | "pending" | "waiting" | "open">(wantsPanel ? "open" : "closed");
+  if (satellites && wantsPanel && panelGate === "closed") setPanelGate("pending");
+  if (!wantsPanel && panelGate !== "closed") setPanelGate("closed");
+  const satellitesHoldPanel = useRef(false);
+  const holdPanel = useCallback((hold: boolean) => {
+    satellitesHoldPanel.current = hold;
+    if (!hold) setPanelGate((gate) => (gate === "closed" ? gate : "open"));
+  }, []);
+  useIsomorphicLayoutEffect(() => {
+    if (panelGate === "pending") setPanelGate(satellitesHoldPanel.current ? "waiting" : "open");
+  }, [panelGate]);
+  // What the pill shows meanwhile: what it showed before the panel was asked for
+  const shownBeforePanel = useRef<PillPresence>(displayed.presence === "panel" ? "compact" : displayed.presence);
+  const pillPresence = satellites && wantsPanel && panelGate !== "open" ? shownBeforePanel.current : displayed.presence;
+  useIsomorphicLayoutEffect(() => {
+    if (pillPresence !== "panel") shownBeforePanel.current = pillPresence;
+  }, [pillPresence]);
+
   // What the satellites see of the host (magic-pill/satellites)
   // (its satellites take the tokens set in its style)
   const satelliteHost: SatelliteHost | undefined = satellites
@@ -492,7 +517,8 @@ const MagicPill = forwardRef<HTMLElement, MagicPillProps>(function MagicPill(
           target.kind === "notification" ||
           displayed.scene.kind === "notification" ||
           (hasBase && !isOpen(displayed.presence)),
-        panel: displayed.presence === "panel",
+        panel: wantsPanel,
+        holdPanel,
         linkComponent,
         variant,
         theme: rest.theme,
@@ -585,7 +611,7 @@ const MagicPill = forwardRef<HTMLElement, MagicPillProps>(function MagicPill(
             : rest.style
         }
         variant={sceneVariant}
-        presence={displayed.presence}
+        presence={pillPresence}
         onPresenceChange={presenceHandler(displayedRef, setDisplayed)}
         onPointerEnter={(event) => {
           onPointerEnter?.(event);

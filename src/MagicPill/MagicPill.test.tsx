@@ -1,9 +1,11 @@
+import { useLayoutEffect } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import MagicPill from "./MagicPill";
 import { usePill } from "../Pill/PillContext";
-import { PillMessage } from "../Pill/parts";
+import { PillActions, PillMessage } from "../Pill/parts";
+import { PillPanel, PillPanelTrigger } from "../Pill/PillPanel";
 import { PillNavbar } from "../PillNavbar/PillNavbar";
 import { getStore, pill, resetStores, type NotifyInput } from "../store/store";
 import { usePillQueue } from "../store/usePillQueue";
@@ -895,5 +897,53 @@ describe("the page's actions' wheel", () => {
     expect(last()).toBe(false);
     rerender(<MagicPill satellites={satellites} actionsStyle="detached" actionsWheel />);
     expect(last()).toBe(true);
+  });
+});
+
+describe("a panel opening while the satellites go into the pill (round 4)", () => {
+  beforeEach(() => resetStores());
+
+  /** Satellites that go in for a panel when `goIn`, and say when they're in */
+  function satellitesThat(goIn: boolean) {
+    const done = { release: () => {} };
+    const Layer = ({ host }: { host: SatelliteHost }) => {
+      useLayoutEffect(() => {
+        if (!goIn || !host.panel) return;
+        host.holdPanel?.(true);
+        done.release = () => host.holdPanel?.(false);
+      }, [host.panel]);
+      return null;
+    };
+    const satellites: PillSatellites = { Layer, Inside: () => null };
+    return { satellites, done };
+  }
+  const App = ({ satellites }: { satellites: PillSatellites }) => (
+    <MagicPill satellites={satellites}>
+      <PillMessage>Focus</PillMessage>
+      <PillActions>
+        <PillPanelTrigger label="Timer settings" />
+      </PillActions>
+      <PillPanel title="Timer settings">
+        <p>Twenty-five minutes</p>
+      </PillPanel>
+    </MagicPill>
+  );
+  const host = () => document.querySelector<HTMLElement>('[data-mp="pill"]')!;
+
+  it("keeps what the pill shows until they're in, then opens it", () => {
+    const { satellites, done } = satellitesThat(true);
+    render(<App satellites={satellites} />);
+    fireEvent.click(screen.getByRole("button", { name: "Timer settings" }));
+    // Its message and its trigger, as before: not the panel in the small pill
+    expect(host().dataset.presence).toBe("compact");
+    act(() => done.release());
+    expect(host().dataset.presence).toBe("panel");
+  });
+
+  it("opens it at once when they don't go in", () => {
+    const { satellites } = satellitesThat(false);
+    render(<App satellites={satellites} />);
+    fireEvent.click(screen.getByRole("button", { name: "Timer settings" }));
+    expect(host().dataset.presence).toBe("panel");
   });
 });

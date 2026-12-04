@@ -16,7 +16,7 @@ import {
 
 import Pill from "../Pill/Pill";
 import { atEdgeOf, atPoint, DROPLET, playNecks, playOrbit, SPLIT, type Inside } from "../Pill/goo";
-import { cancel, holdOpening, MORPH, MOVE, replayOpening } from "../Pill/morph";
+import { cancel, MORPH, MOVE } from "../Pill/morph";
 import { PillProgress } from "../Pill/PillProgress";
 import type { PillPlacement, PillPresence } from "../Pill/types";
 import { findActiveIndex } from "../PillNavbar/matchPath";
@@ -442,7 +442,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
   const [inPanel, setInPanel] = useState(false);
   if (inPanel && !host.panel) setInPanel(false);
   const panelTucked = inPanel && host.panel;
-  // The panel's opening, held while they go in (A36)
+  // The panel, kept from opening while they go in (A36, round 4: host.holdPanel)
   const panelHeld = useRef(false);
   // Switched out of the pill, waiting for the ones in it to fold away
   const comingOut = detached && !!actions && !tucked && !panelTucked && (waits || handoff === "out");
@@ -626,6 +626,20 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         const beside = panelPlan.reserve > 0 && panelPlan.movedBeside.length === 0;
         if (!beside || whole + panelPlan.reserve > input.viewport.width - offset * 2 + 0.5) {
           setInPanel(true);
+          // The pill doesn't open its panel until they're in (below, as their room goes): it showed
+          // the panel in the small pill while they went in, then opened. If no room is given back,
+          // it opens once they've had the time to go in
+          if (animate && !prefersReducedMotion() && host.holdPanel && !panelHeld.current) {
+            panelHeld.current = true;
+            host.holdPanel(true);
+            const { fade, exit } = durations(root);
+            const release = host.holdPanel;
+            setTimeout(() => {
+              if (!panelHeld.current) return;
+              panelHeld.current = false;
+              release(false);
+            }, fade + exit + 200);
+          }
           return;
         }
       }
@@ -844,9 +858,9 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         // re-centres (it jumped wider, half off the screen, then slid back)
         const after = root.offsetWidth;
         if (panelHeld.current) {
-          // Opening, held while they went in: it opens now, in one motion, to the room they freed
+          // In: the panel opens now, as it always does, into the room they freed
           panelHeld.current = false;
-          replayOpening(root);
+          host.holdPanel?.(false);
         } else if (moving && host.panel && Math.abs(after - before) > 0.5) {
           root.animate([{ inlineSize: `${before}px` }, { inlineSize: `${after}px` }], { id: SHIFT, duration: timings.change, easing: "ease-in-out" });
         }
@@ -1159,21 +1173,6 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
     );
     if (passing.size > 1) playNecks([...passing], timings.change);
 
-    // Going in for a panel opening with no room for them beside it: the panel waits, held at its start,
-    // until they're in, and opens then to its full length in one motion (above, as the room goes). It
-    // opened part way as they went in, then again once they were in: two motions, one over the other
-    if (animate && moving && panelTucked && !panelHeld.current && entries.some((entry) => presences.current.get(entry.electron.id) === "compact")) {
-      if (holdOpening(root)) {
-        panelHeld.current = true;
-        // (in case no room is given back: it opens then anyway)
-        const { fade, exit } = durations(root);
-        setTimeout(() => {
-          if (!panelHeld.current) return;
-          panelHeld.current = false;
-          replayOpening(root);
-        }, fade + exit + 200);
-      }
-    }
     if (!host.panel) panelHeld.current = false;
     // Holding: the next pass, once it's back in, takes the others' changes
     if (animate && !holding) {
