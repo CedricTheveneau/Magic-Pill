@@ -88,6 +88,7 @@
 - **Beta:** a panel opening while the electrons go into the pill for it (no room for them beside it) waits for them with the pill as it was, then opens as it always does: it showed its panel in the small pill while they went in
 - **Beta:** the page's actions in a row of their own above or below the pill (`actionsSide="beside"`) resize for another list from the end lined up with the pill: their new size jumped in at once
 - **Beta:** the page's actions in the pill, cut short by their wheel, no longer grow for a moment the first time another list comes: their row resized from the length it had before the wheel cut it, then shrank back
+- **Beta:** the page's actions switched into the pill close to a circle where they stand, then go in as one; switched out, they come out as a circle and open to their pill, then their content shows. Going in with the electrons (leaving the page), they round into a circle on the way. They went in as a small pill, at their own proportions
 
 ### Changed
 - **Beta:** `actionsWheel` is on by default for the page's actions in the pill (`actionsStyle="inside"`): short of room, they show what fits next to the navbar and turn the rest in their wheel; `false` shows them all. Still off by default for a pill of their own

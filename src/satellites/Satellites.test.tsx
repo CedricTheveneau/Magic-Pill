@@ -20,6 +20,7 @@ vi.mock("../Pill/goo", async (importOriginal) => {
 const FADE = 150;
 const CHANGE = 250;
 const EXIT = 300;
+const ENTER = 500;
 
 const electron = () => document.querySelector<HTMLElement>('[data-mp="pill"][data-satellite="electron"]');
 const host = () => document.querySelector<HTMLElement>('[data-mp="pill"]:not([data-satellite])')!;
@@ -1168,8 +1169,12 @@ describe("the page's actions", () => {
     return { finish: async () => act(async () => finish()) };
   }
 
-  it("switched into the pill, go into it at their size, shrinking only as the droplet", () => {
-    // Their size morph to a circle ran with the droplet from their start edge: they shrank short of the pill
+  /** What the actions' own pill was animated with: [keyframes, options] */
+  const animationsOf = (animate: ReturnType<typeof vi.fn>, element: Element) =>
+    animate.mock.contexts.flatMap((context, index) => (context === element ? [animate.mock.calls[index] as [Keyframe[], KeyframeAnimationOptions]] : []));
+
+  it("switched into the pill, close to a circle where they stand, then go in as one (round 4)", () => {
+    // They went in as a small pill, at their own proportions
     const animate = vi.fn((..._args: unknown[]) => ({ id: "", cancel() {}, finished: Promise.resolve(), playState: "finished" }));
     Object.defineProperty(HTMLElement.prototype, "animate", { value: animate, configurable: true, writable: true });
     try {
@@ -1181,30 +1186,82 @@ describe("the page's actions", () => {
       );
       advance(100);
       const own = atom()!;
-      // Laid out at their size, drawn small (still coming out): held at the size they're laid out at (A33)
+      // Laid out at their size, drawn small (still coming out): from the size they're laid out at (A33)
       vi.spyOn(own, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, width: 36, height: 11, right: 36, bottom: 11, x: 0, y: 0, toJSON: () => ({}) } as DOMRect);
       Object.defineProperty(own, "offsetWidth", { value: 240, configurable: true });
       Object.defineProperty(own, "offsetHeight", { value: 72, configurable: true });
       animate.mockClear();
+      vi.mocked(playOrbit).mockClear();
       rerender(
         <>
           <App actionsStyle="inside" />
           <Inbox />
         </>,
       );
-      const held = animate.mock.contexts.flatMap((context, index) => (context === own ? [animate.mock.calls[index]] : []));
-      expect(held).toContainEqual([
-        [expect.objectContaining({ width: "240px", height: "72px" }), expect.objectContaining({ width: "240px", height: "72px" })],
-        expect.objectContaining({ duration: FADE + EXIT, fill: "forwards" }),
+      const total = FADE + CHANGE + EXIT;
+      // Their content fades, then they close to a circle, and stay one while they go in
+      expect(animationsOf(animate, own)).toContainEqual([
+        [
+          expect.objectContaining({ width: "240px", height: "72px", minWidth: "0px", maxWidth: "none" }),
+          expect.objectContaining({ width: "240px", height: "72px", offset: FADE / total }),
+          expect.objectContaining({ width: "72px", height: "72px", offset: (FADE + CHANGE) / total }),
+          expect.objectContaining({ width: "72px", height: "72px" }),
+        ],
+        expect.objectContaining({ duration: total, fill: "forwards", composite: "replace" }),
+      ]);
+      // Around their centre: half of what their width loses, on top of the droplet's own motion
+      expect(animationsOf(animate, own)).toContainEqual([
+        [{ translate: "0px 0px" }, { translate: "0px 0px", offset: FADE / total }, { translate: "84px 0px", offset: (FADE + CHANGE) / total }, { translate: "84px 0px" }],
+        expect.objectContaining({ duration: total, composite: "add" }),
+      ]);
+      // The droplet waits for the circle
+      const join = vi.mocked(playOrbit).mock.calls.find(([, items, kind]) => kind === "close" && items[0]?.element === own);
+      expect(join?.[1][0].delay).toBe(FADE + CHANGE);
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+    }
+  });
+
+  it("come out of the host as a circle, then open to their pill, then show their content (round 4)", () => {
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.satellite === "actions" ? 240 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.satellite === "actions" ? 72 : 0;
+    });
+    const animate = vi.fn((..._args: unknown[]) => ({ id: "", cancel() {}, finished: Promise.resolve(), playState: "finished" }));
+    Object.defineProperty(HTMLElement.prototype, "animate", { value: animate, configurable: true, writable: true });
+    try {
+      render(
+        <>
+          <App />
+          <Inbox />
+        </>,
+      );
+      advance(100);
+      const own = atom()!;
+      const total = ENTER + CHANGE + FADE;
+      expect(animationsOf(animate, own)).toContainEqual([
+        [
+          expect.objectContaining({ width: "72px", height: "72px" }),
+          expect.objectContaining({ width: "72px", height: "72px", offset: ENTER / total }),
+          expect.objectContaining({ width: "240px", height: "72px", offset: (ENTER + CHANGE) / total }),
+          expect.objectContaining({ width: "240px", height: "72px" }),
+        ],
+        expect.objectContaining({ duration: total, fill: "backwards", composite: "replace" }),
+      ]);
+      // Their content once their pill has opened
+      const content = own.firstElementChild!;
+      expect(animationsOf(animate, content)).toContainEqual([
+        [{ opacity: 0 }, { opacity: 0, offset: (ENTER + CHANGE) / total }, { opacity: 1 }],
+        expect.objectContaining({ duration: total }),
       ]);
     } finally {
       delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
     }
   });
 
-  it("go in at once when there are none (leaving the page), with the electrons, held at their size until they're in", () => {
-    // They stood still while their content faded, an electron going in meanwhile, then turned into a circle
-    // in one frame as the morph to a circle ended (only their width and height were held), then went in
+  it("go in at once when there are none (leaving the page), with the electrons, rounding into a circle on the way", () => {
     const animate = vi.fn((..._args: unknown[]) => ({ id: "", cancel() {}, finished: Promise.resolve(), playState: "finished" }));
     Object.defineProperty(HTMLElement.prototype, "animate", { value: animate, configurable: true, writable: true });
     try {
@@ -1226,13 +1283,15 @@ describe("the page's actions", () => {
           <Inbox items={null} />
         </>,
       );
+      // At once, in the electrons' time: the host takes the next page's shape once they're in
       const join = vi.mocked(playOrbit).mock.calls.find(([, items, kind]) => kind === "close" && items[0]?.element === own);
       expect(join?.[1][0].delay).toBe(0);
-      const held = animate.mock.contexts.flatMap((context, index) => (context === own ? [animate.mock.calls[index]] : []));
-      expect(held).toContainEqual([
+      // Rounding into a circle on the way, every size bound held: by their width and height only, a column
+      // turned into a circle in one frame (A38)
+      expect(animationsOf(animate, own)).toContainEqual([
         [
           expect.objectContaining({ width: "72px", height: "240px", minHeight: "0px", maxHeight: "none" }),
-          expect.objectContaining({ width: "72px", height: "240px", minHeight: "0px", maxHeight: "none" }),
+          expect.objectContaining({ width: "72px", height: "72px", minHeight: "0px", maxHeight: "none" }),
         ],
         expect.objectContaining({ duration: EXIT, fill: "forwards" }),
       ]);
@@ -1259,7 +1318,8 @@ describe("the page's actions", () => {
     // Not twice: their own pill goes in, the pill doesn't show them yet (nor grow for them)
     expect(atom()?.dataset.presence).toBe("hidden");
     expect(inside()).toBeNull();
-    advance(FADE + EXIT + 20);
+    // (closing to a circle, then going in as one)
+    advance(FADE + CHANGE + EXIT + 20);
     expect(atom()).toBeNull();
     expect(inside()).not.toBeNull();
   });

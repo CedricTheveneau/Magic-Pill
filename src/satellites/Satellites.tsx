@@ -30,6 +30,7 @@ import { setHandoff, useHandoff } from "./handoff";
 import { durations, otherPills, SHIFT, toPixels } from "./measure";
 import { Orbitals } from "./Orbitals";
 import { ActionList, useHostActions } from "./Actions";
+import { closeToCircle, closingTime, openFromCircle } from "./circle";
 import type { SatelliteHost } from "./types";
 
 // Fixed on the screen, placed by script; the stylesheet's inline placement gives it no z-index.
@@ -632,13 +633,14 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
           if (animate && !prefersReducedMotion() && host.holdPanel && !panelHeld.current) {
             panelHeld.current = true;
             host.holdPanel(true);
-            const { fade, exit } = durations(root);
+            // (at the latest: the page's actions close to a circle before they go in, circle.ts)
+            const { fade, change, exit } = durations(root);
             const release = host.holdPanel;
             setTimeout(() => {
               if (!panelHeld.current) return;
               panelHeld.current = false;
               release(false);
-            }, fade + exit + 200);
+            }, closingTime({ fade, change }) + exit + 200);
           }
           return;
         }
@@ -750,8 +752,10 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       if (!atomOut && (actionsWere === "compact" || actionsWere === "rest")) joining.push(atomElement ?? undefined);
       const going = joining.filter((element): element is HTMLElement => !!element);
       const lasts = going.map((element) => {
-        const { fade, exit } = durations(element);
-        return fade + exit;
+        const { fade, change, exit } = durations(element);
+        // (switched into the pill, the page's actions close to a circle first, circle.ts)
+        const closesFirst = element === atomElement && host.actionsStyle === "inside" && goingIn.current;
+        return closesFirst ? closingTime({ fade, change }) + exit : fade + exit;
       });
       const now = performance.now();
       const until = now + Math.max(0, ...lasts);
@@ -1028,6 +1032,8 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
           cancel(atomElement, MORPH, true);
           cancel(atomElement, MOVE);
           drop(root, atomElement, "split", 0, durations(atomElement).enter, splitAt, slide, settlesIn(root));
+          // As a circle, then opening to their pill, then their content showing (circle.ts)
+          openFromCircle(atomElement, durations(atomElement), durations(atomElement).enter);
         } else if (moving && (was === "compact" || was === "rest") && Number.isFinite(from.left) && Number.isFinite(from.top)) {
           // Further along their side (the host resizing, the group gathering or spreading), or resized where
           // they are: they slide there, at their old size growing (or shrinking) to the new one on the way,
@@ -1061,40 +1067,37 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
           }
         }
       } else if (animate && !atomOut && (was === "compact" || was === "rest")) {
-        const { fade, exit } = durations(atomElement);
-        // Back into the host at the size they have, shrinking only as the droplet (as an electron goes
-        // in, and as they come out: from their size drawn small). Their size morph to a circle ran
-        // with it from their start edge: their centre went away from the host, and they shrank short of it
-        // (their size as laid out: still coming out, they're drawn small, and held at that they went in
-        // as a dot off to the side of the host, A33)
+        const timings = durations(atomElement);
+        const { fade, exit } = timings;
+        // Back into the host as a circle (circle.ts): they went in as a small pill, at their own
+        // proportions (round 4, C1). Their size morph to a circle, running with the droplet from their
+        // start edge, took their centre away from the host: closed around it by circle.ts. From their
+        // size as laid out: still coming out, they're drawn small, and held at that they went in as a
+        // dot off to the side of the host (A33)
         const heldWidth = atomElement.offsetWidth;
         const heldHeight = atomElement.offsetHeight;
-        const holdSize = (duration: number) => {
-          if (reduced || typeof atomElement.animate !== "function" || heldWidth <= 0) return;
-          // Every size the morph to a circle sets, the bounds too: held by its width and height only, a
-          // column turned into a circle in one frame as that morph ended, before it was in (A38)
-          const size = { width: `${heldWidth}px`, height: `${heldHeight}px`, minWidth: "0px", maxWidth: "none", minHeight: "0px", maxHeight: "none" };
-          atomElement.animate([size, size], { id: SPLIT, duration, fill: "forwards" });
-        };
         if (styleChanged && host.actionsStyle === "inside" && goingIn.current) {
           // Switched into the pill: back into it as when they hide, the pill showing them once they're in
           // (handoff.ts). They used to bud into their spot in the pill as it showed them already: twice,
           // and the pill jumped to its new length at once
+          // Their content fades, they close to a circle where they stand, then the circle goes in
           setHandoff(host.store, "in");
-          drop(root, atomElement, "join", fade, exit);
-          holdSize(fade + exit);
+          const closing = closingTime(timings);
+          drop(root, atomElement, "join", closing, exit);
+          closeToCircle(atomElement, heldWidth, heldHeight, exit, timings);
           setTimeout(() => {
             goingIn.current = false;
             setHandoff(host.store, undefined);
             refresh();
-          }, fade + exit + 20);
+          }, closing + exit + 20);
         } else if (tucked) {
           bud(root, atomElement, "join", 0, Math.max(exit, fade + durations(atomElement).change), hostCentre());
         } else {
-          // At once, with the electrons going in (leaving the page): their content fades in the droplet.
-          // After it faded first, they stood still while an electron went in, then went in themselves
+          // At once, with the electrons going in (leaving the page), rounding into a circle on the way: their
+          // content fades in the droplet. After it faded first, they stood still while an electron went in,
+          // then went in themselves (A38)
           drop(root, atomElement, "join", 0, exit);
-          holdSize(exit);
+          closeToCircle(atomElement, heldWidth, heldHeight, exit);
           // Going in from now on, even while the others hold their places (an electron changing rows):
           // seen as still out, each pass played the way in again, from the start (A38)
           presences.current.set(ACTIONS, "hidden");

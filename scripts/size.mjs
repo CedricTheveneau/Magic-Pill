@@ -164,8 +164,10 @@ const PROBES = [
     // turned actions sliding from their circle (A39), and a panel's opening held while they go in (A36),
     // then 36.50 kB for QA round 4: 36.26 kB with the panel waiting in the host (the quick start's,
     // above) instead of the hold and replay of its morph, a row of actions above or below the pill
-    // resizing from the end lined up with it, and the row in the pill keeping its drawn length
-    budget: 36.5 * KB,
+    // resizing from the end lined up with it, and the row in the pill keeping its drawn length,
+    // then 36.75 kB for the actions going into the host as a circle and coming out as one (round 4,
+    // C1, satellites/circle.ts): 36.59 kB
+    budget: 36.75 * KB,
   },
 ];
 const STYLESHEETS = [
