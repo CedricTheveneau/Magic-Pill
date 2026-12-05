@@ -24,13 +24,13 @@ On top of it come ready-made **templates** (a notification, a navbar, a form pan
  - [X] Anything inside: messages, icons and panels are React content; build your own templates from the same parts
  - [X] Shape-changing animations (circle ↔ pill ↔ panel) at the pill's real size, notifications that slide into each other, a pill that travels when its placement changes, all respecting reduced motion
  - [X] Notifications laid out the way the pill is: in one row, in rows, and in a sidebar as cards or as a flag out of its edge
- - [X] **Beta:** the Electron, a small round pill that splits out of the main one to keep a background activity (a timer, an upload) in reach anywhere in the app (optional)
+ - [X] **Beta:** the Electron, a small round pill that splits out of the main one to keep a background activity (a timer, an upload) in reach anywhere in the app, with its quick actions fanned out around it; and the page's own actions next to the pill (optional)
  - [X] Forms: fields on native controls, in a panel or in the pill, validated by the browser, and a calendar (optional)
  - [X] Themes (optional): glass and Liquid Glass, with refraction, a pointer light and adaptive tinting, or a theme of your own from the tokens
  - [X] Accessible: screen reader announcements, keyboard focus pauses the countdown, focus handling for panels and modals
  - [X] Works in any React 18+ app, including React Server Components (Next.js App Router), with any router
  - [X] Styles you can override without `!important`, design tokens, no fonts loaded behind your back
- - [X] Tiny: the quick start adds about **20 kB gzipped** to your app (16 kB of JavaScript + 4.4 kB of CSS, minified by your bundler), checked in CI. Unused parts are tree-shaken.
+ - [X] Tiny: the quick start adds about **22 kB gzipped** to your app (17.4 kB of JavaScript + 4.6 kB of CSS, minified by your bundler), checked in CI; the Electron's optional entry about 20 kB more. Unused parts are tree-shaken.
  - [X] Written in TypeScript, zero runtime dependencies
 
 ## Installation
@@ -378,6 +378,8 @@ export function InboxPage() {
 
 Short of room, the actions turn across first (`"auto"`, or show what fits with `actionsWheel`), then the farthest ones go beside the pill: the last electrons, then the first electron and the actions, the nearer of them last. They slide with the group as it changes (gathered or spread, another one coming or going).
 
+They go into the host and come out of it as a circle: their icons fade, they close to a circle at the pill's level (a column beside a bottom pill closes down to it), then the circle goes in. Leaving their page, the pill waits for them before it takes the next page's shape; a panel with no room for them beside it waits for them before it opens. Coming out, a circle opens to their pill, then their icons show. Changing sides, they go in and come out on the other side the same way; in the pill, they fold away on one side before they open on the other.
+
 ## The primitive
 Everything above is built from `<Pill>` and its parts, and you can use them directly. A `<Pill>` you write yourself isn't connected to `pill()`: you control it with props.
 
@@ -414,6 +416,7 @@ Any other prop (`className`, `aria-label`, `ref`…) goes to the element.
 - `PillIcon`: the leading icon. Decorative unless you give it a `label`.
 - `PillDivider`: the thin line after the icon.
 - `PillMessage`: the message, in the italic serif.
+- `PillProgress`: a progress ring around a value or an icon, in the text colour (`--mp-progress-size`, `--mp-progress-width`).
 - `PillActions` and `PillAction`: round buttons. `label` is required: it's the accessible name, and it shows on hover, on focus, with `expanded`, or at the `expanded` level. A `PillAction` is a `<button>` with `onClick`, or a link with `href` (through `linkComponent` if you pass one).
 - `PillPanel` and `PillPanelTrigger`: content shown at the `panel` level, and the action that opens it. The panel takes the focus when it opens, closes on Escape or with its close button (`closeLabel`, `closeIcon`, and `closeExpanded` to always show the label), and gives the focus back to the trigger. `titleAction` goes at the end of the title's row and `footer` before the close button, which is then quieter (an outline, `--mp-close`). **Several panels in one pill:** give each a `name`, and its trigger the same `panel`.
 
@@ -762,7 +765,7 @@ import { MagicPill, PillOptics } from "magic-pill";
 - **Safe links:** links only render relative, `http(s):`, `mailto:` and `tel:` URLs. Anything else, such as `javascript:`, renders without a link (with a warning in development). React 18 doesn't block those URLs by itself.
 
 ## TypeScript
-Everything is typed, and every component's props are exported as `<Component>Props` (`MagicPillProps`, `PillProps`, `PillFormPanelProps`, `PillInputProps`…). The other main types are `NotifyOptions`, `NotifyInput`, `PillController`, `PillPresence`, `PillPlacement`, `PillVariant`, `PillTheme`, `NotificationLayout`, `NavItem`, `LinkComponent` and `SendHandler`.
+Everything is typed, and every component's props are exported as `<Component>Props` (`MagicPillProps`, `PillProps`, `PillFormPanelProps`, `PillInputProps`…). The other main types are `NotifyOptions`, `NotifyInput`, `PillController`, `PillPresence`, `PillPlacement`, `PillVariant`, `PillTheme`, `NotificationLayout`, `NavItem`, `LinkComponent` and `SendHandler`. For the Electron (beta): `ElectronOptions`, `Orbital` and `PillActionItem`, and from `magic-pill/satellites`, `PillSatellites` and the host props' values (`ActionsStyle`, `ActionsSide`, `ElectronSide`…).
 
 ## Build your own
 Maybe what I brought to the table wasn't enough but you like the idea behind it, that's why Magic Pill is under [MIT License](https://www.tldrlegal.com/license/mit-license), which means you can pretty much do whatever you want and build upon my own version of Magic Pill to bring it to new heights or just make it your own.
@@ -809,10 +812,11 @@ Magic Pill is distributed under the [MIT License](https://www.tldrlegal.com/lice
 ## What's next?
 | Coming next | Done in 9.x |
 |-----------|-----------|
-| The Electron: a small circle that splits off the pill to keep an activity (a timer, a call, an upload) within reach | A documentation site with live examples |
-| Toolbox and carousel indicator templates | Themes: glass, Liquid Glass, your own |
-| More layouts for vertical pills | Forms and a calendar |
-| Performance presets for the glass | Notification layouts: rows, cards, flags |
-| Usage from a CDN | Pills that share a spot line up instead of overlapping |
+| Smoother motion on every device, and a lighter, cleaner core | **Beta:** the Electron, its orbitals and the page's actions |
+| Carousel indicator templates | A documentation site with live examples |
+| More layouts for vertical pills | Themes: glass, Liquid Glass, your own |
+| Performance presets for the glass | Forms and a calendar |
+| Usage from a CDN | Notification layouts: rows, cards, flags |
+| | Pills that share a spot line up instead of overlapping |
 | | Animated morphing between contents, panels and placements, through the circle |
 | | Any icon (any React content), actions with `onClick` or `href`, full documentation, tests |
