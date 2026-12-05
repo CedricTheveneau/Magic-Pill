@@ -3,12 +3,13 @@
 // `actionsStyle` changes: one side waits for the other, so they never show
 // twice, nor the host jump. "in": their own pill is going back into the host
 // (the host shows them once it's in); "out": they're leaving the host (their
-// own pill comes out of it once they've gone).
+// own pill comes out of it once they've gone). "side": in the pill, they're
+// folding away from one of its places to open in the other.
 import { useSyncExternalStore } from "react";
 
 import type { PillStore } from "../store/store";
 
-export type Handoff = "in" | "out" | undefined;
+export type Handoff = "in" | "out" | "side" | undefined;
 
 interface Entry {
   value: Handoff;

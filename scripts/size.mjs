@@ -168,8 +168,11 @@ const PROBES = [
     // then 36.75 kB for the actions going into the host as a circle and coming out as one (round 4,
     // C1, satellites/circle.ts): 36.59 kB,
     // then 37 kB for the same leaving the page and for a panel, the circle at the pill's level and the
-    // droplet going in from it, and coming out to it (the user, after round 4): 36.80 kB
-    budget: 37 * KB,
+    // droplet going in from it, and coming out to it (the user, after round 4): 36.80 kB,
+    // then 37.25 kB for round 5's fixes: 37.07 kB with the actions closing to a circle as they change
+    // sides, folding away from one side of the pill before they open on the other, and the satellites
+    // planned beside the host as it will be once its morph is over (a panel closing)
+    budget: 37.25 * KB,
   },
 ];
 const STYLESHEETS = [

@@ -543,7 +543,9 @@ const MagicPill = forwardRef<HTMLElement, MagicPillProps>(function MagicPill(
       }
     : undefined;
   // Always there: in the pill (actionsStyle "inside"), or folding away from it as they switch out (satellites/Actions.tsx)
-  const inside = satellites && satelliteHost ? <satellites.Inside host={satelliteHost} /> : null;
+  // One in each of its places, before the content and after it: switching sides, the one there folds
+  // away first and the other opens then. A single one moved there, mounted anew: it vanished at once (round 5, V4)
+  const inside = (side: "start" | "end") => (satellites && satelliteHost ? <satellites.Inside host={satelliteHost} side={side} /> : null);
 
   const renderScene = (shownScene: Scene): ReactNode => {
     switch (shownScene.kind) {
@@ -552,9 +554,9 @@ const MagicPill = forwardRef<HTMLElement, MagicPillProps>(function MagicPill(
         // The page's actions inside the pill: before its content or after it, past a divider
         return (
           <Fragment key={shownScene.key}>
-            {actionsSide !== "end" && inside}
+            {inside("start")}
             {lastScenes.current.get(shownScene.key)?.children ?? lastBase.current}
-            {actionsSide === "end" && inside}
+            {inside("end")}
           </Fragment>
         );
       case "idle":

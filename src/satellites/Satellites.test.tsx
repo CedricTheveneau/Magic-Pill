@@ -7,7 +7,7 @@ import Pill from "../Pill/Pill";
 import { PillNavbar } from "../PillNavbar/PillNavbar";
 import { getStore, pill, resetStores, type ElectronOptions } from "../store/store";
 import { satellites, usePillActions } from "./index";
-import { drop, settlesIn } from "./Satellites";
+import { drop, settledHeight, settlesIn } from "./Satellites";
 import type { PillActionItem } from "../store/store";
 import { playOrbit } from "../Pill/goo";
 
@@ -44,6 +44,26 @@ function App({ pathname = "/", ...props }: { pathname?: string } & Partial<Param
     </MagicPill>
   );
 }
+
+describe("settledHeight", () => {
+  const withMorph = (frames: Keyframe[], playState = "running") => {
+    const root = document.createElement("div");
+    Object.defineProperty(root, "offsetHeight", { value: 296 });
+    const animation = { id: "mp-morph", playState, effect: { getKeyframes: () => frames } };
+    Object.assign(root, { getAnimations: () => [animation] });
+    return root;
+  };
+
+  it("is the host's height once its morph is over: a panel closing (round 5, V6)", () => {
+    // Planned from the height drawn, the satellites came out of the closing panel's top edge
+    expect(settledHeight(withMorph([{ height: "298px" }, { height: "72px" }]))).toBe(72);
+  });
+
+  it("is its height as it is with no morph running", () => {
+    expect(settledHeight(withMorph([{ height: "298px" }, { height: "72px" }], "finished"))).toBe(296);
+    expect(settledHeight(withMorph([{ opacity: 0 }, { opacity: 1 }]))).toBe(296);
+  });
+});
 
 describe("the controller", () => {
   beforeEach(() => resetStores());
@@ -428,6 +448,7 @@ describe("the satellites' electrons", () => {
       for (let step = 0; step < 10; step++) await act(async () => void vi.advanceTimersByTime(100));
       const actions = document.querySelector<HTMLElement>('[data-satellite="actions"]')!;
       animate.mockClear();
+      vi.mocked(playOrbit).mockClear();
       act(() => {
         pill().setActions([action("Write"), action("Done"), action("New"), action("Search")]);
         rerender(<App actionsSide="end" />);
@@ -438,6 +459,20 @@ describe("the satellites' electrons", () => {
         context === actions && (animate.mock.calls[index][1] as KeyframeAnimationOptions)?.id === "mp-satellite-hold" ? [animate.mock.calls[index][0] as Keyframe[]] : [],
       );
       expect(held).toContainEqual([expect.objectContaining({ width: "128px" }), expect.objectContaining({ width: "128px" })]);
+      // And from there, as a circle (round 5, V4): their content fades, they close to a circle at the
+      // pill's level, then the circle goes in. They shrank as a pill, at their own proportions
+      const total = FADE + CHANGE + EXIT;
+      const sizes = animate.mock.contexts.flatMap((context, index) =>
+        context === actions && (animate.mock.calls[index][1] as KeyframeAnimationOptions)?.composite === "replace" ? [animate.mock.calls[index][0] as Keyframe[]] : [],
+      );
+      expect(sizes).toContainEqual([
+        expect.objectContaining({ width: "128px", height: "72px" }),
+        expect.objectContaining({ width: "128px", height: "72px", offset: FADE / total }),
+        expect.objectContaining({ width: "72px", height: "72px", offset: (FADE + CHANGE) / total }),
+        expect.objectContaining({ width: "72px", height: "72px" }),
+      ]);
+      const join = vi.mocked(playOrbit).mock.calls.find(([, items, kind]) => kind === "close" && items[0]?.element === actions);
+      expect(join?.[1][0].delay).toBe(FADE + CHANGE);
     } finally {
       delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
     }
@@ -1367,6 +1402,36 @@ describe("the page's actions", () => {
     advance(FADE + CHANGE + EXIT + 20);
     expect(atom()).toBeNull();
     expect(inside()).not.toBeNull();
+  });
+
+  it("in the pill, moving to its other side, fold away where they are first, then open there (round 5, V4)", async () => {
+    const fold = watchFold();
+    try {
+      const { rerender } = render(
+        <>
+          <App actionsStyle="inside" />
+          <Inbox />
+        </>,
+      );
+      advance(100);
+      rerender(
+        <>
+          <App actionsStyle="inside" actionsSide="end" />
+          <Inbox />
+        </>,
+      );
+      // Still before the navbar, folding away: they vanished there at once, and opened after it
+      const rows = () => [...host().querySelectorAll<HTMLElement>('[data-mp="actions"][data-inside]')];
+      expect(rows()).toHaveLength(1);
+      expect(inside()?.hasAttribute("data-leaving")).toBe(true);
+      expect([...host().children].map((child) => child.getAttribute("data-mp")).slice(0, 3)).toEqual(["actions", "divider", "navbar"]);
+      await fold.finish();
+      expect(rows()).toHaveLength(1);
+      expect(inside()?.hasAttribute("data-leaving")).toBe(false);
+      expect([...host().children].map((child) => child.getAttribute("data-mp")).slice(0, 3)).toEqual(["navbar", "divider", "actions"]);
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+    }
   });
 
   it("switched out of the pill, fold away in it first: their own pill comes out once they've gone", async () => {
