@@ -448,6 +448,7 @@ describe("the satellites' electrons", () => {
       for (let step = 0; step < 10; step++) await act(async () => void vi.advanceTimersByTime(100));
       const actions = document.querySelector<HTMLElement>('[data-satellite="actions"]')!;
       animate.mockClear();
+      vi.mocked(playOrbit).mockClear();
       act(() => {
         pill().setActions([action("Write"), action("Done"), action("New"), action("Search")]);
         rerender(<App actionsSide="end" />);
@@ -458,6 +459,20 @@ describe("the satellites' electrons", () => {
         context === actions && (animate.mock.calls[index][1] as KeyframeAnimationOptions)?.id === "mp-satellite-hold" ? [animate.mock.calls[index][0] as Keyframe[]] : [],
       );
       expect(held).toContainEqual([expect.objectContaining({ width: "128px" }), expect.objectContaining({ width: "128px" })]);
+      // And from there, as a circle (round 5, V4): their content fades, they close to a circle at the
+      // pill's level, then the circle goes in. They shrank as a pill, at their own proportions
+      const total = FADE + CHANGE + EXIT;
+      const sizes = animate.mock.contexts.flatMap((context, index) =>
+        context === actions && (animate.mock.calls[index][1] as KeyframeAnimationOptions)?.composite === "replace" ? [animate.mock.calls[index][0] as Keyframe[]] : [],
+      );
+      expect(sizes).toContainEqual([
+        expect.objectContaining({ width: "128px", height: "72px" }),
+        expect.objectContaining({ width: "128px", height: "72px", offset: FADE / total }),
+        expect.objectContaining({ width: "72px", height: "72px", offset: (FADE + CHANGE) / total }),
+        expect.objectContaining({ width: "72px", height: "72px" }),
+      ]);
+      const join = vi.mocked(playOrbit).mock.calls.find(([, items, kind]) => kind === "close" && items[0]?.element === actions);
+      expect(join?.[1][0].delay).toBe(FADE + CHANGE);
     } finally {
       delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
     }

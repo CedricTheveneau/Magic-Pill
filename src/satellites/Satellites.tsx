@@ -963,13 +963,22 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
                 { id: HOLD_SIZE, duration: 60_000, fill: "forwards" },
               )
             : undefined;
-        rejoin(ACTIONS, atomElement, () => {
+        // As a circle, as everywhere else (circle.ts): their content fades, they close to a circle at
+        // the host's level, then it goes in. They went in as a pill shrinking at its own proportions
+        // (round 5, V4)
+        const timings = durations(atomElement);
+        const closing = closingTime(timings);
+        rejoining.current.add(ACTIONS);
+        drop(root, atomElement, "join", closing, timings.exit, undefined, undefined, 0, circleSpot(level));
+        closeToCircle(atomElement, old?.width ?? atomElement.offsetWidth, old?.height ?? atomElement.offsetHeight, timings.exit, level, timings);
+        setTimeout(() => {
+          rejoining.current.delete(ACTIONS);
           hold?.cancel();
           presences.current.set(ACTIONS, "hidden");
           spots.current.delete(ACTIONS);
           setActionsAcross(turnTo);
           refresh();
-        });
+        }, closing + timings.exit + 20);
       } else if (animate && atomOut && !settled && !rejoining.current.has(ACTIONS) && !spotHold) {
         // They turn after a render only, never while following the host as it resizes (no back and forth)
         setActionsAcross(layout.actionsAcross);
