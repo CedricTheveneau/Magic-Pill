@@ -86,7 +86,7 @@ export function Content() {
           mouse) for its quick actions, the orbitals.
         </p>
         <p className="hint">
-          It ships in <code>9.4.0-next</code> releases, and may still change. Start the timer below: it comes out of this
+          In beta since 9.4.0: its API may still change in a minor version. Start the timer below: it comes out of this
           site’s pill at once. The settings further down apply to it on every page.
         </p>
       </DocsHeader>
