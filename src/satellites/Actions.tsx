@@ -375,9 +375,13 @@ const stopInside = (...elements: (Element | null | undefined)[]) => {
  * the pill, they wait for their own pill to go back into it; switching away, their own pill waits
  * for them to have gone (handoff.ts).
  */
-export function InsideActions({ host }: { host: SatelliteHost }) {
+export function InsideActions({ host, side }: { host: SatelliteHost; side?: "start" | "end" }) {
   const items = useHostActions(host);
   const handoff = useHandoff(host.store);
+  // Theirs is this place (before the pill's content, or after it), if the pill gives it one
+  const placeOf = (actionsSide: string) => (actionsSide === "end" ? "end" : "start");
+  const here = side ?? placeOf(host.actionsSide);
+  const mine = placeOf(host.actionsSide) === here;
   const inside = host.actionsStyle === "inside";
   // Just switched to the pill: a frame to hear whether their own pill goes back into it first
   const [style, setStyle] = useState(host.actionsStyle);
@@ -391,7 +395,19 @@ export function InsideActions({ host }: { host: SatelliteHost }) {
   useEffect(() => {
     if (waiting) setWaiting(false);
   }, [waiting]);
-  const wanted = inside && handoff !== "in" && !waits ? items : null;
+  // Just moved here from the pill's other place: a frame to hear whether they're still there, folding
+  // away (handoff "side"); they open here once they've gone
+  const [sideSeen, setSideSeen] = useState(host.actionsSide);
+  const [sideWaiting, setSideWaiting] = useState(false);
+  const sideWaits = sideSeen !== host.actionsSide ? inside && mine && placeOf(sideSeen) !== here && !!items : sideWaiting;
+  if (sideSeen !== host.actionsSide) {
+    setSideSeen(host.actionsSide);
+    setSideWaiting(sideWaits);
+  }
+  useEffect(() => {
+    if (sideWaiting) setSideWaiting(false);
+  }, [sideWaiting]);
+  const wanted = inside && mine && handoff !== "in" && handoff !== "side" && !waits && !sideWaits ? items : null;
   // What shows: the ones wanted, or the last ones while they fold away
   const [shown, setShown] = useState(wanted);
   if (wanted && wanted !== shown) setShown(wanted);
@@ -399,8 +415,10 @@ export function InsideActions({ host }: { host: SatelliteHost }) {
   const leaving = !wanted && !!shown;
   const divider = useRef<HTMLSpanElement | null>(null);
   const store = host.store;
-  // Switching away, their own pill waits for them to have gone
+  // Switching away, their own pill waits for them to have gone; moving to the pill's other place, the
+  // other one does
   const handingOut = leaving && !inside && !!items;
+  const movingOver = leaving && inside && !mine && !!items;
 
   // Coming: held closed at first (laid out so, their wheel's cut is decided), opening on the next
   // frame at the length they have then. Held by an animation: the copies the pill and the navbar
@@ -408,7 +426,7 @@ export function InsideActions({ host }: { host: SatelliteHost }) {
   const open = !!listed && !leaving;
   const sideOf = () => {
     const line = divider.current;
-    const list = (host.actionsSide === "end" ? line?.nextElementSibling : line?.previousElementSibling) as HTMLElement | null | undefined;
+    const list = (here === "end" ? line?.nextElementSibling : line?.previousElementSibling) as HTMLElement | null | undefined;
     return { line, list: list ?? null };
   };
   useIsomorphicLayoutEffect(() => {
@@ -442,12 +460,13 @@ export function InsideActions({ host }: { host: SatelliteHost }) {
   useIsomorphicLayoutEffect(() => {
     if (!leaving) return;
     if (handingOut) setHandoff(store, "out");
+    if (movingOver) setHandoff(store, "side");
     const { line, list } = sideOf();
     let cancelled = false;
     const gone = () => {
       if (cancelled) return;
       setShown(null);
-      if (getHandoff(store) === "out") setHandoff(store, undefined);
+      if (getHandoff(store) === "out" || getHandoff(store) === "side") setHandoff(store, undefined);
     };
     stopInside(list, line);
     const animation = list && line ? playInside(list, line, "out") : undefined;
@@ -457,14 +476,14 @@ export function InsideActions({ host }: { host: SatelliteHost }) {
       cancelled = true;
       stopInside(list, line);
       list?.style.removeProperty("overflow");
-      if (getHandoff(store) === "out") setHandoff(store, undefined);
+      if (getHandoff(store) === "out" || getHandoff(store) === "side") setHandoff(store, undefined);
     };
   }, [leaving]);
 
   if (!listed) return null;
   const list = <ActionList items={listed} host={host} inside leaving={leaving} />;
   const line = <PillDivider ref={divider} data-leaving={leaving ? "" : undefined} />;
-  return host.actionsSide === "end" ? (
+  return here === "end" ? (
     <>
       {line}
       {list}

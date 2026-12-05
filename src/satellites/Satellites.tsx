@@ -699,7 +699,8 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       : layout;
     // In the pill itself, with a wheel: cut short to the room the pill has, at the divider
     if (animate && host.actionsStyle === "inside") {
-      const track = root.querySelector<HTMLElement>('[data-mp="actions"][data-inside]');
+      // (the one opening: not one folding away from the pill's other place, round 5, V4)
+      const track = root.querySelector<HTMLElement>('[data-mp="actions"][data-inside]:not([data-leaving])');
       if (track) {
         // (the navbar first: the host with its label open, if it folds by itself; else as short as it gets)
         const hostLength = hostOpen.current ?? (hostMin.current !== undefined ? Math.min(root.offsetWidth, hostMin.current) : undefined);

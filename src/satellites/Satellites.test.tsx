@@ -1404,6 +1404,36 @@ describe("the page's actions", () => {
     expect(inside()).not.toBeNull();
   });
 
+  it("in the pill, moving to its other side, fold away where they are first, then open there (round 5, V4)", async () => {
+    const fold = watchFold();
+    try {
+      const { rerender } = render(
+        <>
+          <App actionsStyle="inside" />
+          <Inbox />
+        </>,
+      );
+      advance(100);
+      rerender(
+        <>
+          <App actionsStyle="inside" actionsSide="end" />
+          <Inbox />
+        </>,
+      );
+      // Still before the navbar, folding away: they vanished there at once, and opened after it
+      const rows = () => [...host().querySelectorAll<HTMLElement>('[data-mp="actions"][data-inside]')];
+      expect(rows()).toHaveLength(1);
+      expect(inside()?.hasAttribute("data-leaving")).toBe(true);
+      expect([...host().children].map((child) => child.getAttribute("data-mp")).slice(0, 3)).toEqual(["actions", "divider", "navbar"]);
+      await fold.finish();
+      expect(rows()).toHaveLength(1);
+      expect(inside()?.hasAttribute("data-leaving")).toBe(false);
+      expect([...host().children].map((child) => child.getAttribute("data-mp")).slice(0, 3)).toEqual(["navbar", "divider", "actions"]);
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+    }
+  });
+
   it("switched out of the pill, fold away in it first: their own pill comes out once they've gone", async () => {
     const fold = watchFold();
     try {

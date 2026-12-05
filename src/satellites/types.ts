@@ -80,5 +80,6 @@ export interface SatelliteHost {
 export interface PillSatellites {
   Layer: ComponentType<{ host: SatelliteHost }>;
   /** The page's actions in the pill itself, after a divider (`actionsStyle="inside"`) */
-  Inside: ComponentType<{ host: SatelliteHost }>;
+  /** `side`: which of its two places in the pill this one is (before the content, or after it) */
+  Inside: ComponentType<{ host: SatelliteHost; side?: "start" | "end" }>;
 }
