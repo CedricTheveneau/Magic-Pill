@@ -43,8 +43,10 @@ const PROBES = [
     // raised for the size morph measuring where it's going on a copy and settling (#154),
     // then from 16.75 kB for the round 2 polish: a notification in rows fitting its message's longest
     // line, measured on a copy (PillNotification/RowsBody.tsx), a navbar checking its fold again only
-    // when what it reads changed, and the goo bounded near a flag: 17.05 kB
-    budget: 17.25 * KB, // 4.89 kB at 9.0.0-next.0
+    // when what it reads changed, and the goo bounded near a flag: 17.05 kB,
+    // then from 17.25 kB for QA rounds 3 and 4: a panel giving the focus back before the pill measures
+    // (A35), and a panel waiting, with the pill as it was, for the satellites going in for it: 17.37 kB
+    budget: 17.5 * KB, // 4.89 kB at 9.0.0-next.0
   },
   {
     name: "Pill primitive",
@@ -75,8 +77,10 @@ const PROBES = [
     // 19.51 kB with the modal taking the focus itself (no ring on its first button)
     // raised for the size morph measuring where it's going on a copy and settling (#154),
     // then from 20.25 kB for the round 2 polish (the quick start's, above) and a form in the pill
-    // folding its button's label short of room (PillForm/room.ts): 20.69 kB
-    budget: 21 * KB,
+    // folding its button's label short of room (PillForm/room.ts): 20.69 kB,
+    // then from 21 kB for QA rounds 3 and 4 (the quick start's, above, and a form being sent giving
+    // its button's live label the room, B16): 21.06 kB
+    budget: 21.25 * KB,
   },
   {
     name: "Everything",
@@ -109,8 +113,9 @@ const PROBES = [
     // showing once it's grown, the token still picking the curve): 36.25 kB
     // raised for the size morph measuring where it's going on a copy and settling (#154),
     // then from 37 kB for the round 2 polish (above, and the satellites' below): 37.69 kB, 37.73 kB
-    // with #159-#161 merged
-    budget: 38 * KB, // 9.07 kB at 9.0.0-next.0
+    // with #159-#161 merged,
+    // then from 38 kB for QA rounds 3 and 4 (above, and the satellites' below): 38.10 kB
+    budget: 38.25 * KB, // 9.07 kB at 9.0.0-next.0
   },
   {
     name: "With the satellites",
@@ -156,8 +161,15 @@ const PROBES = [
     // (A37), the electron and the actions going in at once, at their size (A38, B14), a waiting
     // droplet hidden and redirected from where it's drawn (A33), the far end sliding once as the
     // actions open in the pill (A34), the actions resizing in the pill for another list (B13), the
-    // turned actions sliding from their circle (A39), and a panel's opening held while they go in (A36)
-    budget: 36.25 * KB,
+    // turned actions sliding from their circle (A39), and a panel's opening held while they go in (A36),
+    // then 36.50 kB for QA round 4: 36.26 kB with the panel waiting in the host (the quick start's,
+    // above) instead of the hold and replay of its morph, a row of actions above or below the pill
+    // resizing from the end lined up with it, and the row in the pill keeping its drawn length,
+    // then 36.75 kB for the actions going into the host as a circle and coming out as one (round 4,
+    // C1, satellites/circle.ts): 36.59 kB,
+    // then 37 kB for the same leaving the page and for a panel, the circle at the pill's level and the
+    // droplet going in from it, and coming out to it (the user, after round 4): 36.80 kB
+    budget: 37 * KB,
   },
 ];
 const STYLESHEETS = [

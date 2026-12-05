@@ -463,8 +463,8 @@ export function playSplit(anchor: HTMLElement, moving: HTMLElement, kind: "split
   return stop;
 }
 
-/** Where a pill starts (or ends) inside another, from its spot: an offset, and a scale. */
-export type Inside = (rect: DOMRect, element: HTMLElement) => { x: number; y: number; scale: number };
+/** Where a pill starts (or ends) inside another, from its spot (its box on the screen): an offset, and a scale. */
+export type Inside = (rect: Box, element: HTMLElement) => { x: number; y: number; scale: number };
 
 export interface BudItem {
   element: HTMLElement;

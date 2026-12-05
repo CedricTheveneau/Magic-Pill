@@ -43,6 +43,11 @@ export interface SatelliteHost {
   notifying: boolean;
   /** Its panel is open (or opening): the satellites go beside the panel, or into the pill when they'd cut it short */
   panel?: boolean;
+  /**
+   * Going into the pill for its panel (`true`), the pill keeps what it shows until they're in
+   * (`false`): then it opens its panel. Called in their layout pass, or the panel opens at once.
+   */
+  holdPanel?: (hold: boolean) => void;
   linkComponent?: LinkComponent;
   variant?: PillVariant;
   theme?: PillTheme;
