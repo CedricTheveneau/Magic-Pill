@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ## [9.4.0] - 2026-12-05
+The Electron, in beta (`magic-pill/satellites`): electrons, their orbitals and the page's actions around the pill. Also a navbar that folds its label when the pill has no room for it, `--mp-radius`, `PillProgress`, and a sidebar's flag that comes out as a droplet. Nothing to change in your code.
 
 ### Added
 - `--mp-focus-ring`: the keyboard focus ring's colour on the pill's actions, electrons and orbitals
