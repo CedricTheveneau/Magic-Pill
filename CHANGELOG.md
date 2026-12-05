@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [9.4.0] - 2026-12-05
+
 ### Added
 - `--mp-focus-ring`: the keyboard focus ring's colour on the pill's actions, electrons and orbitals
 - `--mp-radius`: the pill's corners (half the one-line pill's height by default). Smaller gives a rounded rectangle at any size, a sidebar or a toolbox included; a pill closed to a circle, an electron and its orbitals stay round
