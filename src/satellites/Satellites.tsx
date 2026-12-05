@@ -30,7 +30,7 @@ import { setHandoff, useHandoff } from "./handoff";
 import { durations, otherPills, SHIFT, toPixels } from "./measure";
 import { Orbitals } from "./Orbitals";
 import { ActionList, useHostActions } from "./Actions";
-import { circleSpot, closeToCircle, closingTime, type Level, openFromCircle } from "./circle";
+import { circleSpot, closeToCircle, closingTime, drawnAsCircle, type Level, openFromCircle } from "./circle";
 import type { SatelliteHost } from "./types";
 
 // Fixed on the screen, placed by script; the stylesheet's inline placement gives it no z-index.
@@ -992,8 +992,12 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         const before = acrossHost
           ? Math.abs(boxEnd - (hostStart + hostLength)) < Math.abs(boxStart - hostStart)
           : alongOf(box) < hostAlong;
-        const width = atomElement.offsetWidth || box.width;
-        const height = atomElement.offsetHeight || box.height;
+        // (coming out as a circle, they're drawn at its size: their size is the plan's then. Read as
+        // they're drawn, they had shrunk from their size to the circle's, and a slide to that played
+        // over the circle: a squashed pill came out, after a panel (round 4, C1))
+        const asCircle = drawnAsCircle(atomElement);
+        const width = (!asCircle && atomElement.offsetWidth) || box.width;
+        const height = (!asCircle && atomElement.offsetHeight) || box.height;
         // From where it was placed, not where an animation has it now
         const from = { left: Number.parseFloat(atomElement.style.left), top: placedTop(atomElement, atomPlaced.current?.height ?? height) };
         // And across it by the screen's edge, where the pill is: a column next to a bottom pill grows up

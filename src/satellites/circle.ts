@@ -122,6 +122,17 @@ export function openFromCircle(element: HTMLElement, timings: Timings, droplet: 
 
 type Frame = Keyframe & { translate: string };
 
+// The size animations played here, while they last (filled forwards, a closed circle's too)
+const sizes = new WeakSet<Animation>();
+
+/**
+ * Whether they're drawn at a size of the circle's (closing, a circle, or opening from one) instead of
+ * their own: their offsetWidth and offsetHeight are the circle's then, not their size as laid out.
+ */
+export function drawnAsCircle(element: HTMLElement): boolean {
+  return (element.getAnimations?.() ?? []).some((animation) => sizes.has(animation));
+}
+
 /**
  * Their box at a size, in their box as laid out (`fullWidth` by `fullHeight`): in its middle, or with
  * `level`, against its edge on that side (and in its middle the other way). Every size bound is set
@@ -152,10 +163,11 @@ function shape(element: HTMLElement, fullWidth: number, fullHeight: number, widt
  * translate was lost.
  */
 function play(element: HTMLElement, frames: Frame[], options: KeyframeAnimationOptions) {
-  element.animate(
+  const size = element.animate(
     frames.map(({ translate: _translate, ...size }) => size),
     { ...options, composite: "replace" },
   );
+  sizes.add(size);
   element.animate(
     frames.map(({ translate, offset }) => (offset === undefined ? { translate } : { translate, offset })),
     { ...options, composite: "add" },
