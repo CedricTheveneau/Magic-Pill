@@ -5,8 +5,12 @@
 // peer dependency the app already has). The result is measured gzipped.
 // Run `npm run build` first. Exits with 1 when a probe goes over its budget.
 //
-// Usage: node scripts/size.mjs [--json]
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+// The README's size badge reads .github/badges/size.json (a shields.io endpoint): the quick start's
+// JavaScript and its stylesheet, gzipped, to the nearest kB. Exits with 1 too when that file no
+// longer says what's measured; `--write-badge` writes it again.
+//
+// Usage: node scripts/size.mjs [--json] [--write-badge]
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -270,6 +274,19 @@ try {
         `${status} ${result.name.padEnd(20)} ${format(result.gzip).padStart(9)} / ${format(result.budget).padStart(9)}   (${format(result.raw)} ${result.rawLabel}: ${result.description})`,
       );
     }
+  }
+
+  // The README's badge: what an app ships for the quick start (its JavaScript and styles.css)
+  const badgeFile = join(root, ".github", "badges", "size.json");
+  const quickStart = results.filter((result) => result.name === PROBES[0].name || result.name === "styles.css");
+  const shipped = Math.round(quickStart.reduce((sum, result) => sum + result.gzip, 0) / KB);
+  const badge = `${JSON.stringify({ schemaVersion: 1, label: "quick start, gzipped", message: `${shipped} kB`, color: "blue" }, null, 2)}\n`;
+  if (process.argv.includes("--write-badge")) {
+    writeFileSync(badgeFile, badge);
+    console.log(`\nThe size badge says ${shipped} kB (.github/badges/size.json).`);
+  } else if (!existsSync(badgeFile) || readFileSync(badgeFile, "utf8") !== badge) {
+    console.error(`\nThe size badge is out of date: the quick start ships ${shipped} kB now. Run \`npm run size -- --write-badge\` and commit .github/badges/size.json.`);
+    process.exitCode = 1;
   }
 
   const over = results.filter((result) => result.gzip > result.budget);
