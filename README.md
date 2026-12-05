@@ -7,7 +7,7 @@ Let it empower you.
 
 ## Badges
 ![npm version](https://img.shields.io/npm/v/magic-pill?color=blue)
-![npm downloads](https://img.shields.io/npm/dt/magic-pill?color=green)
+[![npm downloads](https://img.shields.io/npm/dm/magic-pill?color=green)](https://npm-stat.com/charts.html?package=magic-pill)
 [![DeepScan grade](https://deepscan.io/api/teams/23515/projects/28307/branches/911491/badge/grade.svg)](https://deepscan.io/dashboard#view=project&tid=23515&pid=28307&bid=911491)
 [![Known Vulnerabilities](https://snyk.io/test/github/CedricTheveneau/Magic-Pill/badge.svg)](https://snyk.io/test/github/CedricTheveneau/Magic-Pill)
 [![Socket Badge](https://badge.socket.dev/npm/package/magic-pill/latest)](https://badge.socket.dev/npm/package/magic-pill/latest)
