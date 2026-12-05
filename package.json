@@ -1,6 +1,6 @@
 {
   "name": "magic-pill",
-  "version": "9.4.0-rc.2",
+  "version": "9.4.0-rc.3",
   "type": "commonjs",
   "main": "dist/index.js",
   "module": "dist/index.mjs",
