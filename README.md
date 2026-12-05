@@ -10,7 +10,8 @@ Let it empower you.
 ![npm downloads](https://img.shields.io/npm/dt/magic-pill?color=green)
 [![DeepScan grade](https://deepscan.io/api/teams/23515/projects/28307/branches/911491/badge/grade.svg)](https://deepscan.io/dashboard#view=project&tid=23515&pid=28307&bid=911491)
 [![Known Vulnerabilities](https://snyk.io/test/github/CedricTheveneau/Magic-Pill/badge.svg)](https://snyk.io/test/github/CedricTheveneau/Magic-Pill)
-[![install size](https://img.shields.io/npm/unpacked-size/magic-pill?label=install%20size)](https://packagephobia.com/result?p=magic-pill@latest)
+[![Socket Badge](https://badge.socket.dev/npm/package/magic-pill/latest)](https://badge.socket.dev/npm/package/magic-pill/latest)
+[![quick start, gzipped](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FCedricTheveneau%2FMagic-Pill%2Fmain%2F.github%2Fbadges%2Fsize.json)](https://github.com/CedricTheveneau/Magic-Pill/blob/main/scripts/size.mjs)
 
 ## Introduction
 Magic Pill is **a design primitive, not just a notification library.** At its core is *the pill*: a dark, fully rounded, elevated container with a strong design language, and you can put anything inside it.
