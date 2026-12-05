@@ -191,6 +191,23 @@ export function settlesIn(root: HTMLElement): number {
 }
 
 /**
+ * The host's height once its morph is over (a panel closing, ms after the satellites come out): they're
+ * planned beside the host as it will be. From its height as drawn, the ones coming out above a closing
+ * panel came out of its top edge, waited there, then went back in and out again at their spot once it
+ * had shrunk (round 5, V6).
+ */
+export function settledHeight(root: HTMLElement): number {
+  for (const animation of root.getAnimations?.() ?? []) {
+    if (animation.id !== MORPH || animation.playState !== "running") continue;
+    const frames = (animation.effect as KeyframeEffect | null)?.getKeyframes?.() ?? [];
+    const last = frames[frames.length - 1];
+    const height = Number.parseFloat(String(last?.height ?? ""));
+    if (Number.isFinite(height) && height > 0) return height;
+  }
+  return root.offsetHeight;
+}
+
+/**
  * Places a satellite, fixed: beside a host at the bottom of the screen, held by its bottom edge as the
  * host is. Safari's toolbar moves the host as the page scrolls (or as a new page comes): they move
  * with it at once, with no pass. Held by their top, they stayed where they were, under the address
@@ -520,6 +537,10 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
     const gap = toPixels(style.getPropertyValue("--mp-electron-gap"), root, Number.parseFloat(style.columnGap) || 16);
     const offset = toPixels(style.getPropertyValue("--_mp-offset"), root, 24);
     const out = entries.filter((entry) => entry.presence !== "hidden" && elements.current.get(entry.electron.id));
+    // Across a horizontal host, as it will be once its morph is over (a panel closing: settledHeight).
+    // Its edge against the screen's doesn't move; the other one is where it's going
+    const hostHeight = vertical ? root.offsetHeight : settledHeight(root);
+    const hostTop = placement.startsWith("bottom") ? root.offsetTop + root.offsetHeight - hostHeight : root.offsetTop;
     if (animate && !vertical) {
       hostMin.current = foldedWidth(root);
       hostOpen.current = unfoldedWidth(root);
@@ -557,8 +578,8 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
     const input = {
       viewport: { width: document.documentElement.clientWidth || window.innerWidth, height: window.innerHeight },
       host: squeezed
-        ? alignedBox(root, placement, vertical, style.direction === "rtl", { width: hostMin.current!, height: root.offsetHeight })
-        : { left: root.offsetLeft, top: root.offsetTop, width: root.offsetWidth, height: root.offsetHeight },
+        ? alignedBox(root, placement, vertical, style.direction === "rtl", { width: hostMin.current!, height: hostHeight })
+        : { left: root.offsetLeft, top: hostTop, width: root.offsetWidth, height: hostHeight },
       hostMin: vertical ? undefined : hostMin.current,
       placement,
       vertical,
@@ -583,8 +604,8 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
     const open = hostOpen.current;
     const least = hostMin.current;
     const canFold = !vertical && open !== undefined && least !== undefined && least < open - 0.5;
-    const openBox = canFold ? alignedBox(root, placement, vertical, rtl, { width: open, height: root.offsetHeight }) : undefined;
-    const foldedBox = canFold ? alignedBox(root, placement, vertical, rtl, { width: least!, height: root.offsetHeight }) : undefined;
+    const openBox = canFold ? alignedBox(root, placement, vertical, rtl, { width: open, height: hostHeight }) : undefined;
+    const foldedBox = canFold ? alignedBox(root, placement, vertical, rtl, { width: least!, height: hostHeight }) : undefined;
     const asOpen = canFold ? planSatellites({ ...input, host: openBox!, hostMin: undefined }) : undefined;
     const asFolded = canFold ? planSatellites({ ...input, host: foldedBox! }) : undefined;
     // Fitting open means giving up nothing the folded label would keep: an electron that goes above the
@@ -623,7 +644,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       const whole = Number.parseFloat(getComputedStyle(probe).inlineSize) || 0;
       probe.remove();
       if (whole > 0) {
-        panelBox = alignedBox(root, placement, vertical, rtl, { width: whole, height: root.offsetHeight });
+        panelBox = alignedBox(root, placement, vertical, rtl, { width: whole, height: hostHeight });
         panelPlan = planSatellites({ ...input, host: panelBox, hostMin: undefined });
         // Beside it in its row, their room fitting with it at that length: they stay out. Else (above
         // it, over it, or cutting it short) they go in
@@ -724,9 +745,9 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
     // its layout may already hold what it's about to show (the actions switched into it)
     const hostAt = (): Box => ({
       left: root.offsetLeft + (vertical ? 0 : applied.current.shift),
-      top: root.offsetTop + (vertical ? applied.current.shift : 0),
+      top: hostTop + (vertical ? applied.current.shift : 0),
       width: root.offsetWidth,
-      height: root.offsetHeight,
+      height: hostHeight,
     });
     // What one coming out of it comes out of: the same, at the length the plan has (a label folding
     // for them takes a while). Not for one going in: the host it heads for lays out without it

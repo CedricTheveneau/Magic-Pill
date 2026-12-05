@@ -7,7 +7,7 @@ import Pill from "../Pill/Pill";
 import { PillNavbar } from "../PillNavbar/PillNavbar";
 import { getStore, pill, resetStores, type ElectronOptions } from "../store/store";
 import { satellites, usePillActions } from "./index";
-import { drop, settlesIn } from "./Satellites";
+import { drop, settledHeight, settlesIn } from "./Satellites";
 import type { PillActionItem } from "../store/store";
 import { playOrbit } from "../Pill/goo";
 
@@ -44,6 +44,26 @@ function App({ pathname = "/", ...props }: { pathname?: string } & Partial<Param
     </MagicPill>
   );
 }
+
+describe("settledHeight", () => {
+  const withMorph = (frames: Keyframe[], playState = "running") => {
+    const root = document.createElement("div");
+    Object.defineProperty(root, "offsetHeight", { value: 296 });
+    const animation = { id: "mp-morph", playState, effect: { getKeyframes: () => frames } };
+    Object.assign(root, { getAnimations: () => [animation] });
+    return root;
+  };
+
+  it("is the host's height once its morph is over: a panel closing (round 5, V6)", () => {
+    // Planned from the height drawn, the satellites came out of the closing panel's top edge
+    expect(settledHeight(withMorph([{ height: "298px" }, { height: "72px" }]))).toBe(72);
+  });
+
+  it("is its height as it is with no morph running", () => {
+    expect(settledHeight(withMorph([{ height: "298px" }, { height: "72px" }], "finished"))).toBe(296);
+    expect(settledHeight(withMorph([{ opacity: 0 }, { opacity: 1 }]))).toBe(296);
+  });
+});
 
 describe("the controller", () => {
   beforeEach(() => resetStores());
