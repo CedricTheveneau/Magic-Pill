@@ -167,8 +167,8 @@ const PROBES = [
     // resizing from the end lined up with it, and the row in the pill keeping its drawn length,
     // then 36.75 kB for the actions going into the host as a circle and coming out as one (round 4,
     // C1, satellites/circle.ts): 36.59 kB,
-    // then 37 kB for the same leaving the page, the circle at the pill's level and the droplet going in
-    // from it, and coming out to it (the user, after round 4): 36.82 kB
+    // then 37 kB for the same leaving the page and for a panel, the circle at the pill's level and the
+    // droplet going in from it, and coming out to it (the user, after round 4): 36.80 kB
     budget: 37 * KB,
   },
 ];

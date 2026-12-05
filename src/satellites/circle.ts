@@ -6,15 +6,14 @@ import { prefersReducedMotion } from "../utils/timing";
  * user's pick). Going in: their content fades, they close to a circle where they stand, then the
  * circle goes in as a droplet. Coming out: the droplet comes out as a circle, opens to their pill,
  * then their content shows. They used to go in as a small pill, at their own proportions.
- * Leaving the page too (the user, after an A/B page): the host waits for them to close before it
- * takes the next page's shape.
+ * Leaving the page, and going in for a panel, too (the user, after an A/B page of each): the host
+ * waits for them to close before it takes the next page's shape, and the panel before it opens. Only
+ * tucked in with the host (a notification, a trip) do they go in otherwise, with it.
  *
  * The circle is at the host's level: in the middle of their length along the host's edge, and against
  * the screen's edge across it, where the host is. A column beside a bottom pill closes down to the
  * pill's level, as it does to turn, instead of floating in its middle (the user, same page).
  *
- * Going into the pill for a panel (no room for them beside it), they round into the circle as the
- * droplet takes them in, at once: the panel waits for them.
  *
  * Played on top of their droplet (drop, in Satellites.tsx), so they're set off after it. Under the
  * droplet's id: the next way in or out (playOrbit) stops them first, as it stops the droplet.
@@ -52,31 +51,24 @@ export function closingTime({ fade, change }: Timings): number {
 /**
  * Going in: their content fades, they close to a circle at the host's level, and stay one (filled
  * forwards) while the droplet takes them in. `width` and `height`: their size as laid out, which
- * they're held at until they close (still coming out, they're drawn small: A33). Without `first`
- * (into the pill for a panel), they round into it over the droplet's time, their content fading in
- * the droplet as an electron's does (playOrbit).
+ * they're held at until they close (still coming out, they're drawn small: A33).
  */
-export function closeToCircle(element: HTMLElement, width: number, height: number, droplet: number, level: Level, first?: Timings) {
+export function closeToCircle(element: HTMLElement, width: number, height: number, droplet: number, level: Level, timings: Timings) {
   if (prefersReducedMotion() || typeof element.animate !== "function" || width <= 0 || height <= 0) return;
   const side = Math.min(width, height);
   const pill = shape(element, width, height, width, height);
-  if (!first) {
-    // (their droplet heads for the host from their middle)
-    play(element, [pill, shape(element, width, height, side, side)], { id: SPLIT, duration: droplet, easing: "ease-in", fill: "forwards" });
-    return;
-  }
   // Their droplet goes in from there (drop's `spot`: circleSpot)
   const circle = shape(element, width, height, side, side, level);
-  const closing = closingTime(first);
+  const closing = closingTime(timings);
   const total = closing + droplet;
-  play(element, [pill, { ...pill, offset: first.fade / total }, { ...circle, offset: closing / total }, circle], {
+  play(element, [pill, { ...pill, offset: timings.fade / total }, { ...circle, offset: closing / total }, circle], {
     id: SPLIT,
     duration: total,
     easing: "ease-in-out",
     fill: "forwards",
   });
   for (const child of element.children) {
-    (child as HTMLElement).animate?.([{ opacity: 1 }, { opacity: 0, offset: first.fade / total }, { opacity: 0 }], {
+    (child as HTMLElement).animate?.([{ opacity: 1 }, { opacity: 0, offset: timings.fade / total }, { opacity: 0 }], {
       id: SPLIT,
       duration: total,
       fill: "forwards",

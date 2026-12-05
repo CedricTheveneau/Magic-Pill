@@ -734,9 +734,6 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
     const splitAt = (): Box => (along ? { ...hostAt(), left: along.left + applied.current.shift, width: along.width } : hostAt());
     // The screen's edge the host is against: the page's actions close to a circle at its level (circle.ts)
     const level: Level = vertical ? (placement === "right" ? "right" : "left") : placement.startsWith("bottom") ? "bottom" : "top";
-    // Leaving the page (none left on it), not into the pill for a panel: the page's actions close to a
-    // circle where they stand, then go in
-    const noneLeft = !actions && !panelTucked;
     // The host's centre at its spot: where it closes to a circle
     const hostCentre = () =>
       vertical
@@ -761,8 +758,9 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       const going = joining.filter((element): element is HTMLElement => !!element);
       const lasts = going.map((element) => {
         const { fade, change, exit } = durations(element);
-        // (switched into the pill, or leaving the page, the page's actions close to a circle first, circle.ts)
-        const closesFirst = element === atomElement && ((host.actionsStyle === "inside" && goingIn.current) || noneLeft);
+        // (the page's actions close to a circle first, circle.ts: switched into the pill, leaving the page,
+        // or going in for a panel)
+        const closesFirst = element === atomElement;
         return closesFirst ? closingTime({ fade, change }) + exit : fade + exit;
       });
       const now = performance.now();
@@ -1105,13 +1103,12 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
         } else if (tucked) {
           bud(root, atomElement, "join", 0, Math.max(exit, fade + durations(atomElement).change), hostCentre());
         } else {
-          // Leaving the page (none left on it): the same, closing to a circle where they stand first, the
-          // host and the others waiting for them (joinUntil). They went in at once, with the electrons,
-          // rounding into a circle on the way: the user prefers the full C there too (after round 4).
-          // Into the pill for a panel, they still do (the panel waits for them: host.holdPanel)
-          if (noneLeft) drop(root, atomElement, "join", closingTime(timings), exit, undefined, undefined, 0, circleSpot(level));
-          else drop(root, atomElement, "join", 0, exit);
-          closeToCircle(atomElement, heldWidth, heldHeight, exit, level, noneLeft ? timings : undefined);
+          // Leaving the page (none left on it), or into the pill for a panel with no room for them beside
+          // it: the same, closing to a circle where they stand first, the host and the others waiting for
+          // them (joinUntil), and the panel too (host.holdPanel). They went in at once, with the electrons,
+          // rounding into a circle on the way: the user prefers the full C there too (after round 4)
+          drop(root, atomElement, "join", closingTime(timings), exit, undefined, undefined, 0, circleSpot(level));
+          closeToCircle(atomElement, heldWidth, heldHeight, exit, level, timings);
           // Going in from now on, even while the others hold their places (an electron changing rows):
           // seen as still out, each pass played the way in again, from the start (A38)
           presences.current.set(ACTIONS, "hidden");
