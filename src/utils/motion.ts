@@ -15,6 +15,8 @@ export const animationsOf = (element: Element, options?: GetAnimationsOptions): 
 export const taggedAnimations = (element: Element, id: string, options?: GetAnimationsOptions): Animation[] =>
   animationsOf(element, options).filter((animation) => animation.id === id);
 
+export const isRunning = ({ playState }: Animation): boolean => playState === "running";
+
 /** Stops the element's animations with this id (and the ones in it). Returns whether anything ran. */
 export function cancel(element: Element, id: string, subtree?: boolean): boolean {
   const tagged = taggedAnimations(element, id, { subtree });

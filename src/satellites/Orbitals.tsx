@@ -18,7 +18,7 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } f
 import { playOrbit, SPLIT } from "../Pill/goo";
 import Pill from "../Pill/Pill";
 import type { Electron, Orbital } from "../store/store";
-import { everyFrame, taggedAnimations } from "../utils/motion";
+import { everyFrame, isRunning, taggedAnimations } from "../utils/motion";
 import { useIsomorphicLayoutEffect } from "../utils/react";
 import { readTimings } from "../utils/timing";
 import { announceOpening, useOpening, useTurning, type How, type RingActions } from "./orbitalGestures";
@@ -225,7 +225,7 @@ export function Orbitals({ electron, getElement, host, out }: OrbitalsProps) {
             data-hot={hot === index ? "" : undefined}
             onPointerEnter={(event) => {
               // Still on its way out of the electron (it starts under the pointer): not yet
-              const moving = taggedAnimations(event.currentTarget, SPLIT).some((animation) => animation.playState === "running");
+              const moving = taggedAnimations(event.currentTarget, SPLIT).some(isRunning);
               if (!ring.closing && !moving) setHot(index);
             }}
             onPointerLeave={() => setHot(-1)}

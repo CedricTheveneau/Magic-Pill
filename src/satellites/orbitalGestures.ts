@@ -4,6 +4,7 @@
 // the wheel, leaving them.
 import { useEffect } from "react";
 
+import { createListeners } from "../utils/page";
 import type { Ring } from "./ring";
 import type { SatelliteHost } from "./types";
 
@@ -63,9 +64,9 @@ export function useOpening({ ring, api, getLink }: Options, host: SatelliteHost,
         // Released already
       }
     };
-    const listening = new AbortController();
+    const listeners = createListeners();
     const on = <K extends keyof HTMLElementEventMap>(type: K, listener: (event: HTMLElementEventMap[K]) => void) =>
-      link.addEventListener(type, listener, { signal: listening.signal });
+      listeners.on(link, type, listener);
 
     on("pointerdown", (event) => {
       if (event.button !== 0) return;
@@ -141,7 +142,7 @@ export function useOpening({ ring, api, getLink }: Options, host: SatelliteHost,
       clearTimeout(hoverTimer);
       clearTimeout(press?.timer);
       link.removeAttribute("aria-haspopup");
-      listening.abort();
+      listeners.stop();
     };
   }, [enabled, orbitalsOpenOn, placement, id]);
 }
@@ -165,9 +166,9 @@ export function useTurning({ ring, api, getLink }: Options, open: { how: How } |
     let leaving: ReturnType<typeof setTimeout> | undefined;
     let settling: ReturnType<typeof setTimeout> | undefined;
     let drag: { angle: number; turn: number; x: number; y: number; moved: boolean; onTrack: boolean } | null = null;
-    const listening = new AbortController();
+    const listeners = createListeners();
     const on = <K extends keyof DocumentEventMap>(type: K, listener: (event: DocumentEventMap[K]) => void, options?: AddEventListenerOptions) =>
-      document.addEventListener(type, listener, { ...options, signal: listening.signal });
+      listeners.on(document, type, listener, options);
 
     on(
       "pointerdown",
@@ -220,17 +221,13 @@ export function useTurning({ ring, api, getLink }: Options, open: { how: How } |
       document.addEventListener("click", swallow, { capture: true, once: true });
       setTimeout(() => document.removeEventListener("click", swallow, { capture: true }), 0);
     });
-    window.addEventListener(
-      OPENED,
-      (event) => {
-        if ((event as CustomEvent).detail !== id) api.current.close(true);
-      },
-      { signal: listening.signal },
-    );
+    listeners.on(window, OPENED, (event: CustomEvent) => {
+      if (event.detail !== id) api.current.close(true);
+    });
     return () => {
       clearTimeout(leaving);
       clearTimeout(settling);
-      listening.abort();
+      listeners.stop();
     };
   }, [open, id]);
 }

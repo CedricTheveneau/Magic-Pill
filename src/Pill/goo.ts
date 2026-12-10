@@ -8,7 +8,7 @@
 // together and rounds their corners. Its blur rises and falls with the motion,
 // so the overlay (gooOverlay.ts) starts and ends exactly as the pills look at
 // rest.
-import { canAnimate, cancel, everyFrame, taggedAnimations } from "../utils/motion";
+import { canAnimate, cancel, everyFrame, isRunning, taggedAnimations } from "../utils/motion";
 import { prefersReducedMotion, readTimings } from "../utils/timing";
 import { POP, SMOOTH, atPoint, centreOf, dropletEasing, gooAmount, readDroplet, splitEasing, tuckedOffset, type Inside } from "./droplet";
 import { cornerOf, createOverlay, dropShadow, stackLevel, type Overlay, type Shadow } from "./gooOverlay";
@@ -349,7 +349,7 @@ export function playOrbit(anchor: HTMLElement, items: BudItem[], kind: "open" | 
   // Going back in while still on its way out: from where it's drawn now, not from its spot
   const drawn = new Map<HTMLElement, Drawn>();
   for (const { element } of items) {
-    if (kind === "close" && taggedAnimations(element, SPLIT).some(({ playState }) => playState === "running")) drawn.set(element, readDrawn(element));
+    if (kind === "close" && taggedAnimations(element, SPLIT).some(isRunning)) drawn.set(element, readDrawn(element));
   }
   for (const { element } of items) {
     budding.get(element)?.();

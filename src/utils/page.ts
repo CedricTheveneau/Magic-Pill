@@ -15,3 +15,13 @@ export function onResize(elements: (Element | null | undefined)[], callback: Res
   for (const element of elements) if (element) observer.observe(element);
   return () => observer.disconnect();
 }
+
+/** Listeners added one by one with `on`, and all dropped at once with `stop`. */
+export function createListeners() {
+  const controller = new AbortController();
+  return {
+    on: <E extends Event>(target: EventTarget, type: string, listener: (event: E) => void, options?: AddEventListenerOptions) =>
+      target.addEventListener(type, listener as EventListener, { ...options, signal: controller.signal }),
+    stop: () => controller.abort(),
+  };
+}

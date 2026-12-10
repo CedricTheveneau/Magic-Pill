@@ -2,7 +2,7 @@
 // property's computed value keeps its unit, "1.5rem"), and where the other
 // pills are.
 import { MORPH } from "../Pill/size";
-import { animationsOf, taggedAnimations } from "../utils/motion";
+import { animationsOf, isRunning, taggedAnimations } from "../utils/motion";
 import type { Box } from "../Pill/droplet";
 
 /** "1.5rem", "24px", "0.875em" → px; anything else → the fallback. */
@@ -35,7 +35,7 @@ export function settlesIn(root: HTMLElement): number {
     const property = (animation as Animation & { transitionProperty?: string }).transitionProperty;
     if (animation.id !== MORPH && animation.id !== INSIDE && !(property && SIZING.test(property))) continue;
     const end = animation.effect?.getComputedTiming().endTime;
-    if (animation.playState !== "running" || typeof end !== "number" || end > HOLD) continue;
+    if (!isRunning(animation) || typeof end !== "number" || end > HOLD) continue;
     left = Math.max(left, end - Number(animation.currentTime ?? 0));
   }
   return left;
@@ -46,8 +46,7 @@ export function settlesIn(root: HTMLElement): number {
  * planned beside the host as it will be, not as it's drawn.
  */
 export function settledHeight(root: HTMLElement): number {
-  for (const animation of taggedAnimations(root, MORPH)) {
-    if (animation.playState !== "running") continue;
+  for (const animation of taggedAnimations(root, MORPH).filter(isRunning)) {
     const frames = (animation.effect as KeyframeEffect | null)?.getKeyframes?.() ?? [];
     const height = Number.parseFloat(String(frames[frames.length - 1]?.height ?? ""));
     if (height > 0) return height;
@@ -66,7 +65,7 @@ export function slideInStep(host: HTMLElement, duration: number, reached: number
   const elements = [host, ...document.querySelectorAll<HTMLElement>('[data-mp="pill"][data-satellite]')];
   for (const element of elements) {
     for (const animation of animationsOf(element)) {
-      if (animation.id !== SHIFT || animation.playState !== "running" || Number(animation.currentTime ?? 0) > fresh) continue;
+      if (animation.id !== SHIFT || !isRunning(animation) || Number(animation.currentTime ?? 0) > fresh) continue;
       const effect = animation.effect as KeyframeEffect | null;
       const frames = effect?.getKeyframes?.();
       if (!effect || !frames || frames.length < 2) continue;

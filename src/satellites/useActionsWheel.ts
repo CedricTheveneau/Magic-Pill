@@ -1,7 +1,7 @@
 "use client"
 import { useEffect } from "react";
 
-import { isRtl } from "../utils/page";
+import { createListeners, isRtl } from "../utils/page";
 
 /** A drag shorter than this (px) is a tap */
 const TAP = 6;
@@ -77,19 +77,18 @@ export function useActionsWheel(track: { current: HTMLElement | null }): void {
     };
     const observer = typeof MutationObserver === "undefined" ? undefined : new MutationObserver(ends);
     observer?.observe(element, { attributes: true, attributeFilter: ["data-wheel", "style"] });
-    const listening = new AbortController();
-    const { signal } = listening;
-    element.addEventListener("scroll", ends, { passive: true, signal });
-    element.addEventListener("wheel", onWheel, { passive: false, signal });
-    element.addEventListener("pointerdown", onPointerDown, { signal });
-    window.addEventListener("pointermove", onPointerMove, { signal });
-    window.addEventListener("pointerup", onPointerUp, { signal });
-    element.addEventListener("click", onClick, { capture: true, signal });
-    element.addEventListener("keydown", onKeyDown, { signal });
+    const { on, stop } = createListeners();
+    on(element, "scroll", ends, { passive: true });
+    on(element, "wheel", onWheel, { passive: false });
+    on(element, "pointerdown", onPointerDown);
+    on(window, "pointermove", onPointerMove);
+    on(window, "pointerup", onPointerUp);
+    on(element, "click", onClick, { capture: true });
+    on(element, "keydown", onKeyDown);
     ends();
     return () => {
       observer?.disconnect();
-      listening.abort();
+      stop();
     };
   }, [track]);
 }

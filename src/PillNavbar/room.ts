@@ -10,7 +10,7 @@ import { useEffect, type RefObject } from "react";
 
 import { isClosed } from "../Pill/presence";
 import { measureCopy } from "../utils/copy";
-import { onResize, pillOf } from "../utils/page";
+import { createListeners, onResize, pillOf } from "../utils/page";
 import { useIsomorphicLayoutEffect } from "../utils/react";
 
 const ACTION = '[data-mp="action"]';
@@ -214,8 +214,6 @@ export function useRoom(ref: RefObject<HTMLElement | null>, labels: NavLabels = 
       const isAlreadyOpen = item.matches('[aria-current="page"], [aria-current="true"], [data-expanded]');
       navbar.toggleAttribute("data-tight", !isAlreadyOpen && isHorizontal(navbar) && !fitsWith(navbar, item));
     };
-    const listening = new AbortController();
-    const { signal } = listening;
     // A tap doesn't hover: it doesn't open the label either
     const onPointerOver = (event: PointerEvent) => {
       if (event.pointerType !== "touch") open(event.target);
@@ -226,10 +224,11 @@ export function useRoom(ref: RefObject<HTMLElement | null>, labels: NavLabels = 
     const onFocusOut = (event: FocusEvent) => {
       if (!navbar.contains(event.relatedTarget as Node | null)) release();
     };
-    navbar.addEventListener("pointerover", onPointerOver, { signal });
-    navbar.addEventListener("pointerleave", release, { signal });
-    navbar.addEventListener("focusin", onFocusIn, { signal });
-    navbar.addEventListener("focusout", onFocusOut, { signal });
-    return () => listening.abort();
+    const { on, stop } = createListeners();
+    on(navbar, "pointerover", onPointerOver);
+    on(navbar, "pointerleave", release);
+    on(navbar, "focusin", onFocusIn);
+    on(navbar, "focusout", onFocusOut);
+    return stop;
   }, [ref]);
 }
