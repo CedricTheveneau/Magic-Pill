@@ -1,5 +1,6 @@
 import { type Box, SPLIT } from "../Pill/goo";
-import { prefersReducedMotion } from "../utils/timing";
+import { EASING, UNBOUND, animationsOf, canAnimate, taggedAnimations } from "../utils/motion";
+import type { Timings as PillTimings } from "../utils/timing";
 
 /**
  * The page's actions going into the host as a circle, and coming out of it as one (round 4, C1, the
@@ -22,12 +23,8 @@ import { prefersReducedMotion } from "../utils/timing";
 /** The screen's edge the host is against (a bottom placement's is "bottom", a sidebar's its side) */
 export type Level = "top" | "bottom" | "left" | "right";
 
-interface Timings {
-  /** Their content fading (--_mp-fade) */
-  fade: number;
-  /** Their pill closing to a circle or opening from one (--_mp-change) */
-  change: number;
-}
+/** Their content fading, and their pill closing to a circle or opening from one */
+type Timings = Pick<PillTimings, "fade" | "change">;
 
 /**
  * Their circle at the host's level, in their box (`rect`): what their droplet goes in from, and comes
@@ -54,7 +51,7 @@ export function closingTime({ fade, change }: Timings): number {
  * they're held at until they close (still coming out, they're drawn small: A33).
  */
 export function closeToCircle(element: HTMLElement, width: number, height: number, droplet: number, level: Level, timings: Timings) {
-  if (prefersReducedMotion() || typeof element.animate !== "function" || width <= 0 || height <= 0) return;
+  if (!canAnimate(element) || width <= 0 || height <= 0) return;
   const side = Math.min(width, height);
   const pill = shape(element, width, height, width, height);
   // Their droplet goes in from there (drop's `spot`: circleSpot)
@@ -64,7 +61,7 @@ export function closeToCircle(element: HTMLElement, width: number, height: numbe
   play(element, [pill, { ...pill, offset: timings.fade / total }, { ...circle, offset: closing / total }, circle], {
     id: SPLIT,
     duration: total,
-    easing: "ease-in-out",
+    easing: EASING,
     fill: "forwards",
   });
   for (const child of element.children) {
@@ -81,14 +78,14 @@ export function closeToCircle(element: HTMLElement, width: number, height: numbe
  * from it, then their content showing. At their size as laid out now; the circle at the host's level.
  */
 export function openFromCircle(element: HTMLElement, timings: Timings, droplet: number, level: Level) {
-  if (prefersReducedMotion() || typeof element.animate !== "function") return;
+  if (!canAnimate(element)) return;
   const width = element.offsetWidth;
   const height = element.offsetHeight;
   if (width <= 0 || height <= 0) return;
   // As long as the droplet waits (for the host to settle, or to slide where it comes out)
   const delay = Math.max(
     0,
-    ...(element.getAnimations?.() ?? []).filter((animation) => animation.id === SPLIT).map((animation) => Number(animation.effect?.getTiming().delay ?? 0)),
+    ...taggedAnimations(element, SPLIT).map((animation) => Number(animation.effect?.getTiming().delay ?? 0)),
   );
   const total = droplet + timings.change + timings.fade;
   const side = Math.min(width, height);
@@ -99,7 +96,7 @@ export function openFromCircle(element: HTMLElement, timings: Timings, droplet: 
     id: SPLIT,
     delay,
     duration: total,
-    easing: "ease-in-out",
+    easing: EASING,
     fill: "backwards",
   });
   for (const child of element.children) {
@@ -122,7 +119,7 @@ const sizes = new WeakSet<Animation>();
  * their own: their offsetWidth and offsetHeight are the circle's then, not their size as laid out.
  */
 export function drawnAsCircle(element: HTMLElement): boolean {
-  return (element.getAnimations?.() ?? []).some((animation) => sizes.has(animation));
+  return animationsOf(element).some((animation) => sizes.has(animation));
 }
 
 /**
@@ -141,10 +138,7 @@ function shape(element: HTMLElement, fullWidth: number, fullHeight: number, widt
   return {
     width: `${width}px`,
     height: `${height}px`,
-    minWidth: "0px",
-    maxWidth: "none",
-    minHeight: "0px",
-    maxHeight: "none",
+    ...UNBOUND,
     translate: `${x}px ${y}px`,
   };
 }

@@ -8,6 +8,7 @@ import { useEffect, type MouseEvent, type RefObject } from "react";
 import { useIsomorphicLayoutEffect } from "../utils/react";
 import type { Size } from "./morph";
 import type { PillPresence } from "./types";
+import { animationsOf } from "../utils/motion";
 
 /**
  * Whether the pointer is on the backdrop: its events target the <dialog>, as
@@ -61,7 +62,7 @@ export function useModal(
       if (!reopened && dialog.open) dialog.close();
     };
     // The exit's animations (but not a loop of the app's), if there are any
-    const exit = (dialog.getAnimations?.() ?? []).filter(
+    const exit = animationsOf(dialog).filter(
       ({ effect }) => effect?.getComputedTiming().endTime !== Infinity,
     );
     if (exit.length === 0) close();

@@ -5,12 +5,12 @@
 // after a divider.
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 
-import { readMorphTimings } from "../Pill/morph";
 import PillAction from "../Pill/PillAction";
 import { PillActions, PillDivider } from "../Pill/parts";
 import { getStore, type PillActionItem } from "../store/store";
 import { useIsomorphicLayoutEffect } from "../utils/react";
-import { prefersReducedMotion } from "../utils/timing";
+import { EASING, UNBOUND, canAnimate, cancel, taggedAnimations } from "../utils/motion";
+import { readTimings } from "../utils/timing";
 import { getHandoff, setHandoff, useHandoff } from "./handoff";
 import { slideInStep } from "./measure";
 import type { SatelliteHost } from "./types";
@@ -238,18 +238,19 @@ function useInsideResize(items: readonly PillActionItem[], track: { current: HTM
     length.current = now;
     if (!resizes || before === undefined || Math.abs(before - now) < 0.5) return;
     const pill = row.closest<HTMLElement>('[data-mp="pill"]');
-    if (!pill || typeof row.animate !== "function" || prefersReducedMotion()) return;
+    if (!pill || !canAnimate(row)) return;
     // (opening or folding away: their own motion has the row's length)
-    if ((row.getAnimations?.() ?? []).some((animation) => animation.id === INSIDE)) return;
-    const { change } = readMorphTimings(pill);
+    if (taggedAnimations(row, INSIDE).length > 0) return;
+    const { change } = readTimings(pill);
     if (change <= 0) return;
     const size = vertical ? "height" : "width";
-    const bounds = vertical ? { minHeight: "0px", maxHeight: "none" } : { minWidth: "0px", maxWidth: "none" };
+    const { minWidth, minHeight, maxWidth, maxHeight } = UNBOUND;
+    const bounds = vertical ? { minHeight, maxHeight } : { minWidth, maxWidth };
     row.style.overflow = "clip";
     const resize = row.animate([{ ...bounds, [size]: `${before}px` }, { ...bounds, [size]: `${now}px` }], {
       id: INSIDE,
       duration: change,
-      easing: "ease-in-out",
+      easing: EASING,
     });
     const done = () => row.style.removeProperty("overflow");
     resize.finished.then(done, done);
@@ -296,8 +297,8 @@ function useGoneActions(items: readonly PillActionItem[], track: { current: HTML
     if (!row || gone.length === 0) return;
     const leaving = [...row.querySelectorAll<HTMLElement>(":scope > [data-action-leaving]")];
     const pill = row.closest<HTMLElement>('[data-mp="pill"]') ?? row;
-    const { change } = readMorphTimings(pill);
-    if (prefersReducedMotion() || change <= 0 || leaving.some((element) => typeof element.animate !== "function")) {
+    const { change } = readTimings(pill);
+    if (change <= 0 || !canAnimate(row)) {
       setGone([]);
       return;
     }
@@ -340,8 +341,8 @@ function closedFrames(pill: HTMLElement) {
  */
 function playInside(list: HTMLElement, divider: HTMLElement, kind: "in" | "out"): Animation | undefined {
   const pill = list.closest<HTMLElement>('[data-mp="pill"]');
-  if (!pill || typeof list.animate !== "function" || prefersReducedMotion()) return undefined;
-  const { fade, change } = readMorphTimings(pill);
+  if (!pill || !canAnimate(list)) return undefined;
+  const { fade, change } = readTimings(pill);
   if (fade + change <= 0) return undefined;
   const closed = closedFrames(pill);
   const { size, start, end } = closed;
@@ -354,7 +355,7 @@ function playInside(list: HTMLElement, divider: HTMLElement, kind: "in" | "out")
     kind === "in"
       ? [closed[part], { ...grown[part], opacity: 0, offset: change / (fade + change) }, { ...grown[part], opacity: 1 }]
       : [{ ...grown[part], opacity: 1 }, { ...grown[part], opacity: 0, offset: fade / (fade + change) }, closed[part]];
-  const options: KeyframeAnimationOptions = { id: INSIDE, duration: fade + change, easing: "ease-in-out", fill: kind === "out" ? "forwards" : "none" };
+  const options: KeyframeAnimationOptions = { id: INSIDE, duration: fade + change, easing: EASING, fill: kind === "out" ? "forwards" : "none" };
   // Cut to the length they have meanwhile (a wheel's row scrolls: clipped the same)
   list.style.overflow = "clip";
   const animation = list.animate(frames("list"), options);
@@ -366,7 +367,7 @@ function playInside(list: HTMLElement, divider: HTMLElement, kind: "in" | "out")
 
 /** Stops their motion (an opening, a fold, the hold before they open) */
 const stopInside = (...elements: (Element | null | undefined)[]) => {
-  for (const element of elements) for (const animation of element?.getAnimations?.() ?? []) if (animation.id === INSIDE) animation.cancel();
+  for (const element of elements) if (element) cancel(element, INSIDE);
 };
 
 /**
@@ -432,7 +433,7 @@ export function InsideActions({ host, side }: { host: SatelliteHost; side?: "sta
   useIsomorphicLayoutEffect(() => {
     const { line, list } = sideOf();
     const pill = list?.closest<HTMLElement>('[data-mp="pill"]');
-    if (!open || !line || !list || !pill || typeof list.animate !== "function" || prefersReducedMotion()) return;
+    if (!open || !line || !list || !pill || !canAnimate(list)) return;
     const closed = closedFrames(pill);
     const hold = { id: INSIDE, duration: 60_000, fill: "forwards" as const };
     list.style.overflow = "clip";
@@ -445,7 +446,7 @@ export function InsideActions({ host, side }: { host: SatelliteHost; side?: "sta
       // host's far edge (and an electron beside it) moves only by what their length doesn't make up (A34)
       const timing = opening?.effect?.getTiming();
       if (timing && typeof timing.duration === "number") {
-        const { fade, change } = readMorphTimings(pill);
+        const { fade, change } = readTimings(pill);
         slideInStep(pill, timing.duration, change / (fade + change));
       }
     });

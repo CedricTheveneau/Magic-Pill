@@ -29,7 +29,7 @@ import { getStore, type QueuedNotification } from "../store/store";
 import { getInputModality, trackInputModality } from "../utils/inputModality";
 import { usePillQueue } from "../store/usePillQueue";
 import { devWarn, mergeRefs, useIsomorphicLayoutEffect } from "../utils/react";
-import { prefersReducedMotion } from "../utils/timing";
+import { canAnimate, slideFrom } from "../utils/motion";
 import { VISUALLY_HIDDEN } from "../utils/visuallyHidden";
 import { BASE, IDLE, NONE, isOpen, readTimings, type Displayed, type Scene, type SwapMode } from "./choreography";
 import { flagStyle, measureFlagSpot, type FlagSpot } from "./flag";
@@ -396,16 +396,12 @@ const MagicPill = forwardRef<HTMLElement, MagicPillProps>(function MagicPill(
     const from = flagFrom.current;
     flagFrom.current = null;
     const flag = flagRef.current;
-    if (!from || !flag || typeof flag.animate !== "function" || prefersReducedMotion()) return;
+    if (!from || !flag || !canAnimate(flag)) return;
     const to = flag.getBoundingClientRect();
     const shift = from.top + from.height / 2 - (to.top + to.height / 2);
     if (Math.abs(shift) < 1) return;
     const { fade, change } = readTimings(flag);
-    flag.animate([{ translate: `0px ${shift}px` }, { translate: "0px 0px" }], {
-      duration: fade + change,
-      easing: "ease-in-out",
-      composite: "add",
-    });
+    slideFrom(flag, { x: 0, y: shift }, { duration: fade + change });
   }, [flagSpot, flagY]);
 
   // The flag comes out of the sidebar's edge as a droplet, and goes back into

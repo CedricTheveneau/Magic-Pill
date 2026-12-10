@@ -59,7 +59,7 @@ jobs:
             done
           done
           # Stateless modules must not have it, or Server Components would get client references
-          for f in Pill/parts Pill/PillAction PillNotification/PillNotification PillNavbar/matchPath store/store MagicPill/choreography MagicPill/flag PillForm/glyphs PillForm/dates PillForm/PillFields PillOptics/lens icons/CheckIcon utils/url utils/timing utils/visuallyHidden; do
+          for f in Pill/parts Pill/presence Pill/PillAction PillNotification/PillNotification PillNavbar/matchPath store/store MagicPill/choreography MagicPill/flag PillForm/glyphs PillForm/dates PillForm/PillFields PillOptics/lens icons/CheckIcon utils/url utils/timing utils/motion utils/visuallyHidden; do
             for ext in js mjs; do
               ! grep -q '"use client"' "dist/$f.$ext" || { echo "::error::dist/$f.$ext must stay server-safe (no \"use client\")"; exit 1; }
             done

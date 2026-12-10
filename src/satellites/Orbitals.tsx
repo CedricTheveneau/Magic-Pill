@@ -19,8 +19,9 @@ import Pill from "../Pill/Pill";
 import { playOrbit, SPLIT } from "../Pill/goo";
 import type { Electron, Orbital } from "../store/store";
 import { useIsomorphicLayoutEffect } from "../utils/react";
-import { parseDuration } from "../utils/timing";
-import { durations, otherPills, toPixels } from "./measure";
+import { taggedAnimations } from "../utils/motion";
+import { parseDuration, readTimings } from "../utils/timing";
+import { otherPills, toPixels } from "./measure";
 import { hiddenPast, movedOrbit, orbitalAt, pastEnd, planOrbit, spotOn, wheelEnd, type Orbit } from "./orbits";
 import type { SatelliteHost } from "./types";
 
@@ -311,7 +312,7 @@ export function Orbitals({
     for (const pill of pills.current.values()) pill.style.pointerEvents = "none";
     const element = getElement();
     const first = pills.current.get(0);
-    const { fade, exit } = first ? durations(first) : { fade: 150, exit: 300 };
+    const { fade, exit } = first ? readTimings(first) : { fade: 150, exit: 300 };
     // Snappier than they came out; at once when their electron goes (the stop of a timer)
     const duration = quick ? fade + 100 : exit * 0.8;
     const stagger = quick ? 0 : (settings.current?.stagger ?? 30) * 0.6;
@@ -578,7 +579,7 @@ export function Orbitals({
     if (opening.current && pills.current.size >= items.length) {
       opening.current = false;
       const first = pills.current.get(0);
-      const duration = (first ? durations(first).enter : 500) * 0.8;
+      const duration = (first ? readTimings(first).enter : 500) * 0.8;
       motion.current = playOrbit(element, sequence(false, settings.current?.stagger ?? 30), "open", { duration });
     }
     if (focusFirst.current && shown[0]) {
@@ -680,7 +681,7 @@ export function Orbitals({
             style={host.tokens ? { ...host.tokens, ...ORBITAL_STYLE } : ORBITAL_STYLE}
             onPointerEnter={(event) => {
               // Still on its way out of the electron (it starts under the pointer): not yet
-              const moving = (event.currentTarget as HTMLElement).getAnimations?.().some((animation) => animation.id === SPLIT && animation.playState === "running");
+              const moving = taggedAnimations(event.currentTarget, SPLIT).some((animation) => animation.playState === "running");
               if (!closing.current && !moving) setHot(index);
             }}
             onPointerLeave={() => setHot(-1)}

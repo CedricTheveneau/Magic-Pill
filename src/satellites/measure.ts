@@ -1,7 +1,7 @@
-// Reading from script what the page draws: the stylesheet's values (a custom
-// property's computed value keeps its unit, "1.5rem", and durations come as
-// "500ms" or ".5s"), and where the other pills are.
-import { parseDuration } from "../utils/timing";
+// Reading from script what the page draws: the stylesheet's lengths (a custom
+// property's computed value keeps its unit, "1.5rem"), and where the other
+// pills are.
+import { animationsOf } from "../utils/motion";
 import type { Box } from "./layout";
 
 /** "1.5rem", "24px", "0.875em" → px; anything else → the fallback. */
@@ -27,7 +27,7 @@ export const SHIFT = "mp-satellite-shift";
 export function slideInStep(host: HTMLElement, duration: number, reached: number, fresh = 100) {
   const elements = [host, ...document.querySelectorAll<HTMLElement>('[data-mp="pill"][data-satellite]')];
   for (const element of elements) {
-    for (const animation of element.getAnimations?.() ?? []) {
+    for (const animation of animationsOf(element)) {
       if (animation.id !== SHIFT || animation.playState !== "running" || Number(animation.currentTime ?? 0) > fresh) continue;
       const effect = animation.effect as KeyframeEffect | null;
       const frames = effect?.getKeyframes?.();
@@ -41,17 +41,6 @@ export function slideInStep(host: HTMLElement, duration: number, reached: number
       animation.currentTime = 0;
     }
   }
-}
-
-/** A pill's timings, as the stylesheet sets them for it. */
-export function durations(element: HTMLElement) {
-  const style = getComputedStyle(element);
-  return {
-    enter: parseDuration(style.getPropertyValue("--_mp-enter"), 500),
-    exit: parseDuration(style.getPropertyValue("--_mp-exit"), 300),
-    fade: parseDuration(style.getPropertyValue("--_mp-fade"), 150),
-    change: parseDuration(style.getPropertyValue("--_mp-change"), 250),
-  };
 }
 
 /**

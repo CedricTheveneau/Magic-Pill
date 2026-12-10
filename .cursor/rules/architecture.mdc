@@ -52,7 +52,8 @@ src/
 │                             orbitals (Orbitals.tsx, orbits.ts: their arc), the page's actions (Actions.tsx), measure.ts, the host's types
 ├── icons/                    one component per icon (PascalCase, e.g. CheckIcon.tsx); no new ones: apps bring their own icons
 │                             (the exports are deprecated, and the library keeps the ones it draws as defaults)
-├── utils/                    shared helpers (url.ts, react.ts, timing.ts, inputModality.ts)
+├── utils/                    shared helpers (url.ts, react.ts, inputModality.ts, timing.ts: the stylesheet's timings, and motion.ts: what every
+│                             animation played by script shares)
 ├── styles.css                the stylesheet, shipped as-is
 ├── themes.css                the glass themes, optional, shipped as-is
 ├── forms.css                 the fields' look, optional, shipped as-is

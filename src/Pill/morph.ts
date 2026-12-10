@@ -11,19 +11,16 @@ import { Component, useRef, type RefObject } from "react";
 
 import { useIsomorphicLayoutEffect } from "../utils/react";
 import type { PillPresence } from "./types";
-import { parseDuration, prefersReducedMotion } from "../utils/timing";
+import { isClosed } from "./presence";
+import { EASING, UNBOUND, animationsOf, canAnimate, cancel, slideFrom, taggedAnimations } from "../utils/motion";
+import { parseDuration, readTimings, type Timings } from "../utils/timing";
 
 export interface Size {
   width: number;
   height: number;
 }
 
-export interface MorphTimings {
-  /** The content fading out before the pill shrinks */
-  fade: number;
-  /** The size change itself */
-  change: number;
-}
+export type MorphTimings = Pick<Timings, "fade" | "change">;
 
 /** Where a panel sits in the pill, to reveal its content as the pill grows. */
 export interface PanelBox {
@@ -43,14 +40,12 @@ export interface MorphPlan {
   content?: { keyframes: Keyframe[]; options: KeyframeAnimationOptions };
 }
 
-const CLOSED: ReadonlySet<PillPresence> = new Set(["rest", "hidden"]);
 /** Tags this module's animations, so a size change can stop the one before it. */
 export const MORPH = "mp-morph";
 /** Tags the placement animation, which runs alongside the size ones. */
 export const MOVE = "mp-move";
 /** The length of the fading edge over the panel's clipped content. */
 const EDGE = 48;
-export const EASING = "ease-in-out";
 
 /** Rounded up: a hair narrower, and a message that just fits would wrap. */
 const px = (value: number) => `${Math.max(0, Math.ceil(value * 100) / 100)}px`;
@@ -59,10 +54,7 @@ const px = (value: number) => `${Math.max(0, Math.ceil(value * 100) / 100)}px`;
  * circle clamps both axes, a panel scrolls past a maximum height).
  */
 const sized = (size: Size): Keyframe => ({
-  minWidth: "0px",
-  minHeight: "0px",
-  maxWidth: "none",
-  maxHeight: "none",
+  ...UNBOUND,
   overflow: "hidden",
   width: px(size.width),
   height: px(size.height),
@@ -125,7 +117,7 @@ export function planMorph(
 ): MorphPlan | null {
   if (timings.change <= 0 || sameSize(from, to)) return null;
   // Closing to the circle: the content fades out first, then the pill shrinks
-  const delay = CLOSED.has(next) && !CLOSED.has(previous) ? timings.fade : 0;
+  const delay = isClosed(next) && !isClosed(previous) ? timings.fade : 0;
   const plan: MorphPlan = {
     pill: [sized(from), sized(to)],
     options: { duration: timings.change, delay, easing: EASING, fill: "backwards" },
@@ -140,7 +132,7 @@ export function planMorph(
       : [revealMask(panel, from, 0), revealMask(panel, to, EDGE)];
   }
   // Back to the pill's own content (not when it closes altogether)
-  if (closing && !CLOSED.has(next)) {
+  if (closing && !isClosed(next)) {
     const total = timings.change + timings.fade;
     plan.content = {
       keyframes: [{ opacity: 0 }, { opacity: 0, offset: timings.change / total }, { opacity: 1 }],
@@ -208,18 +200,17 @@ const fadingContent = (element: HTMLElement) =>
   );
 
 /** Plays the exit on the pill that has just been hidden. */
-function playExit(element: HTMLElement, timings: MorphTimings): Animation[] {
+function playExit(element: HTMLElement, timings: Timings): Animation[] {
   // From where a return under way had got to
   const style = getComputedStyle(element);
   const scale = style.scale && style.scale !== "none" ? style.scale : "1";
   cancel(element, EXIT, true);
   const content = fadingContent(element);
   const opacity = content.length > 0 ? getComputedStyle(content[0]).opacity : "0";
-  const exit = parseDuration(style.getPropertyValue("--_mp-exit"), 300);
   const to = style.getPropertyValue("--_mp-exit-scale").trim() || undefined;
   const waitValue = style.getPropertyValue("--_mp-exit-wait").trim();
   const wait = waitValue ? parseDuration(waitValue, timings.fade + timings.change) : undefined;
-  const plan = planExit({ scale, content: Number(opacity) > 0 ? opacity : undefined, to, wait }, timings, exit);
+  const plan = planExit({ scale, content: Number(opacity) > 0 ? opacity : undefined, to, wait }, timings, timings.exit);
   if (!plan) return [];
   const animations = [element.animate(plan.pill.keyframes, plan.pill.options)];
   if (plan.content) {
@@ -240,7 +231,7 @@ const readSize = (element: HTMLElement): Size => ({ width: element.offsetWidth, 
 function readSettledSize(element: HTMLElement): Size {
   const changing =
     typeof CSSTransition !== "undefined" &&
-    (element.getAnimations?.({ subtree: true }) ?? []).some((animation) => animation instanceof CSSTransition && animation.effect instanceof KeyframeEffect && animation.effect.target !== element);
+    animationsOf(element, { subtree: true }).some((animation) => animation instanceof CSSTransition && animation.effect instanceof KeyframeEffect && animation.effect.target !== element);
   if (!changing || element.tagName === "DIALOG") return readSize(element);
   return onCopy(element, readSize, (copy) => {
     // Laid out as the pill is: an action under the pointer or focused keeps its label open
@@ -273,18 +264,6 @@ export function onCopy<T>(element: HTMLElement, read: (copy: HTMLElement) => T, 
   } finally {
     copy.remove();
   }
-}
-
-/** Stops the pill's animations with this id (and the ones in it). Returns whether anything ran. */
-export function cancel(element: HTMLElement, id: string, subtree?: boolean): boolean {
-  let cancelled = false;
-  for (const animation of element.getAnimations?.({ subtree }) ?? []) {
-    if (animation.id === id) {
-      animation.cancel();
-      cancelled = true;
-    }
-  }
-  return cancelled;
 }
 
 /**
@@ -417,7 +396,7 @@ function copyValues(from: HTMLElement, to: HTMLElement) {
  * nothing to animate (unstyled, reduced motion, no Web Animations API).
  */
 export function captureSwap(element: HTMLElement | null, { freeze = false } = {}): SwapCapture | null {
-  if (!element || element.hasAttribute("data-unstyled") || !element.animate || prefersReducedMotion()) return null;
+  if (!element || element.hasAttribute("data-unstyled") || !canAnimate(element)) return null;
   const from = readExactSize(element);
   const outgoing = document.createElement("div");
   for (const child of element.children) {
@@ -457,7 +436,7 @@ export function playSwap(element: HTMLElement, { from, outgoing, anchor, down }:
   // growing, or moving as it turns: the swap resizes it itself)
   stopMorphs(element, outgoing);
   cancel(element, MOVE);
-  const plan = planSwap(from, readExactSize(element), readMorphTimings(element), anchor, down);
+  const plan = planSwap(from, readExactSize(element), readTimings(element), anchor, down);
   const done = () => outgoing.remove();
   if (!plan) return done();
   const incoming = [...element.children].filter((child) => child !== outgoing);
@@ -468,14 +447,6 @@ export function playSwap(element: HTMLElement, { from, outgoing, anchor, down }:
     child.animate(keyframes, options);
   });
   outgoing.animate(plan.outgoing.keyframes, plan.outgoing.options).finished.then(done, done);
-}
-
-export function readMorphTimings(element: HTMLElement): MorphTimings {
-  const style = getComputedStyle(element);
-  return {
-    fade: parseDuration(style.getPropertyValue("--_mp-fade"), 150),
-    change: parseDuration(style.getPropertyValue("--_mp-change"), 250),
-  };
 }
 
 function readPanel(pill: HTMLElement): { element: HTMLElement; box: PanelBox } | undefined {
@@ -533,7 +504,7 @@ export function useSizeMorph(
     const previous = lastPresence.current;
     lastPresence.current = presence;
     if (!element || previous === presence) return;
-    if (!enabled || typeof element.animate !== "function" || prefersReducedMotion()) {
+    if (!enabled || !canAnimate(element)) {
       running.current.forEach((animation) => animation.cancel());
       running.current = [];
       return;
@@ -552,7 +523,7 @@ export function useSizeMorph(
     const panel = readPanel(element);
     if (presence === "panel") openPanel.current = panel?.box;
     const panelBox = previous === "panel" ? openPanel.current : panel?.box;
-    const timings = readMorphTimings(element);
+    const timings = readTimings(element);
     const plan = planMorph(from, to, previous, presence, timings, panelBox);
     const animations: Animation[] = [];
     if (plan) {
@@ -569,7 +540,7 @@ export function useSizeMorph(
       // Growing into an open pill: its message is laid out at its final width
       // from the start (the pill clips it), instead of wrapping on many lines
       // in the narrow pill and unwrapping just as it fades in
-      if (!CLOSED.has(presence) && presence !== "panel") animations.push(...hold(options));
+      if (!isClosed(presence) && presence !== "panel") animations.push(...hold(options));
       if (plan.content) {
         const { keyframes, options } = plan.content;
         for (const child of element.children) {
@@ -588,7 +559,7 @@ export function useSizeMorph(
         // Its content changed size meanwhile (a navbar folding its labels for the room it has, a frame
         // after it was measured): it gets there smoothly, instead of jumping as the animation lets go
         const now = readSize(element);
-        if (CLOSED.has(presence) || (Math.abs(now.width - to.width) <= 1 && Math.abs(now.height - to.height) <= 1)) return;
+        if (isClosed(presence) || (Math.abs(now.width - to.width) <= 1 && Math.abs(now.height - to.height) <= 1)) return;
         lastSize.current = now;
         running.current = [
           element.animate(
@@ -596,7 +567,7 @@ export function useSizeMorph(
               { width: `${to.width}px`, height: `${to.height}px` },
               { width: `${now.width}px`, height: `${now.height}px` },
             ],
-            { id: MORPH, duration: timings.change, easing: "ease-in-out" },
+            { id: MORPH, duration: timings.change, easing: EASING },
           ),
         ];
       })
@@ -617,8 +588,7 @@ export class ExitWatch extends Component<{ presence: PillPresence; target: RefOb
   getSnapshotBeforeUpdate(previous: Readonly<{ presence: PillPresence }>): string | null {
     const element = this.props.target.current;
     if (!element || previous.presence !== "hidden" || this.props.presence === "hidden") return null;
-    const exit = (element.getAnimations?.() ?? []).filter(({ id }) => id === EXIT);
-    if (exit.length === 0) return null;
+    if (taggedAnimations(element, EXIT).length === 0) return null;
     // Where it is on screen, before the page changes
     const { scale } = getComputedStyle(element);
     cancel(element, EXIT, true);
@@ -633,7 +603,7 @@ export class ExitWatch extends Component<{ presence: PillPresence; target: RefOb
     }
     if (Number(scale) >= 1) return;
     const style = getComputedStyle(element);
-    const enter = parseDuration(style.getPropertyValue("--_mp-enter"), 500);
+    const { enter } = readTimings(element);
     // Shortened by how far it had gone, as browsers do when they turn a transition back.
     // Tagged with the exit: hiding again stops it
     element.animate([{ scale }, { scale: "1" }], {
@@ -648,13 +618,12 @@ export class ExitWatch extends Component<{ presence: PillPresence; target: RefOb
   }
 }
 
-
 /**
  * The pill moved to another placement (or orientation): it travels there
  * from where it was (`from`), resizing on the way if its size changed.
  */
 export function animateMove(element: HTMLElement, from: DOMRect) {
-  if (!from.width || element.hasAttribute("data-unstyled") || !element.animate || prefersReducedMotion()) return;
+  if (!from.width || element.hasAttribute("data-unstyled") || !canAnimate(element)) return;
   cancel(element, MOVE);
   const to = readExactSize(element);
   const resized = !sameSize(from, to);
@@ -664,12 +633,12 @@ export function animateMove(element: HTMLElement, from: DOMRect) {
   if (resized) Object.assign(element.style, sized(from));
   const start = element.getBoundingClientRect();
   element.style.cssText = style;
-  const shift = `${from.left - start.left}px ${from.top - start.top}px`;
-  const { fade, change } = readMorphTimings(element);
+  const shift = { x: from.left - start.left, y: from.top - start.top };
+  const { fade, change } = readTimings(element);
   const options: KeyframeAnimationOptions = { id: MOVE, duration: fade + change, easing: EASING };
   // Added to the pill's own translate (its satellites' shift, which may change on the way, with a
   // shift of their own added too): replacing it, the pill travelled without it, then jumped by it
-  element.animate([{ translate: shift }, { translate: "0px 0px" }], { ...options, composite: "add" });
+  slideFrom(element, shift, options);
   if (resized) {
     element.animate([sized(from), sized(to)], options);
     hold(options);
