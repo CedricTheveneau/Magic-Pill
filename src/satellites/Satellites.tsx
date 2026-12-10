@@ -22,6 +22,7 @@ import { useFrameAfter, useHandoff } from "./handoff";
 import { Orbitals } from "./Orbitals";
 import { useHostActions } from "./pageActions";
 import { shownPlacement, type Entry } from "./pass";
+import { satellitePill } from "./satellitePill";
 import type { SatelliteHost } from "./types";
 
 // Fixed on the screen, placed by script; the stylesheet's inline placement gives it no z-index.
@@ -246,13 +247,7 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
   }, [leavingIds.join(" ")]);
 
   const announcement = useAnnouncement(electrons);
-  const pill = {
-    placement: "inline",
-    ladder: false,
-    moveThroughCircle: false,
-    theme: host.theme,
-    style: { ...host.tokens, ...SATELLITE_STYLE },
-  } as const;
+  const pill = satellitePill(host, SATELLITE_STYLE);
 
   return (
     <>
