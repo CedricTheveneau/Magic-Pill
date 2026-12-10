@@ -1,4 +1,5 @@
-import { type Box, SPLIT } from "../Pill/goo";
+import type { Box } from "../Pill/droplet";
+import { SPLIT } from "../Pill/goo";
 import { EASING, UNBOUND, animationsOf, canAnimate, taggedAnimations } from "../utils/motion";
 import type { Timings as PillTimings } from "../utils/timing";
 

@@ -41,3 +41,13 @@ export function slideFrom(element: Element, { x, y }: Offset, options: KeyframeA
     ...options,
   });
 }
+
+/** Calls `draw` at every frame with the time since now (ms), until it returns false. Returns a function that stops it. */
+export function everyFrame(draw: (elapsed: number) => boolean): () => void {
+  const startedAt = performance.now();
+  const step = (now: number) => {
+    if (draw(now - startedAt)) frame = requestAnimationFrame(step);
+  };
+  let frame = requestAnimationFrame(step);
+  return () => cancelAnimationFrame(frame);
+}

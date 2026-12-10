@@ -15,7 +15,8 @@ import {
 } from "react";
 
 import Pill from "../Pill/Pill";
-import { atEdgeOf, atPoint, DROPLET, playNecks, playOrbit, SPLIT, type Inside } from "../Pill/goo";
+import { atEdgeOf, atPoint, DROPLET, type Inside } from "../Pill/droplet";
+import { playNecks, playOrbit, SPLIT } from "../Pill/goo";
 import { MORPH, MOVE } from "../Pill/morph";
 import { PillProgress } from "../Pill/PillProgress";
 import type { PillPlacement, PillPresence } from "../Pill/types";
