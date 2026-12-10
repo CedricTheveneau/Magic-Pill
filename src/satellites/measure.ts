@@ -1,7 +1,7 @@
 // Reading from script what the page draws: the stylesheet's lengths (a custom
 // property's computed value keeps its unit, "1.5rem"), and where the other
 // pills are.
-import { MORPH } from "../Pill/morph";
+import { MORPH } from "../Pill/size";
 import { animationsOf, taggedAnimations } from "../utils/motion";
 import type { Box } from "../Pill/droplet";
 

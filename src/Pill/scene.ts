@@ -4,8 +4,8 @@
 // through the circle, or sliding.
 import { Component, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
-import { captureSwap, playSwap, type SwapCapture } from "./morph";
 import { isClosed } from "./presence";
+import { captureSwap, playSwap, type SwapCapture } from "./swap";
 import type { PillPresence, PillVariant, SceneChange } from "./types";
 import { prefersReducedMotion, readTimings } from "../utils/timing";
 

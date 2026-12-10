@@ -6,9 +6,9 @@
 // decided here; where they go and how they get there, in arranger.ts.
 import { useEffect, useReducer, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 
-import { MORPH } from "../Pill/morph";
 import Pill from "../Pill/Pill";
 import { isClosed } from "../Pill/presence";
+import { MORPH } from "../Pill/size";
 import type { PillPresence } from "../Pill/types";
 import { findActiveIndex } from "../PillNavbar/matchPath";
 import { NO_ELECTRONS, type Electron } from "../store/store";

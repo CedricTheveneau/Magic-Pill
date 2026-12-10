@@ -6,7 +6,7 @@
 import { useEffect, type MouseEvent, type RefObject } from "react";
 
 import { useIsomorphicLayoutEffect } from "../utils/react";
-import type { Size } from "./morph";
+import type { Size } from "./size";
 import type { PillPresence } from "./types";
 import { animationsOf } from "../utils/motion";
 

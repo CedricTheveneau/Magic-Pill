@@ -2,7 +2,10 @@ import { createElement, useRef } from "react";
 import { render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ExitWatch, captureSwap, planExit, planMorph, planSwap, useSizeMorph, type PanelBox, type Size } from "./morph";
+import { ExitWatch, planExit } from "./exit";
+import { planMorph, useSizeMorph, type PanelBox } from "./morph";
+import type { Size } from "./size";
+import { captureSwap, planSwap } from "./swap";
 import type { PillPresence } from "./types";
 
 const TIMINGS = { fade: 150, change: 250 };

@@ -7,7 +7,7 @@
 import { useRef, type RefObject } from "react";
 
 import { useIsomorphicLayoutEffect } from "../utils/react";
-import { MORPH } from "./morph";
+import { MORPH } from "./size";
 import type { PillPlacement, PillPresence } from "./types";
 import { EASING, cancel, slideFrom, taggedAnimations } from "../utils/motion";
 import { onResize } from "../utils/page";

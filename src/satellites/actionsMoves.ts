@@ -1,7 +1,8 @@
 // The page's actions in a pill of their own: out of the host and back into it
 // as a circle, turning across the pill or back, resizing for another list.
 import type { Box } from "../Pill/droplet";
-import { MORPH, MOVE } from "../Pill/morph";
+import { MOVE } from "../Pill/move";
+import { MORPH } from "../Pill/size";
 import { EASING, UNBOUND, canAnimate, cancel, slideFrom, type Offset } from "../utils/motion";
 import { readTimings } from "../utils/timing";
 import { circleSpot, closeToCircle, closingTime, drawnAsCircle, openFromCircle, type Level } from "./circle";

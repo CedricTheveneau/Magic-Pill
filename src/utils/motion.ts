@@ -22,6 +22,14 @@ export function cancel(element: Element, id: string, subtree?: boolean): boolean
   return tagged.length > 0;
 }
 
+/** What an element plays, planned before it does. */
+export interface Motion {
+  keyframes: Keyframe[];
+  options: KeyframeAnimationOptions;
+}
+
+export const play = (element: Element, { keyframes, options }: Motion): Animation => element.animate(keyframes, options);
+
 /**
  * No bound on the size, for keyframes that set it: the stylesheet's caps (the
  * circle clamps both axes) or another animation's would win over it.

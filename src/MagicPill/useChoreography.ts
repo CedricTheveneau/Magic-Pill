@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { useIsomorphicLayoutEffect } from "../utils/react";
 import { batchSteps, isSwap, planSteps, readTimings, type Displayed, type Scene, type SwapMode } from "./choreography";
-import { captureSwap, playSwap, type SwapCapture } from "../Pill/morph";
+import { captureSwap, playSwap, type SwapCapture } from "../Pill/swap";
 
 export interface ChoreographyOptions {
   /** How new content goes in, from one scene to the next. Read when planning. */

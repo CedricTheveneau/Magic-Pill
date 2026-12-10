@@ -15,7 +15,10 @@ import {
 } from "react";
 
 import { isOnBackdrop, useModal } from "./modal";
-import { ExitWatch, PlacementWatch, useSizeMorph, type Size } from "./morph";
+import { ExitWatch } from "./exit";
+import { useSizeMorph } from "./morph";
+import { PlacementWatch } from "./move";
+import type { Size } from "./size";
 import { PillContext, type InternalPillContextValue } from "./PillContext";
 import { SceneWatch, useScene } from "./scene";
 import type { PillOrientation, PillPresence, PillProps } from "./types";

@@ -7,8 +7,8 @@
 // lines them up with the pill's edge then, under the icon).
 import { useEffect, useRef, type ReactNode } from "react";
 
-import { onCopy } from "../Pill/morph";
 import { isClosed } from "../Pill/presence";
+import { onCopy } from "../Pill/size";
 import { isRtl, pillOf } from "../utils/page";
 import { useIsomorphicLayoutEffect } from "../utils/react";
 
