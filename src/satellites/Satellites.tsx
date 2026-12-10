@@ -15,11 +15,12 @@ import { taggedAnimations } from "../utils/motion";
 import { useIsomorphicLayoutEffect } from "../utils/react";
 import { readTimings } from "../utils/timing";
 import { VISUALLY_HIDDEN } from "../utils/visuallyHidden";
-import { ActionList, useHostActions } from "./Actions";
+import { ActionList } from "./ActionList";
 import { createArranger, type Arranger } from "./arranger";
 import { ElectronBody } from "./ElectronBody";
 import { useFrameAfter, useHandoff } from "./handoff";
 import { Orbitals } from "./Orbitals";
+import { useHostActions } from "./pageActions";
 import { shownPlacement, type Entry } from "./pass";
 import type { SatelliteHost } from "./types";
 

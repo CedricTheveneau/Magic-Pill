@@ -5,12 +5,12 @@
 //
 //   import { satellites } from "magic-pill/satellites";
 //   <MagicPill pathname={pathname} satellites={satellites}>…</MagicPill>
-import { InsideActions } from "./Actions";
+import { InsideActions } from "./InsideActions";
 import { SatellitesLayer } from "./Satellites";
 import type { PillSatellites } from "./types";
 
 export const satellites: PillSatellites = { Layer: SatellitesLayer, Inside: InsideActions };
-export { usePillActions } from "./Actions";
+export { usePillActions } from "./pageActions";
 
 export type {
   ActionsOrientation,
