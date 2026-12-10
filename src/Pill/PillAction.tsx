@@ -39,7 +39,7 @@ const PillAction = forwardRef<HTMLElement, PillActionProps>(function PillAction(
     const { icon: _icon, label: _label, expanded: _expanded, href, linkComponent: Link, ...rest } = props;
     const anchorRef = ref as Ref<HTMLAnchorElement>;
 
-    // L16: never render a `javascript:` (or any other unexpected scheme) link
+    // Never render a `javascript:` (or any other unexpected scheme) link
     if (!isSafeHref(href)) {
       devWarn(
         `<PillAction label="${label}"> got an unsafe href and renders without a link. ` +

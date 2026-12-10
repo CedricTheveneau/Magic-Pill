@@ -59,7 +59,7 @@ export function settledHeight(root: HTMLElement): number {
  * Puts the slides that have just started (the host's, and the satellites' beside it: begun less than
  * `fresh` ms ago) on the curve of something that resizes the host and starts now: moving all the way
  * from their first keyframe to their last by `reached` of `duration`, then still. The page's actions
- * opening in the pill (Actions.tsx) start a frame after the slide the group plans for them, and grow
+ * opening in the pill (InsideActions.tsx) start a frame after the slide the group plans for them, and grow
  * on their own curve: the host's far edge went in by 25 px and back, its slide ahead of its growth.
  */
 export function slideInStep(host: HTMLElement, duration: number, reached: number, fresh = 100) {

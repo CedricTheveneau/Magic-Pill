@@ -1,4 +1,4 @@
-/** How a nav item matches the current path (L8). */
+/** How a nav item matches the current path. */
 export type NavMatch = "exact" | "prefix" | ((pathname: string) => boolean);
 
 export interface MatchableItem {

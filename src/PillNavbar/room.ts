@@ -216,7 +216,7 @@ export function useRoom(ref: RefObject<HTMLElement | null>, labels: NavLabels = 
     };
     const listening = new AbortController();
     const { signal } = listening;
-    // A tap doesn't hover: it doesn't open the label either (L20)
+    // A tap doesn't hover: it doesn't open the label either
     const onPointerOver = (event: PointerEvent) => {
       if (event.pointerType !== "touch") open(event.target);
     };

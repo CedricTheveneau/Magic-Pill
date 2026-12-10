@@ -209,7 +209,7 @@ const Pill = forwardRef<HTMLElement, PillProps>(function Pill(
         {...(backdrop !== undefined && { "data-backdrop": backdrop })}
         data-unstyled={unstyled ? "" : undefined}
         // Hidden: out of the focus order and the accessibility tree at once,
-        // while the exit animation plays (Y5)
+        // while the exit animation plays
         {...inertProps(!isVisible)}
         onKeyDown={handleKeyDown}
         {...(isOverlay && {

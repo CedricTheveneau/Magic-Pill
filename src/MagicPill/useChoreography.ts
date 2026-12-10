@@ -46,7 +46,7 @@ export function useChoreography(rootRef: RefObject<HTMLElement | null>, target: 
 
   // New content is on the page in its closed state: have the browser style it
   // (reading a layout value forces that), then open the pill, so the content
-  // transitions open instead of appearing open at the circle's width (L21).
+  // transitions open instead of appearing open at the circle's width.
   // Declared before the effect below: when both run after one commit, the
   // follow-ups it clears must not be applied first.
   useEffect(() => {

@@ -1,3 +1,4 @@
+"use client"
 // The current page's actions (beta): one or more actions next to the pill, set
 // by the page that shows.
 import { useEffect, useSyncExternalStore } from "react";

@@ -1,3 +1,4 @@
+"use client"
 // What opens an electron's orbitals (a long press, hovering, a tap, the
 // keyboard), and what a pointer does once they're out: sliding to one, turning
 // the wheel, leaving them.

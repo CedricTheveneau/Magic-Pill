@@ -33,8 +33,7 @@ export const PillPanel = forwardRef<HTMLDivElement, PillPanelProps>(function Pil
     if (isOpen && !wasOpen) panelRef.current?.focus({ preventScroll: true });
   }, [isOpen]);
   // Before the pill measures where it closes to (its layout effect runs after this one, Pill/morph.ts):
-  // the label the focus opens on the trigger is in that size. Given back after, the pill closed to its
-  // size without it, then grew again as the label opened, an electron in, then out again (A35)
+  // the label the focus opens on the trigger is in that size, so it closes there in one motion
   useIsomorphicLayoutEffect(() => {
     const wasShown = wasShownRef.current;
     wasShownRef.current = isOpen;
@@ -42,7 +41,7 @@ export const PillPanel = forwardRef<HTMLDivElement, PillPanelProps>(function Pil
     // Only when the focus would otherwise be lost (it was in the now hidden panel)
     const active = document.activeElement;
     if (!active || active === document.body || rootRef.current?.contains(active)) {
-      // After a tap, it isn't keyboard focus: don't show it as such (L22)
+      // After a tap, it isn't keyboard focus: don't show it as such
       panelTriggerRef.current?.focus(getInputModality() === "pointer" ? { focusVisible: false } : undefined);
     }
   }, [isOpen, panelTriggerRef, rootRef]);

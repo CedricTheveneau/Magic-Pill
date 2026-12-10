@@ -66,7 +66,7 @@ export function useScene(
     return () => clearTimeout(timer);
   }, [rootRef, scene, shownScene, isClosing]);
 
-  // Laid out closed: have the browser style it, then open (as the host does, L21)
+  // Laid out closed: have the browser style it, then open (as the host does)
   useEffect(() => {
     const root = rootRef.current;
     if (!isOpening || !root) return;

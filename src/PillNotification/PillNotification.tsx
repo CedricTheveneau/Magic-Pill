@@ -61,7 +61,7 @@ export interface PillNotificationClassNames {
 
 export interface PillNotificationProps {
   icon?: ReactNode;
-  /** Any content: strings, emphasis, live data. Never parsed as HTML (L3). */
+  /** Any content: strings, emphasis, live data. Never parsed as HTML. */
   message: ReactNode;
   action?: NotificationAction;
   panel?: NotificationPanel;

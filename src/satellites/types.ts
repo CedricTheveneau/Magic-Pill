@@ -31,8 +31,65 @@ export type OrbitalsOpenOn = "press-hover" | "press" | "tap";
  */
 export type OrbitalsMore = "peek" | "dots" | "count";
 
+/** What an app chooses about the satellites, as props of the host. */
+export interface SatelliteOptions {
+  /** Where electrons go: further along the edge (default), before the pill, or beside it, one row towards the page (beta). */
+  electronSide?: ElectronSide;
+  /** Several electrons line up along the pill (default) or stack across it (beta). */
+  electronLine?: ElectronLine;
+  /** Electrons stay out while a notification shows. Default false: they tuck in (beta). */
+  keepElectronsOut?: boolean;
+  /** How an electron leaves when it ends: back into the pill (default) or scaling out (beta). */
+  electronEnding?: ElectronEnding;
+  /** Satellites gathered around the pill (default) or spread to the screen's edges (beta). */
+  arrange?: SatelliteArrangement;
+  /**
+   * What opens an electron's orbitals: a long press, or hovering it with a
+   * mouse (default); a long press only; or a tap, which then adds a first
+   * orbital going back (beta).
+   */
+  orbitalsOpenOn?: OrbitalsOpenOn;
+  /** The label of the orbital under the finger, the pointer or the focus shows next to it. Default true (beta). */
+  orbitalLabels?: boolean;
+  /**
+   * How a wheel of orbitals says there are more past its ends: the next one
+   * peeking out faintly where there's room (`"peek"`, default), small dots by
+   * the end orbital, one per orbital past it, up to three (`"dots"`), or a
+   * count that turns the wheel a page when pressed (`"count"`) (beta).
+   */
+  orbitalsMore?: OrbitalsMore;
+  /** Orbitals stay open after one of them runs. Default true (beta). */
+  orbitalsStayOpen?: boolean;
+  /**
+   * The current page's actions (`usePillActions()`): a pill of their own
+   * (default), or in the pill itself, after a divider (beta).
+   */
+  actionsStyle?: ActionsStyle;
+  /** Where the page's actions go: the start side (default), the end side, or beside the pill (beta). */
+  actionsSide?: ActionsSide;
+  /** The page's actions run like the pill, turning across when room runs out (default), or horizontal, or vertical (beta). */
+  actionsOrientation?: ActionsOrientation;
+  /**
+   * Short of room, the page's actions show what fits and turn the rest in a
+   * wheel (a mouse wheel, a drag, the arrow keys), instead of turning across.
+   * Default: true in the pill (`actionsStyle="inside"`: the navbar keeps its
+   * room), false in a pill of their own (beta).
+   */
+  actionsWheel?: boolean;
+  /** On a side they share, the page's actions are nearer the pill (default), or the electrons (beta). */
+  nearestToPill?: NearestToPill;
+  /**
+   * The satellites keep clear of the other pills on the screen (a sidebar, a
+   * help pill): over one, the page's actions go to the other side, then turn
+   * across, then (with `actionsWheel`) show fewer. Default true (beta).
+   */
+  avoidPills?: boolean;
+  /** The page's actions' accessible name. Default "Page actions" (beta). */
+  actionsLabel?: string;
+}
+
 /** The host, as its satellites see it. */
-export interface SatelliteHost {
+export interface SatelliteHost extends Required<SatelliteOptions> {
   name: string;
   store: PillStore;
   rootRef: RefObject<HTMLElement | null>;
@@ -57,23 +114,6 @@ export interface SatelliteHost {
    * following the pointer, the readability veil… applied to the main pill only
    */
   tokens?: CSSProperties;
-  electronSide: ElectronSide;
-  electronLine: ElectronLine;
-  keepElectronsOut: boolean;
-  electronEnding: ElectronEnding;
-  arrange: SatelliteArrangement;
-  orbitalsOpenOn: OrbitalsOpenOn;
-  orbitalLabels: boolean;
-  orbitalsMore: OrbitalsMore;
-  orbitalsStayOpen: boolean;
-  actionsStyle: ActionsStyle;
-  actionsSide: ActionsSide;
-  actionsOrientation: ActionsOrientation;
-  actionsWheel: boolean;
-  nearestToPill: NearestToPill;
-  /** Keep clear of the other pills on the screen */
-  avoidPills: boolean;
-  actionsLabel: string;
 }
 
 /** `satellites` from `magic-pill/satellites`, passed to `<MagicPill satellites={satellites}>`. */

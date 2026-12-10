@@ -246,7 +246,7 @@
         inline-size: 15rem;
       }
 
-      /* Its label isn't cut short: the field gives the room (B16: squeezed
+      /* Its label isn't cut short: the field gives the room (squeezed
          with it, the live label shrank as it opened, then jumped) */
       & [data-mp="action"][type="submit"] {
         flex-shrink: 0;
@@ -261,7 +261,7 @@
       /* Short of room (PillForm/room.ts): the button folds its label, still
          its name; the field keeps room to type in. Not while it's being sent:
          its live label ("Adding you…") says what's happening then, and the
-         field, read-only, yields it the room (B16) */
+         field, read-only, yields it the room */
       &[data-tight]:not([aria-busy="true"]) [data-mp="action"][type="submit"][data-expanded]:not(:focus-visible) {
         & [data-mp="action-body"] {
           padding-inline-end: calc((var(--_mp-action-size) - 1.25rem) / 2);
