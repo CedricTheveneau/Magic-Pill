@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 
 import { PillDivider } from "../Pill/parts";
 import { EASING, canAnimate, cancel } from "../utils/motion";
+import { pillOf } from "../utils/page";
 import { useIsomorphicLayoutEffect } from "../utils/react";
 import { readTimings } from "../utils/timing";
 import { ActionList } from "./ActionList";
@@ -93,7 +94,7 @@ export function InsideActions({ host, side }: { host: SatelliteHost; side?: "sta
   const partsOf = (): Parts | undefined => {
     const line = divider.current;
     const list = (here === "end" ? line?.nextElementSibling : line?.previousElementSibling) as HTMLElement | null | undefined;
-    const pill = list?.closest<HTMLElement>('[data-mp="pill"]');
+    const pill = pillOf(list);
     return line && list && pill ? { pill, list, line } : undefined;
   };
 

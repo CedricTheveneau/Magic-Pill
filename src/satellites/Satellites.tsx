@@ -8,10 +8,12 @@ import { useEffect, useReducer, useRef, useState, useSyncExternalStore, type CSS
 
 import { MORPH } from "../Pill/morph";
 import Pill from "../Pill/Pill";
+import { isClosed } from "../Pill/presence";
 import type { PillPresence } from "../Pill/types";
 import { findActiveIndex } from "../PillNavbar/matchPath";
 import { NO_ELECTRONS, type Electron } from "../store/store";
 import { taggedAnimations } from "../utils/motion";
+import { onResize } from "../utils/page";
 import { useIsomorphicLayoutEffect } from "../utils/react";
 import { readTimings } from "../utils/timing";
 import { VISUALLY_HIDDEN } from "../utils/visuallyHidden";
@@ -37,6 +39,13 @@ const SATELLITE_STYLE = { position: "fixed", zIndex: "calc(var(--mp-z-index, 50)
 const SETTLED = 120;
 /** A trip that never closes the pill (reduced motion, moveThroughCircle={false}) is over after this */
 const LONGEST_TRIP = 1500;
+
+/** Calls back as an attribute of the host changes. Returns a function that stops it. */
+function watch(root: HTMLElement, attribute: string, callback: () => void): () => void {
+  const observer = new MutationObserver(callback);
+  observer.observe(root, { attributes: true, attributeFilter: [attribute] });
+  return () => observer.disconnect();
+}
 
 /** Every electron seen, in the order it was started; the ones that ended stay while they leave. */
 function useElectrons({ store }: SatelliteHost) {
@@ -64,15 +73,13 @@ function useTrip(host: SatelliteHost, arranger: Arranger): boolean {
     const root = host.rootRef.current;
     if (!travelling || !root) return;
     let closed = false;
-    const watch = new MutationObserver(() => {
-      const { presence } = root.dataset;
-      if (presence === "rest" || presence === "hidden") closed = true;
+    const stopWatching = watch(root, "data-presence", () => {
+      if (isClosed(root.dataset.presence)) closed = true;
       else if (closed) setTravelling(false);
     });
-    watch.observe(root, { attributes: true, attributeFilter: ["data-presence"] });
     const fallback = setTimeout(() => setTravelling(false), LONGEST_TRIP);
     return () => {
-      watch.disconnect();
+      stopWatching();
       clearTimeout(fallback);
     };
   }, [travelling, host.rootRef]);
@@ -87,9 +94,7 @@ function useShownPlacement(host: SatelliteHost) {
     if (!root) return;
     const read = () => setPlacement(shownPlacement(root, host));
     read();
-    const watch = new MutationObserver(read);
-    watch.observe(root, { attributes: true, attributeFilter: ["data-placement"] });
-    return () => watch.disconnect();
+    return watch(root, "data-placement", read);
   }, [host.rootRef, host.placement]);
   return placement;
 }
@@ -213,14 +218,12 @@ export function SatellitesLayer({ host }: { host: SatelliteHost }) {
       clearTimeout(settle);
       settle = setTimeout(() => arranger.arrange(true), SETTLED);
     };
-    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(follow);
-    observer?.observe(root);
     // The actions' pill too: it resizes as the page's actions change
-    if (atom.current) observer?.observe(atom.current);
+    const stopFollowing = onResize([root, atom.current], follow);
     window.addEventListener("resize", follow);
     return () => {
       clearTimeout(settle);
-      observer?.disconnect();
+      stopFollowing();
       window.removeEventListener("resize", follow);
     };
   }, [host.rootRef, placement, !!shownActions]);

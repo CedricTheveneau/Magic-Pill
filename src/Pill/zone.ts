@@ -10,6 +10,7 @@ import { useIsomorphicLayoutEffect } from "../utils/react";
 import { MORPH } from "./morph";
 import type { PillPlacement, PillPresence } from "./types";
 import { EASING, cancel, slideFrom, taggedAnimations } from "../utils/motion";
+import { onResize } from "../utils/page";
 import { prefersReducedMotion, readTimings } from "../utils/timing";
 
 /** What a pill takes of its zone, in px along the zone's axis. */
@@ -147,17 +148,13 @@ export function useZone(
     arrange(zone, () => ({ ...travel(element), except: moved ? undefined : rung }));
 
     // The next ones follow its edge at every frame as it resizes
-    const observer =
-      typeof ResizeObserver === "undefined"
-        ? undefined
-        : new ResizeObserver(() => {
-            measure(rung, element, zone);
-            if (rungs.length > 1) arrange(zone);
-          });
-    observer?.observe(element);
+    const stopFollowing = onResize([element], () => {
+      measure(rung, element, zone);
+      if (rungs.length > 1) arrange(zone);
+    });
 
     return () => {
-      observer?.disconnect();
+      stopFollowing();
       rungs.splice(rungs.indexOf(rung), 1);
       // Only its own axis: across a top or bottom pill, the property is its satellites' room
       element.style.removeProperty(axisOf(zone).shift);

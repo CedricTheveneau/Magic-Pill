@@ -12,7 +12,9 @@ import { Component, useRef, type RefObject } from "react";
 import { useIsomorphicLayoutEffect } from "../utils/react";
 import type { PillPresence } from "./types";
 import { isClosed } from "./presence";
+import { measureCopy } from "../utils/copy";
 import { EASING, UNBOUND, animationsOf, canAnimate, cancel, slideFrom, taggedAnimations } from "../utils/motion";
+import { isRtl, onResize } from "../utils/page";
 import { parseDuration, readTimings, type Timings } from "../utils/timing";
 
 export interface Size {
@@ -248,22 +250,10 @@ function readSettledSize(element: HTMLElement): Size {
  */
 export function onCopy<T>(element: HTMLElement, read: (copy: HTMLElement) => T, prepare?: (copy: HTMLElement) => void): T {
   const copy = element.cloneNode(true) as HTMLElement;
-  copy.querySelectorAll("[id], [name]").forEach((node) => {
-    node.removeAttribute("id");
-    node.removeAttribute("name");
-  });
   copy.removeAttribute("id");
   copy.setAttribute("data-mp-measure", "");
-  copy.inert = true;
-  copy.style.visibility = "hidden";
-  copy.style.pointerEvents = "none";
   prepare?.(copy);
-  element.after(copy);
-  try {
-    return read(copy);
-  } finally {
-    copy.remove();
-  }
+  return measureCopy(element, copy, read);
 }
 
 /**
@@ -460,7 +450,7 @@ function readPanel(pill: HTMLElement): { element: HTMLElement; box: PanelBox } |
   const rect = element.getBoundingClientRect();
   return {
     element,
-    box: { top: rect.top - pillRect.top, width: rect.width, rtl: getComputedStyle(pill).direction === "rtl" },
+    box: { top: rect.top - pillRect.top, width: rect.width, rtl: isRtl(pill) },
   };
 }
 
@@ -482,8 +472,8 @@ export function useSizeMorph(
 
   useIsomorphicLayoutEffect(() => {
     const element = rootRef.current;
-    if (!element || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver((entries) => {
+    if (!element) return;
+    const stopFollowing = onResize([element], (entries) => {
       // To the fraction of a pixel: rounded down, a closing pill would wrap
       // the message it still shows (not in vertical writing, whose box is turned)
       const size = readSize(element);
@@ -492,9 +482,8 @@ export function useSizeMorph(
       lastSize.current = exact && sameSize(exact, size) ? exact : size;
       if (lastPresence.current === "panel" && running.current.length === 0) openPanel.current = readPanel(element)?.box;
     });
-    observer.observe(element);
     return () => {
-      observer.disconnect();
+      stopFollowing();
       running.current.forEach((animation) => animation.cancel());
     };
   }, [rootRef, lastSize]);

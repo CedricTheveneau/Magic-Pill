@@ -3,6 +3,7 @@
 // end, its track, and the label of the one under the finger.
 import type { BudItem } from "../Pill/goo";
 import { everyFrame } from "../utils/motion";
+import { isRtl, readViewport } from "../utils/page";
 import { parseDuration } from "../utils/timing";
 import { otherPills, toPixels } from "./measure";
 import { hiddenPast, movedOrbit, orbitalAt, pastEnd, planOrbit, spotOn, wheelEnd, type Orbit } from "./orbits";
@@ -92,8 +93,8 @@ export function createRing(onPast: (past: Past) => void) {
         spread: settings.spread,
         away: AWAY[host.placement.split("-")[0]] ?? -90,
         obstacles: [...around.map((other) => other.getBoundingClientRect()), ...(host.avoidPills ? otherPills(root) : [])],
-        viewport: { width: document.documentElement.clientWidth || window.innerWidth, height: window.innerHeight },
-        rtl: getComputedStyle(root).direction === "rtl",
+        viewport: readViewport(),
+        rtl: isRtl(root),
       });
       // With dots or a count past the ends, the next ones don't peek out there too
       if (host.orbitalsMore !== "peek") orbit.peek = { low: false, high: false };
@@ -221,8 +222,9 @@ export function createRing(onPast: (past: Past) => void) {
       const spot = pastEnd(orbit, end, size * 0.45, size / 2 + (isCount ? Math.min(width, height) / 2 - 2 : 7));
       // Kept on the screen, as the label is (an arc may end by its edge)
       const reach = Math.max(width, height) / 2 + 6;
-      const x = clamp(spot.x, reach, (document.documentElement.clientWidth || window.innerWidth) - reach);
-      const y = clamp(spot.y, reach, window.innerHeight - reach);
+      const viewport = readViewport();
+      const x = clamp(spot.x, reach, viewport.width - reach);
+      const y = clamp(spot.y, reach, viewport.height - reach);
       mark.style.translate = `${x - width / 2}px ${y - height / 2}px`;
       if (!isCount) {
         // Along the orbit, in the electron's colour

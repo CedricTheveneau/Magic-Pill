@@ -4,6 +4,7 @@
 import { useEffect, type RefObject } from "react";
 
 import { useIsomorphicLayoutEffect } from "../utils/react";
+import { isRtl, onResize } from "../utils/page";
 
 /** From the field, and from the screen's edges */
 const GAP = 6;
@@ -53,7 +54,7 @@ export function usePopover(
         field.getBoundingClientRect(),
         { width: popover.offsetWidth, height: popover.scrollHeight },
         { width: document.documentElement.clientWidth, height: window.innerHeight },
-        getComputedStyle(field).direction === "rtl",
+        isRtl(field),
       );
       Object.assign(popover.style, { left: `${left}px`, top: `${top}px`, maxHeight: `${maxHeight}px` });
       popover.toggleAttribute("data-above", above);
@@ -61,12 +62,11 @@ export function usePopover(
     place();
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, { capture: true, passive: true });
-    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(place);
-    observer?.observe(field);
+    const stopFollowing = onResize([field], place);
     return () => {
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, { capture: true });
-      observer?.disconnect();
+      stopFollowing();
       try {
         popover.hidePopover();
       } catch {

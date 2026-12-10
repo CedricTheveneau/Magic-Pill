@@ -1,8 +1,9 @@
 // Where the host and its satellites are on the screen, and placing a
 // satellite there.
+import type { Box } from "../Pill/droplet";
 import type { PillPlacement } from "../Pill/types";
 import { openSize } from "../PillNavbar/room";
-import type { Box } from "./layout";
+import { readViewport } from "../utils/page";
 
 /** The host's placement, as its satellites need it. */
 export interface HostSpot {
@@ -41,7 +42,7 @@ export const openBox = (root: HTMLElement, spot: HostSpot): Box => alignedBox(ro
 
 /** The screen's length along the host's edge, less its offsets. */
 export const mainRoom = (vertical: boolean, offset: number) =>
-  (vertical ? window.innerHeight : document.documentElement.clientWidth || window.innerWidth) - offset * 2;
+  readViewport()[vertical ? "height" : "width"] - offset * 2;
 
 /**
  * Places a satellite, fixed: beside a host at the bottom of the screen (`byBottom`), held by its bottom

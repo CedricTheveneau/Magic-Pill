@@ -6,9 +6,11 @@
 // The rule of every change: the pill settles first, then its satellites come
 // out of it; going in, the pill and the others wait for them. One that changes
 // side or row goes through the pill: in, then out at its new spot.
+import type { Box } from "../Pill/droplet";
 import { playNecks } from "../Pill/goo";
 import { foldedWidth, unfoldedWidth } from "../PillNavbar/room";
 import { canAnimate } from "../utils/motion";
+import { readViewport } from "../utils/page";
 import { prefersReducedMotion, readTimings } from "../utils/timing";
 import { alongBox, insideWheelLength, type AlongBox } from "./actionsBox";
 import { createActionsMoves, type ActionsTrack } from "./actionsMoves";
@@ -17,7 +19,7 @@ import { arrangeElectron, goesIn, takeElectronIn, type ElectronTrack } from "./e
 import { alignedBox, isBottom, isSide, mainRoom, openBox } from "./hostBox";
 import { createHostMoves } from "./hostMoves";
 import { planAs, planHost, planPanel, type HostPlan } from "./hostPlan";
-import type { Box, SatelliteLayoutInput } from "./layout";
+import type { SatelliteLayoutInput } from "./layout";
 import { otherPills, settledHeight, settlesIn, toPixels } from "./measure";
 import { MARGIN, changesSpot, elementOf, endingOf, isOut, shownPlacement, spotsFor, type Controls, type Entry, type Pass, type Shown, type Step } from "./pass";
 
@@ -99,7 +101,7 @@ export function createArranger(controls: Controls) {
     const squeezed = !vertical && folded !== undefined && root.offsetWidth < folded - 0.5;
     const { avoidPills, nearestToPill, electronSide, electronLine, arrange } = shown.host;
     const input: SatelliteLayoutInput = {
-      viewport: { width: document.documentElement.clientWidth || window.innerWidth, height: window.innerHeight },
+      viewport: readViewport(),
       host: squeezed
         ? alignedBox(root, { placement, vertical, rtl }, { width: folded!, height })
         : { left: root.offsetLeft, top, width: root.offsetWidth, height },

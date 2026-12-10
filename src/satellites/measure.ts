@@ -3,7 +3,7 @@
 // pills are.
 import { MORPH } from "../Pill/morph";
 import { animationsOf, taggedAnimations } from "../utils/motion";
-import type { Box } from "./layout";
+import type { Box } from "../Pill/droplet";
 
 /** "1.5rem", "24px", "0.875em" → px; anything else → the fallback. */
 export function toPixels(value: string, element: HTMLElement, fallback: number): number {

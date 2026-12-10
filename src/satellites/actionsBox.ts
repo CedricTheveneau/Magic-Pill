@@ -1,5 +1,6 @@
 // The page's actions' size, whatever their pill does meanwhile, and how many
 // of them the host has room for when they're in it.
+import { measureCopy } from "../utils/copy";
 
 /** The page's actions' box along the pill, with all of them, and what a wheel needs to cut it short. */
 export interface AlongBox {
@@ -30,17 +31,16 @@ export function alongBox(atom: HTMLElement, vertical: boolean): AlongBox {
   // Open: a circle for a moment (turning, or moving with the group), they'd seem to take no room
   if (copy.dataset.presence === "rest") copy.dataset.presence = "compact";
   copy.removeAttribute("id");
-  copy.inert = true;
-  Object.assign(copy.style, { visibility: "hidden", pointerEvents: "none", translate: "none", scale: "none" });
+  copy.style.translate = "none";
+  copy.style.scale = "none";
   copy.querySelector('[data-mp="actions"]')?.removeAttribute("data-wheel");
-  atom.after(copy);
-  const { offsetWidth: width, offsetHeight: height } = copy;
-  // (not the ones leaving, drawn out of the row while the pill shrinks over them: ActionList)
-  const actions = [...copy.querySelectorAll<HTMLElement>('[data-mp="actions"] > :not([data-action-leaving])')];
-  const { action, step } = stepOf(actions, vertical);
-  copy.remove();
-  const count = actions.length;
-  return { width, height, vertical, wheel: { count, first: (vertical ? height : width) - Math.max(0, count - 1) * step, step, action } };
+  return measureCopy(atom, copy, ({ offsetWidth: width, offsetHeight: height }) => {
+    // (not the ones leaving, drawn out of the row while the pill shrinks over them: ActionList)
+    const actions = [...copy.querySelectorAll<HTMLElement>('[data-mp="actions"] > :not([data-action-leaving])')];
+    const { action, step } = stepOf(actions, vertical);
+    const count = actions.length;
+    return { width, height, vertical, wheel: { count, first: (vertical ? height : width) - Math.max(0, count - 1) * step, step, action } };
+  });
 }
 
 /**

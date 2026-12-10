@@ -4,6 +4,7 @@
 // nothing (an e-mail subscription). Short of room, the button folds its label
 // (still its name, read out), as a navbar does: `data-tight` on the form.
 import { useEffect, type RefObject } from "react";
+import { onResize } from "../utils/page";
 
 /** A field narrower than this has no room to type in, in rem */
 const LEAST = 9;
@@ -46,11 +47,10 @@ export function useFormRoom(formRef: RefObject<HTMLFormElement | null>) {
       }
     };
     update();
-    const sizes = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(update);
-    sizes?.observe(form);
+    const stopFollowing = onResize([form], update);
     window.addEventListener("resize", update);
     return () => {
-      sizes?.disconnect();
+      stopFollowing();
       window.removeEventListener("resize", update);
       form.removeAttribute("data-tight");
     };

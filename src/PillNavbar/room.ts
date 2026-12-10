@@ -8,6 +8,9 @@
 // the pill has no room for it, e.g. next to an electron).
 import { useEffect, type RefObject } from "react";
 
+import { isClosed } from "../Pill/presence";
+import { measureCopy } from "../utils/copy";
+import { onResize, pillOf } from "../utils/page";
 import { useIsomorphicLayoutEffect } from "../utils/react";
 
 const ACTION = '[data-mp="action"]';
@@ -15,124 +18,102 @@ const ACTION = '[data-mp="action"]';
 /** Which labels a navbar shows at rest. */
 export type NavLabels = "current" | "closed" | "auto";
 
-/**
- * A copy of the pill (and its navbar, if it has one), laid out next to it, hidden, to measure.
- * Removed by the caller. `free`: without the room its satellites take beside it (what they plan
- * with: measured within it, the pill would only seem to fit what they left it the time before).
- */
-function layOutCopy(
-  pill: HTMLElement,
-  prepare: (navbar: HTMLElement) => void = () => {},
-  free = false,
-  presence?: string,
-): { copy: HTMLElement; navbar: HTMLElement | null } {
+const navbarOf = (pill: HTMLElement) => pill.querySelector<HTMLElement>('[data-mp="navbar"]');
+
+interface CopyOptions {
+  /** Its navbar's labels folded, or the current page's open; left out: as they are */
+  folded?: boolean;
+  /** The item (its index) whose label is open too */
+  open?: number;
+  /**
+   * Without the room its satellites take beside it: what they plan with. Measured within it, the pill
+   * would only seem to fit what they left it the time before
+   */
+  free?: boolean;
+  /** The presence it's going to (it may still show the last one's) */
+  presence?: string;
+}
+
+/** Measures the pill on a copy, at its full length: on screen, a label with no room is cut short. */
+function measurePill<T>(pill: HTMLElement, { folded, open, free, presence }: CopyOptions, read: (copy: HTMLElement) => T): T {
   const copy = pill.cloneNode(false) as HTMLElement;
-  // On a side, the property is the ladder's (Pill/zone.ts), not the satellites'
-  const side = copy.dataset.placement === "left" || copy.dataset.placement === "right";
-  if (free && !side) copy.style.removeProperty("--_mp-shift-x");
-  // With the room the satellites are about to take (Satellites.tsx: it caps the pill once its label
-  // has folded for it, or the pill would jump short at once)
-  const planned = copy.style.getPropertyValue("--_mp-room-x");
-  if (!free && !side && planned) copy.style.setProperty("--_mp-shift-x", planned);
-  // Measured open: closed to a circle (on its way to another placement), the pill has no room, and a
-  // label folded then would still be folded when it opens again, unfolding once it has (a jump)
-  if (copy.dataset.presence === "rest" || copy.dataset.presence === "hidden") copy.dataset.presence = "compact";
-  // At the presence it's going to, if asked (it may still show the last one's)
-  if (presence !== undefined && presence !== "rest" && presence !== "hidden") copy.dataset.presence = presence;
+  // The room its satellites take, or are about to (satellites/hostMoves.ts). On a side, the property is
+  // the ladder's (Pill/zone.ts)
+  if (!["left", "right"].includes(copy.dataset.placement ?? "")) {
+    const planned = copy.style.getPropertyValue("--_mp-room-x");
+    if (free) copy.style.removeProperty("--_mp-shift-x");
+    else if (planned) copy.style.setProperty("--_mp-shift-x", planned);
+  }
+  // Open: closed to a circle (on its way to another placement), the pill has no room, and a label
+  // folded then would unfold once it's open again
+  if (isClosed(copy.dataset.presence)) copy.dataset.presence = "compact";
+  if (presence !== undefined && !isClosed(presence)) copy.dataset.presence = presence;
   // (not the page's actions folding away out of it: the navbar takes their room as they go)
   for (const child of pill.children) {
     if (child.getAttribute("data-mp") !== "panel" && !child.hasAttribute("data-leaving")) copy.append(child.cloneNode(true));
   }
-  // No radio groups shared with the real content
-  copy.querySelectorAll("[id], [name]").forEach((node) => {
-    node.removeAttribute("id");
-    node.removeAttribute("name");
-  });
-  const navbar = copy.querySelector<HTMLElement>('[data-mp="navbar"]');
+  const navbar = navbarOf(copy);
   if (navbar) {
     navbar.removeAttribute("data-tight");
-    prepare(navbar);
+    if (folded !== undefined) navbar.toggleAttribute("data-folded", folded);
+    if (open !== undefined) navbar.querySelectorAll(ACTION)[open]?.setAttribute("data-expanded", "");
   }
-  // At its full length: on screen, a label with no room is cut short
-  copy.querySelectorAll<HTMLElement>('[data-mp="navbar"], [data-mp="actions"], [data-mp="action"]').forEach((node) => {
-    node.style.flexShrink = "0";
-  });
-  copy.inert = true;
-  copy.style.visibility = "hidden";
-  pill.after(copy);
-  return { copy, navbar };
+  for (const node of copy.querySelectorAll<HTMLElement>(`[data-mp="navbar"], [data-mp="actions"], ${ACTION}`)) node.style.flexShrink = "0";
+  return measureCopy(pill, copy, read);
 }
 
 /**
  * Whether the navbar still fits its pill with this item's label open (or as
  * it is at rest, with no item; `unfold`: with the current page's label open
- * even if it's folded). Laid out on a copy, removed before anything is
- * painted: the labels on screen may be moving, and the app's own styles count.
+ * even if it's folded). On a copy: the labels on screen may be moving, and the
+ * app's own styles count.
  */
 export function fitsWith(navbar: HTMLElement, item: Element | null, { unfold = false, presence }: { unfold?: boolean; presence?: string } = {}): boolean {
-  const pill = navbar.closest<HTMLElement>('[data-mp="pill"]');
+  const pill = pillOf(navbar);
   if (!pill) return true;
-  const index = item ? [...navbar.querySelectorAll(ACTION)].indexOf(item) : -1;
-  const { copy, navbar: copied } = layOutCopy(
-    pill,
-    (laidOut) => {
-      if (unfold) laidOut.removeAttribute("data-folded");
-      if (index >= 0) laidOut.querySelectorAll(ACTION)[index]?.setAttribute("data-expanded", "");
-    },
-    false,
-    presence,
-  );
-  const fits = !copied || isInside(copied, copy);
-  copy.remove();
-  return fits;
+  const open = item ? [...navbar.querySelectorAll(ACTION)].indexOf(item) : undefined;
+  return measurePill(pill, { open, presence, folded: unfold ? false : undefined }, (copy) => {
+    const copied = navbarOf(copy);
+    return !copied || isInside(copied, copy);
+  });
 }
+
+/** Its content's length, past the pill's largest size if it goes past it: the scroll width, and its end padding. */
+const contentWidth = (copy: HTMLElement) => copy.scrollWidth + (Number.parseFloat(getComputedStyle(copy).paddingRight) || 0);
 
 /**
  * How wide the pill is with all its navbar's labels folded, or its own width
  * if it has no navbar that can fold them (`labels="current"`). The
- * satellites ask, to know whether an electron fits next to it.
+ * satellites ask, to know whether an electron fits next to it. `content`: its
+ * content's width, if that's longer.
  */
 export function foldedWidth(pill: HTMLElement, { content = false } = {}): number {
-  const navbar = pill.querySelector<HTMLElement>('[data-mp="navbar"]');
+  const navbar = navbarOf(pill);
   if (!navbar || navbar.dataset.labels === "current") return pill.offsetWidth;
-  const { copy } = layOutCopy(pill, (copied) => copied.setAttribute("data-folded", ""), true);
-  // `content`: its content's length, past the pill's largest size if it goes past it
-  const width = content ? Math.max(copy.offsetWidth, copy.scrollWidth + (Number.parseFloat(getComputedStyle(copy).paddingRight) || 0)) : copy.offsetWidth;
-  copy.remove();
-  return width;
+  return measurePill(pill, { folded: true, free: true }, (copy) => (content ? Math.max(copy.offsetWidth, contentWidth(copy)) : copy.offsetWidth));
 }
 
 /**
  * How wide the pill is with its navbar's current page's label open, when that label folds by itself
  * (`labels="auto"`); undefined otherwise. The satellites plan from it and from `foldedWidth`, never
- * from the width the pill has at the moment: the label folds because of the room they take, and the
- * room they take depended on whether it had folded (back and forth, every frame).
+ * from the width the pill has at the moment: the label folds because of the room they take.
  */
 export function unfoldedWidth(pill: HTMLElement): number | undefined {
-  const navbar = pill.querySelector<HTMLElement>('[data-mp="navbar"]');
-  if (!navbar || navbar.dataset.labels !== "auto") return undefined;
-  const { copy } = layOutCopy(pill, (copied) => copied.removeAttribute("data-folded"), true);
-  // Its content's length, past the pill's largest size if it goes past it (it would be cut short).
-  // Only then its end padding on top: within it, the scroll width has it already (the pill measured
-  // 14 px too long, and the satellites kept 7 px more than their gap on each side)
-  const style = getComputedStyle(copy);
-  const overflows = copy.scrollWidth > copy.clientWidth + 0.5;
-  const width = Math.max(copy.offsetWidth, overflows ? copy.scrollWidth + (Number.parseFloat(style.paddingRight) || 0) : 0);
-  copy.remove();
-  return width;
+  if (navbarOf(pill)?.dataset.labels !== "auto") return undefined;
+  return measurePill(pill, { folded: false, free: true }, (copy) => {
+    // (within the pill, the scroll width has its end padding already)
+    const overflows = copy.scrollWidth > copy.clientWidth + 0.5;
+    return overflows ? Math.max(copy.offsetWidth, contentWidth(copy)) : copy.offsetWidth;
+  });
 }
 
 /**
- * How big the pill is open, laid out on a copy: what a pill closed to a
- * circle (on its way to another placement) opens to. The satellites ask,
- * to give it its room and its spot before it opens.
+ * How big the pill is open: what a pill closed to a circle (on its way to
+ * another placement) opens to. The satellites ask, to give it its room and
+ * its spot before it opens.
  */
-export function openSize(pill: HTMLElement): { width: number; height: number } {
-  const { copy } = layOutCopy(pill, undefined, true);
-  const size = { width: copy.offsetWidth, height: copy.offsetHeight };
-  copy.remove();
-  return size;
-}
+export const openSize = (pill: HTMLElement): { width: number; height: number } =>
+  measurePill(pill, { free: true }, ({ offsetWidth: width, offsetHeight: height }) => ({ width, height }));
 
 /**
  * Whether the navbar ends before the pill's padding does, with what's beside it in the pill too (the
@@ -157,9 +138,13 @@ const inputsOf = (pill: HTMLElement) =>
   `${window.innerWidth}x${window.innerHeight} ${document.documentElement.className} ${document.documentElement.getAttribute("style") ?? ""} ${pill.outerHTML}`;
 
 const isHorizontal = (navbar: HTMLElement) => {
-  const pill = navbar.closest<HTMLElement>('[data-mp="pill"]');
+  const pill = pillOf(navbar);
   return pill?.dataset.orientation === "horizontal" && pill.dataset.unstyled === undefined;
 };
+
+const fold = (navbar: HTMLElement, folded: boolean) => navbar.toggleAttribute("data-folded", folded);
+/** Whether the current page's label has no room at rest. */
+const mustFold = (navbar: HTMLElement, presence?: string) => isHorizontal(navbar) && !fitsWith(navbar, null, { unfold: true, presence });
 
 /**
  * Writes `data-tight` on the navbar while the item pointed at (or focused with
@@ -168,37 +153,28 @@ const isHorizontal = (navbar: HTMLElement) => {
  */
 export function useRoom(ref: RefObject<HTMLElement | null>, labels: NavLabels = "auto", presence?: string) {
   // As the pill's presence changes (a panel closing): folded or not at once, in the same commit,
-  // before the pill (a parent: its layout effects come after) measures the size it's going to.
-  // Decided a frame later, the label folded once the pill had got there, which then jumped (or,
-  // settling, took a second step)
+  // before the pill (a parent: its layout effects come after) measures the size it's going to
   useIsomorphicLayoutEffect(() => {
     const navbar = ref.current;
-    if (!navbar || labels !== "auto" || presence === undefined) return;
-    if (isHorizontal(navbar) && !fitsWith(navbar, null, { unfold: true, presence })) navbar.setAttribute("data-folded", "");
-    else navbar.removeAttribute("data-folded");
+    if (navbar && labels === "auto" && presence !== undefined) fold(navbar, mustFold(navbar, presence));
   }, [presence]);
 
   useEffect(() => {
     const navbar = ref.current;
     if (!navbar) return;
-    const fold = (folded: boolean) => {
-      if (folded) navbar.setAttribute("data-folded", "");
-      else navbar.removeAttribute("data-folded");
-    };
     if (labels !== "auto") {
-      fold(labels === "closed");
-      return () => fold(false);
+      fold(navbar, labels === "closed");
+      return () => fold(navbar, false);
     }
     // Automatic: folded while the current page's label has no room, checked
     // again whenever the room may change (once per frame at most), and only if
-    // something it depends on has: the pill resizes at every frame as it morphs,
-    // and a copy laid out at every frame made the motion stutter on a phone
-    const pill = navbar.closest<HTMLElement>('[data-mp="pill"]');
+    // something it depends on has: the pill resizes at every frame as it morphs
+    const pill = pillOf(navbar);
     let frame = 0;
     let decided = "";
     const check = () => {
       if (pill && inputsOf(pill) === decided) return;
-      fold(isHorizontal(navbar) && !fitsWith(navbar, null, { unfold: true }));
+      fold(navbar, mustFold(navbar));
       // (as it is now: folding changed its markup)
       decided = pill ? inputsOf(pill) : "";
     };
@@ -215,17 +191,16 @@ export function useRoom(ref: RefObject<HTMLElement | null>, labels: NavLabels = 
     const mutations = new MutationObserver(update);
     mutations.observe(navbar, { subtree: true, attributes: true, attributeFilter: ["aria-current"] });
     if (pill) mutations.observe(pill, { attributes: true, attributeFilter: ["style", "data-orientation", "data-presence"] });
-    const sizes = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(update);
-    if (pill) sizes?.observe(pill);
+    const stopFollowing = onResize([pill], update);
     window.addEventListener("resize", update);
     document.fonts?.addEventListener?.("loadingdone", fontsLoaded);
     return () => {
       cancelAnimationFrame(frame);
       mutations.disconnect();
-      sizes?.disconnect();
+      stopFollowing();
       window.removeEventListener("resize", update);
       document.fonts?.removeEventListener?.("loadingdone", fontsLoaded);
-      fold(false);
+      fold(navbar, false);
     };
   }, [ref, labels]);
 
@@ -237,9 +212,10 @@ export function useRoom(ref: RefObject<HTMLElement | null>, labels: NavLabels = 
       const item = target instanceof Element ? target.closest(ACTION) : null;
       if (!item) return;
       const isAlreadyOpen = item.matches('[aria-current="page"], [aria-current="true"], [data-expanded]');
-      if (isAlreadyOpen || !isHorizontal(navbar) || fitsWith(navbar, item)) release();
-      else navbar.setAttribute("data-tight", "");
+      navbar.toggleAttribute("data-tight", !isAlreadyOpen && isHorizontal(navbar) && !fitsWith(navbar, item));
     };
+    const listening = new AbortController();
+    const { signal } = listening;
     // A tap doesn't hover: it doesn't open the label either (L20)
     const onPointerOver = (event: PointerEvent) => {
       if (event.pointerType !== "touch") open(event.target);
@@ -250,15 +226,10 @@ export function useRoom(ref: RefObject<HTMLElement | null>, labels: NavLabels = 
     const onFocusOut = (event: FocusEvent) => {
       if (!navbar.contains(event.relatedTarget as Node | null)) release();
     };
-    navbar.addEventListener("pointerover", onPointerOver);
-    navbar.addEventListener("pointerleave", release);
-    navbar.addEventListener("focusin", onFocusIn);
-    navbar.addEventListener("focusout", onFocusOut);
-    return () => {
-      navbar.removeEventListener("pointerover", onPointerOver);
-      navbar.removeEventListener("pointerleave", release);
-      navbar.removeEventListener("focusin", onFocusIn);
-      navbar.removeEventListener("focusout", onFocusOut);
-    };
+    navbar.addEventListener("pointerover", onPointerOver, { signal });
+    navbar.addEventListener("pointerleave", release, { signal });
+    navbar.addEventListener("focusin", onFocusIn, { signal });
+    navbar.addEventListener("focusout", onFocusOut, { signal });
+    return () => listening.abort();
   }, [ref]);
 }

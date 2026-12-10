@@ -1,5 +1,7 @@
 import { useEffect } from "react";
 
+import { isRtl } from "../utils/page";
+
 /** A drag shorter than this (px) is a tap */
 const TAP = 6;
 
@@ -60,8 +62,7 @@ export function useActionsWheel(track: { current: HTMLElement | null }): void {
     // The arrows go from one action to the next, the wheel turning to show it
     const onKeyDown = (event: KeyboardEvent) => {
       if (!cut()) return;
-      const rtl = getComputedStyle(element).direction === "rtl";
-      const [previous, next] = vertical() ? ["ArrowUp", "ArrowDown"] : rtl ? ["ArrowRight", "ArrowLeft"] : ["ArrowLeft", "ArrowRight"];
+      const [previous, next] = vertical() ? ["ArrowUp", "ArrowDown"] : isRtl(element) ? ["ArrowRight", "ArrowLeft"] : ["ArrowLeft", "ArrowRight"];
       if (event.key !== next && event.key !== previous) return;
       const actions = [...element.children] as HTMLElement[];
       const index = actions.findIndex((action) => action.contains(document.activeElement));

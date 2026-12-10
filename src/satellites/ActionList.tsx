@@ -8,6 +8,7 @@ import PillAction from "../Pill/PillAction";
 import { PillActions } from "../Pill/parts";
 import type { PillActionItem } from "../store/store";
 import { EASING, UNBOUND, canAnimate, taggedAnimations } from "../utils/motion";
+import { onResize, pillOf } from "../utils/page";
 import { useIsomorphicLayoutEffect } from "../utils/react";
 import { readTimings } from "../utils/timing";
 import { INSIDE } from "./measure";
@@ -18,7 +19,6 @@ type Items = readonly PillActionItem[];
 type RowRef = { current: HTMLElement | null };
 
 const keyOf = (item: PillActionItem) => item.id ?? item.label;
-const pillOf = (row: HTMLElement) => row.closest<HTMLElement>('[data-mp="pill"]');
 
 /** The row's length along the pill, as drawn. */
 function readLength(row: HTMLElement) {
@@ -37,12 +37,10 @@ function useInsideResize(items: Items, track: RowRef, resizes: boolean) {
   const last = useRef<number | undefined>(undefined);
   useEffect(() => {
     const row = track.current;
-    if (!row || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => {
+    if (!row) return;
+    return onResize([row], () => {
       last.current = readLength(row).length;
     });
-    observer.observe(row);
-    return () => observer.disconnect();
   }, [track]);
   useIsomorphicLayoutEffect(() => {
     const row = track.current;

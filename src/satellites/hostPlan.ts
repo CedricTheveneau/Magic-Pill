@@ -1,7 +1,8 @@
 // Which length of the host its satellites are planned from. Its navbar's label
 // folds for the room they take, so never from the length it has at the moment:
 // that went back and forth at every frame. No DOM here.
-import { planSatellites, type Box, type SatelliteLayout, type SatelliteLayoutInput } from "./layout";
+import type { Box } from "../Pill/droplet";
+import { planSatellites, type SatelliteLayout, type SatelliteLayoutInput } from "./layout";
 
 /** A layout, and the host as it has it: the length it's going to, not the one it has now. */
 export interface HostPlan {

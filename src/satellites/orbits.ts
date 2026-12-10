@@ -4,7 +4,7 @@
 // little (up to one orbital's size); if they still don't, they turn into a
 // wheel: the arc shows as many as fit, the next one peeking out faintly at
 // each end, and turns to show the others. No DOM here: boxes in, spots out.
-import type { Box } from "./layout";
+import type { Box } from "../Pill/droplet";
 
 export interface OrbitInput {
   /** The electron */
