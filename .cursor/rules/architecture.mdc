@@ -146,11 +146,11 @@ src/
   - Rules:
     - Always ignore `/dist` and `node_modules` at least. Update the file when needed.
 - **package.json `files`**
-  - Purpose: The allowlist of what's published to npm (`dist`, CHANGELOG, MIGRATING, LICENSE, NOTICE): the demo, sources and tooling never ship
+  - Purpose: The allowlist of what's published to npm (`dist`, MIGRATING, LICENSE, NOTICE): the demo, sources, tooling and the CHANGELOG (read on GitHub) never ship
   - Rules:
     - Don't add an `.npmignore`: with `files`, it can only exclude things inside the allowlist. Check `npm pack --dry-run` (from a clean build) when the list changes.
 - **tsdown.config.mts**
-  - Purpose: Builds `dist/` (ESM + CJS, typings, unbundled so each module keeps its directive) and copies the stylesheets as-is
+  - Purpose: Builds `dist/` (ESM + CJS, typings, unbundled so each module keeps its directive) and ships the stylesheets (`scripts/stylesheets.mjs`). Comments stay in `src/`: the build drops them from the code and the CSS, and keeps them in the declaration files, which editors show on hover
   - Rules:
     - tsdown is 0.x and pinned to an exact version: read its changelog before any upgrade.
 - **tsconfig.json**
