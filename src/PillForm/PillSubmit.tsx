@@ -6,7 +6,7 @@ import PillAction from "../Pill/PillAction";
 import type { PillButtonActionProps } from "../Pill/types";
 import CheckIcon from "../icons/CheckIcon";
 import { mergeRefs, useIsomorphicLayoutEffect } from "../utils/react";
-import { prefersReducedMotion } from "../utils/timing";
+import { animationsOf, canAnimate } from "../utils/motion";
 import { VISUALLY_HIDDEN } from "../utils/visuallyHidden";
 
 export interface PillSubmitProps extends Omit<PillButtonActionProps, "type" | "href"> {
@@ -47,15 +47,15 @@ function useLabelMorph(buttonRef: RefObject<HTMLElement | null>, label: string) 
   useIsomorphicLayoutEffect(() => {
     const text = buttonRef.current?.querySelector<HTMLElement>('[data-mp="label"] > span');
     if (!text) return;
-    text.getAnimations?.().forEach((animation) => animation.cancel());
-    // Its text's own length (it clips it): the label it's in may be folded, or unfolding (B16)
+    animationsOf(text).forEach((animation) => animation.cancel());
+    // Its text's own length (it clips it): the label it's in may be folded, or unfolding
     const width = text.scrollWidth;
     const from = previous.current;
     previous.current = { label, width };
-    if (!from || from.label === label || !from.width || !text.animate || prefersReducedMotion()) return;
+    if (!from || from.label === label || !from.width || !canAnimate(text)) return;
     // Folded, or unfolding: the label's own unfolding shows the new one. The text's width animated,
     // the folded label took it at once (a label sized to its content can't be narrower): the button
-    // jumped 75 px wider, then grew (B16)
+    // jumped 75 px wider, then grew
     if (text.parentElement && getComputedStyle(text.parentElement).opacity !== "1") return;
     text.animate(
       [

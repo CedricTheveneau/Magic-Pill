@@ -7,9 +7,11 @@
 import { useRef, type RefObject } from "react";
 
 import { useIsomorphicLayoutEffect } from "../utils/react";
-import { EASING, MORPH, cancel, readMorphTimings } from "./morph";
+import { MORPH } from "./size";
 import type { PillPlacement, PillPresence } from "./types";
-import { parseDuration, prefersReducedMotion } from "../utils/timing";
+import { EASING, cancel, slideFrom, taggedAnimations } from "../utils/motion";
+import { onResize } from "../utils/page";
+import { prefersReducedMotion, readTimings } from "../utils/timing";
 
 /** What a pill takes of its zone, in px along the zone's axis. */
 export interface RungBox {
@@ -112,19 +114,12 @@ function arrange(zone: PillPlacement, planMotion?: () => Motion) {
     if (Math.abs(x) < 0.5 && Math.abs(y) < 0.5) return;
     const { delay = 0, duration, easing = EASING } = motion;
     // Added to a placement move that may be running
-    element.animate([{ translate: `${x}px ${y}px` }, { translate: "0px 0px" }], {
-      id: SHIFT,
-      delay,
-      duration,
-      easing,
-      fill: "backwards",
-      composite: "add",
-    });
+    slideFrom(element, { x, y }, { id: SHIFT, delay, duration, easing, fill: "backwards" });
   });
 }
 
 const travel = (element: HTMLElement): Motion => {
-  const { fade, change } = readMorphTimings(element);
+  const { fade, change } = readTimings(element);
   return { duration: fade + change };
 };
 
@@ -153,17 +148,13 @@ export function useZone(
     arrange(zone, () => ({ ...travel(element), except: moved ? undefined : rung }));
 
     // The next ones follow its edge at every frame as it resizes
-    const observer =
-      typeof ResizeObserver === "undefined"
-        ? undefined
-        : new ResizeObserver(() => {
-            measure(rung, element, zone);
-            if (rungs.length > 1) arrange(zone);
-          });
-    observer?.observe(element);
+    const stopFollowing = onResize([element], () => {
+      measure(rung, element, zone);
+      if (rungs.length > 1) arrange(zone);
+    });
 
     return () => {
-      observer?.disconnect();
+      stopFollowing();
       rungs.splice(rungs.indexOf(rung), 1);
       // Only its own axis: across a top or bottom pill, the property is its satellites' room
       element.style.removeProperty(axisOf(zone).shift);
@@ -181,7 +172,7 @@ export function useZone(
 
     if (previous === "panel") {
       // It takes its own room again once it has closed back
-      const closing = (element.getAnimations?.() ?? []).filter(({ id }) => id === MORPH);
+      const closing = taggedAnimations(element, MORPH);
       void Promise.allSettled(closing.map(({ finished }) => finished)).then(() => {
         if (rung.presence === "panel") return;
         rung.frozen = false;
@@ -191,13 +182,12 @@ export function useZone(
     if (presence === "hidden") {
       // The next ones set off once it's small enough for them not to run into it
       arrange(rung.zone, () => {
-        const { fade, change } = readMorphTimings(element);
-        const exit = parseDuration(getComputedStyle(element).getPropertyValue("--_mp-exit"), 300);
+        const { fade, change, exit } = readTimings(element);
         return { delay: fade + change + exit / 3, duration: fade + change, except: rung };
       });
     } else if (previous === "hidden") {
       // Quickly out of its way
-      arrange(rung.zone, () => ({ duration: readMorphTimings(element).change, easing: "ease-out", except: rung }));
+      arrange(rung.zone, () => ({ duration: readTimings(element).change, easing: "ease-out", except: rung }));
     }
   }, [presence]);
 }

@@ -35,9 +35,11 @@ One folder per component, with its children, tests and local types next to it:
 src/
 ├── index.ts                  the public API: every export goes through here
 ├── Pill/                     layer 1, the primitive: Pill, parts, PillAction, PillPanel, PillProgress, usePill, types
-│                             (+ morph.ts, the size, swap and placement animations, the exit, scene.ts, going from one content to the next,
-│                             travel.ts, placement changes through the circle, modal.ts, the overlay's <dialog>, zone.ts, pills sharing a
-│                             placement, themed.ts, the ones with a theme, and goo.ts, one pill splitting out of another)
+│                             (+ the pill's motions, on size.ts's helpers: morph.ts, its size, swap.ts, new content sliding in, exit.ts and
+│                             move.ts, a change of placement; scene.ts, going from one content to the next, travel.ts, placement changes
+│                             through the circle, modal.ts, the overlay's <dialog>, zone.ts, pills sharing a placement, themed.ts, the ones
+│                             with a theme; goo.ts, one pill splitting out of another, droplet.ts, its curves and geometry, and
+│                             gooOverlay.ts, what draws it)
 ├── PillOptics/               what themes can't do in CSS (+ lens.ts, the refraction, light.ts, the pointer's
 │                             light, and adaptive.ts, the tinting)
 ├── PillNotification/         layer 2, a template
@@ -46,13 +48,19 @@ src/
 │                             shell they share, validity.ts, the browser's validation, send.ts, what a form does once it's valid,
 │                             keyboard.ts, phones, and for PillDate: Calendar, dates.ts and popover.ts)
 ├── MagicPill/                layer 3, the host (+ choreography.ts, its pure animation planning, useChoreography.ts, its timed steps,
-│                             and flag.ts, a sidebar's flag)
+│                             usePause.ts, what holds the countdown, usePanelGate.ts, a panel waiting for the satellites, and
+│                             useFlag.ts and flag.ts, a sidebar's flag)
 ├── store/                    layer 3, the named-pill store, pill() and usePillQueue
-├── satellites/               magic-pill/satellites (beta): the Electron's layer (Satellites.tsx), its layout (layout.ts), its
-│                             orbitals (Orbitals.tsx, orbits.ts: their arc), the page's actions (Actions.tsx), measure.ts, the host's types
+├── satellites/               magic-pill/satellites (beta). Who is out: Satellites.tsx. Where they go and how: arranger.ts, one pass
+│                             (reads the page, plans, moves), with hostPlan.ts and layout.ts (pure), hostMoves.ts, actionsMoves.ts and
+│                             electronMoves.ts (each with its own state) on pass.ts; drop.ts and circle.ts, the motions; hostBox.ts,
+│                             actionsBox.ts and measure.ts, what's read. The orbitals: Orbitals.tsx (the menu), ring.ts (where each one
+│                             goes), orbitalGestures.ts, orbits.ts (the arc, pure). The page's actions: pageActions.ts (the hook),
+│                             ActionList.tsx, useActionsWheel.ts, InsideActions.tsx. options.ts and types.ts: the host's options
 ├── icons/                    one component per icon (PascalCase, e.g. CheckIcon.tsx); no new ones: apps bring their own icons
 │                             (the exports are deprecated, and the library keeps the ones it draws as defaults)
-├── utils/                    shared helpers (url.ts, react.ts, timing.ts, inputModality.ts)
+├── utils/                    shared helpers (url.ts, react.ts, inputModality.ts, timing.ts: the stylesheet's timings, and motion.ts: what every
+│                             animation played by script shares, page.ts: what's read of the page, copy.ts: measuring on a hidden copy)
 ├── styles.css                the stylesheet, shipped as-is
 ├── themes.css                the glass themes, optional, shipped as-is
 ├── forms.css                 the fields' look, optional, shipped as-is
@@ -80,7 +88,7 @@ src/
 
 ### "use client" and Server Components
 - The build keeps one output file per module, so each module keeps its own directive.
-- Put `"use client"` **only** on modules with state, effects, context or event wiring (`Pill.tsx`, `PillPanel.tsx`, `morph.ts`, `modal.ts`, `zone.ts`, `themed.ts`, `PillOptics.tsx`, `PillNavbar.tsx`, `MagicPill.tsx`, `usePillQueue.ts`…).
+- Put `"use client"` **only** on modules with state, effects, context or event wiring (`Pill.tsx`, `PillPanel.tsx`, `morph.ts`, `exit.ts`, `move.ts`, `modal.ts`, `zone.ts`, `themed.ts`, `PillOptics.tsx`, `PillNavbar.tsx`, `MagicPill.tsx`, `usePillQueue.ts`…).
 - Stateless modules (parts, `PillAction`, `PillNotification`, icons, the store and `pill()`) must **not** have it, so Server Components can render or import them without client references. CI checks both lists: update `.github/workflows/ci.yml` when you add a module.
 - No compound statics (`Pill.Icon`): a Server Component can't dot into a client module. Export each part by name.
 

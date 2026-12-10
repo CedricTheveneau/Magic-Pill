@@ -1,6 +1,6 @@
 // What the user last interacted with: a pointer (mouse, touch, pen) or the
 // keyboard. Focus that follows a tap isn't keyboard focus: it shouldn't pause
-// a notification or look like keyboard focus (L22).
+// a notification or look like keyboard focus.
 
 export type InputModality = "keyboard" | "pointer";
 

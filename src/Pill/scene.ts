@@ -4,9 +4,10 @@
 // through the circle, or sliding.
 import { Component, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
-import { captureSwap, playSwap, readMorphTimings, type SwapCapture } from "./morph";
+import { isClosed } from "./presence";
+import { captureSwap, playSwap, type SwapCapture } from "./swap";
 import type { PillPresence, PillVariant, SceneChange } from "./types";
-import { prefersReducedMotion } from "../utils/timing";
+import { prefersReducedMotion, readTimings } from "../utils/timing";
 
 export type SceneKey = string | number | undefined;
 
@@ -15,8 +16,6 @@ interface SceneContent {
   children: ReactNode;
   variant: PillVariant;
 }
-
-const CLOSED: ReadonlySet<PillPresence> = new Set(["rest", "hidden"]);
 
 interface SceneOptions extends SceneContent {
   scene: SceneKey;
@@ -40,7 +39,7 @@ export function useScene(
   const [shownScene, setShownScene] = useState(scene);
   // The new content is in, and the pill is still closed
   const [isOpening, setIsOpening] = useState(false);
-  const animates = enabled && change === "circle" && !CLOSED.has(presence);
+  const animates = enabled && change === "circle" && !isClosed(presence);
   const isClosing = shownScene !== scene && animates;
 
   // The shown scene's content, as last given
@@ -58,7 +57,7 @@ export function useScene(
       return;
     }
     hadFocus.current = root.contains(document.activeElement);
-    const { fade, change: duration } = readMorphTimings(root);
+    const { fade, change: duration } = readTimings(root);
     const timer = setTimeout(() => {
       closed.current();
       setShownScene(scene);
@@ -67,7 +66,7 @@ export function useScene(
     return () => clearTimeout(timer);
   }, [rootRef, scene, shownScene, isClosing]);
 
-  // Laid out closed: have the browser style it, then open (as the host does, L21)
+  // Laid out closed: have the browser style it, then open (as the host does)
   useEffect(() => {
     const root = rootRef.current;
     if (!isOpening || !root) return;
@@ -77,7 +76,7 @@ export function useScene(
     setIsOpening(false);
   }, [rootRef, isOpening]);
 
-  return { ...shown.current, key: isClosing ? shownScene : scene, presence: isClosing || (isOpening && !CLOSED.has(presence)) ? "rest" : presence };
+  return { ...shown.current, key: isClosing ? shownScene : scene, presence: isClosing || (isOpening && !isClosed(presence)) ? "rest" : presence };
 }
 
 /** The focus was on what left: the pill takes it, so the keyboard goes on from there. */
@@ -102,7 +101,7 @@ export class SceneWatch extends Component<SceneWatchProps> {
   getSnapshotBeforeUpdate(previous: Readonly<SceneWatchProps>): SwapCapture | null {
     const { scene, slides, target } = this.props;
     const presence = target.current?.dataset.presence as PillPresence | undefined;
-    if (!slides || previous.scene === scene || !presence || CLOSED.has(presence) || presence === "panel") return null;
+    if (!slides || previous.scene === scene || !presence || isClosed(presence) || presence === "panel") return null;
     return captureSwap(target.current);
   }
 

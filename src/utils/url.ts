@@ -1,4 +1,4 @@
-// Link safety (L16): React 18 renders `javascript:` URLs as-is, so every href
+// Link safety: React 18 renders `javascript:` URLs as-is, so every href
 // the library renders goes through this check first.
 
 const ALLOWED_SCHEMES = new Set(["http", "https", "mailto", "tel"]);

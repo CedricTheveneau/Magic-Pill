@@ -15,7 +15,10 @@ import {
 } from "react";
 
 import { isOnBackdrop, useModal } from "./modal";
-import { ExitWatch, PlacementWatch, useSizeMorph, type Size } from "./morph";
+import { ExitWatch } from "./exit";
+import { useSizeMorph } from "./morph";
+import { PlacementWatch } from "./move";
+import type { Size } from "./size";
 import { PillContext, type InternalPillContextValue } from "./PillContext";
 import { SceneWatch, useScene } from "./scene";
 import type { PillOrientation, PillPresence, PillProps } from "./types";
@@ -206,7 +209,7 @@ const Pill = forwardRef<HTMLElement, PillProps>(function Pill(
         {...(backdrop !== undefined && { "data-backdrop": backdrop })}
         data-unstyled={unstyled ? "" : undefined}
         // Hidden: out of the focus order and the accessibility tree at once,
-        // while the exit animation plays (Y5)
+        // while the exit animation plays
         {...inertProps(!isVisible)}
         onKeyDown={handleKeyDown}
         {...(isOverlay && {

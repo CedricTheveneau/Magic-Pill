@@ -20,7 +20,7 @@ export function inertProps(inert: boolean): { inert?: boolean } {
 }
 
 /**
- * `useLayoutEffect` in the browser, `useEffect` on the server (L31). Layout
+ * `useLayoutEffect` in the browser, `useEffect` on the server. Layout
  * effects never run on the server anyway, but React 18 warns about each one
  * it meets while rendering there. Every hook of the library uses this one.
  */

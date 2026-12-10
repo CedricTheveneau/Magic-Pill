@@ -15,15 +15,9 @@
 // Over another pill on the screen (obstacles), the actions go to the other
 // side, then turn across, then show fewer in their wheel: the first layout
 // clear of them, or the one that covers them least.
+import type { Box } from "../Pill/droplet";
 import type { PillPlacement } from "../Pill/types";
 import type { ActionsSide, ElectronLine, ElectronSide, SatelliteArrangement } from "./types";
-
-export interface Box {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-}
 
 export interface Satellite {
   id: string;
@@ -139,216 +133,173 @@ export function planSatellites(input: SatelliteLayoutInput): SatelliteLayout {
   return best;
 }
 
+type Actions = NonNullable<SatelliteLayoutInput["actions"]>;
+type Size = Pick<Box, "width" | "height">;
+/** The page's actions' id among the satellites */
+const ACTIONS = "actions";
+
+const turned = ({ width, height }: Size): Size => ({ width: height, height: width });
+
+/** The actions' size: along the pill, turned across it, or cut short to what a wheel shows. */
+function sizeActions(actions: Actions, vertical: boolean) {
+  const length = vertical ? "height" : "width";
+  const turns = actions.turn === "across";
+  const wheel = actions.wheel && actions.wheel.count > 1 && !turns ? actions.wheel : undefined;
+  // At most this many of them, when asked (to keep clear of another pill)
+  const cap = wheel && actions.shown !== undefined && actions.shown < wheel.count ? actions.shown : undefined;
+  const state = { across: turns, shown: cap };
+  return {
+    state,
+    size: (): Size => {
+      const { width, height } = actions;
+      if (state.across) return turned({ width, height });
+      return wheel && state.shown !== undefined ? { width, height, [length]: wheel.first + (state.shown - 1) * wheel.step } : { width, height };
+    },
+    /** All of them again (or the most asked for), along the pill. */
+    reset: () => Object.assign(state, { across: turns, shown: cap }),
+    /** Short of room by `over` px: a wheel shows what fits (`least` of them at least), automatic ones turn across. */
+    shorten(over: number, least: number) {
+      if (!wheel) {
+        if (actions.turn === "auto") state.across = true;
+        return;
+      }
+      const room = actions[length] - over;
+      const fit = room < wheel.first ? 0 : Math.min(wheel.count, 1 + Math.floor((room - wheel.first) / wheel.step));
+      if (fit >= Math.min(least, wheel.count) && fit < wheel.count) state.shown = Math.min(fit, cap ?? fit);
+    },
+  };
+}
+
+/** A row across the edge: the host's, or one further in. */
+interface Row {
+  start: number;
+  thickness: number;
+}
+
+/** Along the edge, everything is measured from its start (the right in a right-to-left page); across it, from the screen's. */
 function plan(input: SatelliteLayoutInput): SatelliteLayout {
   const { viewport, host, placement, vertical, electrons, side, line, gap, offset, actions } = input;
   const rtl = input.rtl && !vertical;
-  const sizes = new Map<string, { width: number; height: number }>(electrons.map((electron) => [electron.id, electron]));
-  const len = (box: { width: number; height: number }) => (vertical ? box.height : box.width);
-  const mainLength = vertical ? viewport.height : viewport.width;
-  const available = mainLength - offset * 2;
-
-  // The actions' box along the pill, turned across it, or cut short to what a wheel shows
-  let actionsAcross = actions?.turn === "across";
-  const wheel = actions?.wheel && actions.wheel.count > 1 && !actionsAcross ? actions.wheel : undefined;
-  // At most `shown` of them, when asked (to keep clear of another pill)
-  const cap = wheel && actions?.shown !== undefined && actions.shown < wheel.count ? actions.shown : undefined;
-  let actionsShown: number | undefined = cap;
-  const setActionsBox = () => {
-    if (!actions) return;
-    const along = { width: actions.width, height: actions.height };
-    if (actionsShown !== undefined && wheel) {
-      const length = wheel.first + (actionsShown - 1) * wheel.step;
-      if (vertical) along.height = length;
-      else along.width = length;
-    }
-    sizes.set("actions", actionsAcross ? { width: along.height, height: along.width } : along);
-  };
-  setActionsBox();
-  /** With a wheel, as many as a length holds (0: not even one) */
-  const fitting = (length: number) => (!wheel || length < wheel.first ? 0 : Math.min(wheel.count, 1 + Math.floor((length - wheel.first) / wheel.step)));
-  /** Cut the actions short by `over` px, keeping at least `least` of them: whether it did */
-  const cutShort = (over: number, least: number) => {
-    if (!wheel || !actions) return false;
-    const fit = fitting(len(actions) - over);
-    if (fit < least || fit >= wheel.count) return false;
-    actionsShown = cap === undefined ? fit : Math.min(fit, cap);
-    setActionsBox();
-    return true;
-  };
+  const edge = vertical ? viewport.height : viewport.width;
+  const available = edge - offset * 2;
+  const sizedActions = actions && sizeActions(actions, vertical);
+  const sizeOf = (id: string): Size => (id === ACTIONS ? sizedActions!.size() : electrons.find((electron) => electron.id === id)!);
+  const lengthOf = (id: string) => (vertical ? sizeOf(id).height : sizeOf(id).width);
+  const thicknessOf = (id: string) => (vertical ? sizeOf(id).width : sizeOf(id).height);
+  const hostLength = vertical ? host.height : host.width;
+  /** With the gap each one keeps from the next */
+  const roomOf = (ids: readonly string[]) => ids.reduce((sum, id) => sum + lengthOf(id) + gap, 0);
+  const lengthOfRow = (ids: readonly string[]) => Math.max(0, roomOf(ids) - gap);
 
   // Which side each one takes; across, the ones after the first stack on it
   const sides: Record<ElectronSide, string[]> = { before: [], after: [], beside: [] };
-  const stacked: string[] = [];
-  electrons.forEach((electron, index) => {
-    if (line === "across" && index > 0) stacked.push(electron.id);
-    else sides[side].push(electron.id);
-  });
-  const actionsSide = actions ? ({ start: "before", end: "after", beside: "beside" } as const)[actions.side] : undefined;
+  const ids = electrons.map((electron) => electron.id);
+  const stacked = line === "across" ? ids.slice(1) : [];
+  sides[side].push(...(line === "across" ? ids.slice(0, 1) : ids));
+  const actionsSide = actions && ({ start: "before", end: "after", beside: "beside" } as const)[actions.side];
   const actionsNearer = input.nearest === "actions";
   if (actionsSide) {
-    if (actionsNearer && actionsSide !== "beside") sides[actionsSide].unshift("actions");
-    else sides[actionsSide].push("actions");
+    if (actionsNearer && actionsSide !== "beside") sides[actionsSide].unshift(ACTIONS);
+    else sides[actionsSide].push(ACTIONS);
   }
-  const lengthOf = (ids: readonly string[]) => ids.reduce((sum, id) => sum + len(sizes.get(id)!) + gap, 0);
-  const rowLength = () => lengthOf(sides.before) + len(host) + lengthOf(sides.after);
-  const leastRowLength = () => lengthOf(sides.before) + Math.min(len(host), input.hostMin ?? Infinity) + lengthOf(sides.after);
 
-  // Short of room, even with the host as short as it gets: a wheel shows what fits (two at least),
-  // or automatic actions turn across; then the farthest ones go beside the pill
-  if (leastRowLength() > available && actionsSide && actionsSide !== "beside") {
-    if (!cutShort(leastRowLength() - available, Math.min(2, wheel?.count ?? 0)) && actions?.turn === "auto" && !wheel) {
-      actionsAcross = true;
-      setActionsBox();
-    }
-  }
+  // Short of room, even with the host as short as it gets: the actions first (two in their wheel at
+  // least), then the farthest ones go beside the pill, the last electrons first
+  const missing = () => roomOf(sides.before) + Math.min(hostLength, input.hostMin ?? Infinity) + roomOf(sides.after) - available;
+  if (sizedActions && actionsSide !== "beside" && missing() > 0) sizedActions.shorten(missing(), 2);
   const movedBeside: string[] = [];
-  // The last electrons first, then whichever of the actions and the first electron is farther
-  const [firstElectron, ...otherElectrons] = electrons.map((electron) => electron.id);
-  const order = [...otherElectrons.reverse()];
-  if (actionsNearer) order.push(...(firstElectron ? [firstElectron] : []), ...(actions ? ["actions"] : []));
-  else order.push(...(actions ? ["actions"] : []), ...(firstElectron ? [firstElectron] : []));
-  for (const id of order) {
-    if (leastRowLength() <= available) break;
-    for (const from of ["after", "before"] as const) {
-      if (!sides[from].includes(id)) continue;
-      sides[from] = sides[from].filter((other) => other !== id);
-      sides.beside.push(id);
-      movedBeside.push(id);
-    }
+  const nearest = [...ids.slice(0, 1), ...(actions ? [ACTIONS] : [])];
+  for (const id of [...ids.slice(1).reverse(), ...(actionsNearer ? nearest : nearest.reverse())]) {
+    if (missing() <= 0) break;
+    const from = (["after", "before"] as const).find((side) => sides[side].includes(id));
+    if (!from) continue;
+    sides[from] = sides[from].filter((other) => other !== id);
+    sides.beside.push(id);
+    movedBeside.push(id);
   }
 
   // Beside the pill, a row of their own: the actions first, then the electrons (the first one nearest the end)
-  const besideRow = () => [...(sides.beside.includes("actions") ? ["actions"] : []), ...sides.beside.filter((id) => id !== "actions").reverse()];
-  const lengthOfRow = (ids: readonly string[]) => Math.max(0, lengthOf(ids) - gap);
-  if (actions && sides.beside.includes("actions")) {
-    // Back to all of them (or the most asked for) and along the pill, if the row has room; else cut short, or turned across
-    actionsShown = cap;
-    actionsAcross = actions.turn === "across";
-    setActionsBox();
-    const over = lengthOfRow(besideRow()) - available;
-    if (over > 0 && !cutShort(over, 1) && actions.turn === "auto" && !wheel) {
-      actionsAcross = true;
-      setActionsBox();
-    }
+  const actionsBeside = sides.beside.includes(ACTIONS);
+  const beside = [...(actionsBeside ? [ACTIONS] : []), ...sides.beside.filter((id) => id !== ACTIONS).reverse()];
+  if (sizedActions && actionsBeside) {
+    sizedActions.reset();
+    const over = lengthOfRow(beside) - available;
+    if (over > 0) sizedActions.shorten(over, 1);
   }
 
-  // Along the edge, measured from its start (the right in a right-to-left page)
-  const align = vertical ? "center" : placement.endsWith("-start") ? "start" : placement.endsWith("-end") ? "end" : "center";
-  const hostStartOnItsOwn = vertical ? host.top : rtl ? viewport.width - host.left - host.width : host.left;
+  // Where each one starts along the edge, one after the other from `start`
   const at: Record<string, number> = {};
-  // Gathered: before, the pill, after, in one row, centred or at an edge
-  const gather = () => {
-    const total = rowLength();
-    let cursor = align === "start" ? offset : align === "end" ? mainLength - offset - total : mainLength / 2 - total / 2;
-    for (const id of [...sides.before].reverse()) {
+  const lineUp = (row: readonly string[], start: number) =>
+    row.reduce((cursor, id) => {
       at[id] = cursor;
-      cursor += len(sizes.get(id)!) + gap;
-    }
-    at.host = cursor;
-    cursor += len(host) + gap;
-    for (const id of sides.after) {
-      at[id] = cursor;
-      cursor += len(sizes.get(id)!) + gap;
-    }
-  };
+      return cursor + lengthOf(id) + gap;
+    }, start);
+  const align = vertical ? undefined : /-(start|end)$/.exec(placement)?.[1];
+  const aligned = (room: number, before = 0, after = 0) =>
+    align === "start" ? offset + before : align === "end" ? edge - offset - after - room : edge / 2 - room / 2;
+  const before = [...sides.before].reverse();
   // Spread: the pill where it is on its own, the satellites at the screen's edges, if they fit
-  const spread = () => {
-    const hostStart =
-      align === "start"
-        ? offset + lengthOf(sides.before)
-        : align === "end"
-          ? mainLength - offset - lengthOf(sides.after) - len(host)
-          : mainLength / 2 - len(host) / 2;
-    const roomBefore = hostStart - offset - lengthOf(sides.before);
-    const roomAfter = mainLength - offset - (hostStart + len(host)) - lengthOf(sides.after);
-    if (roomBefore < 0 || roomAfter < 0) return false;
-    at.host = hostStart;
-    let cursor = offset;
-    for (const id of [...sides.before].reverse()) {
-      at[id] = cursor;
-      cursor += len(sizes.get(id)!) + gap;
-    }
-    cursor = mainLength - offset;
-    for (const id of [...sides.after].reverse()) {
-      cursor -= len(sizes.get(id)!);
-      at[id] = cursor;
-      cursor -= gap;
-    }
-    return true;
-  };
-  if (input.arrange !== "spread" || !spread()) gather();
-  const hostStart = at.host;
-  const hostEnd = hostStart + len(host);
-  // Beside the pill: rows as long as the screen allows, the next ones further in
-  const besideRows: string[][] = [];
-  for (const id of besideRow()) {
-    const current = besideRows[besideRows.length - 1];
-    if (current && lengthOfRow([...current, id]) <= available) current.push(id);
-    else besideRows.push([id]);
+  let hostStart = aligned(hostLength, roomOf(sides.before), roomOf(sides.after));
+  const spreads = input.arrange === "spread" && hostStart - offset >= roomOf(sides.before) && edge - offset - hostStart - hostLength >= roomOf(sides.after);
+  if (spreads) {
+    lineUp(before, offset);
+    lineUp(sides.after, edge - offset - lengthOfRow(sides.after));
+  } else {
+    // Gathered: before, the pill, after, in one row, centred or at an edge
+    hostStart = lineUp(before, aligned(roomOf(sides.before) + hostLength + roomOf(sides.after)));
+    lineUp(sides.after, hostStart + hostLength + gap);
   }
-  for (const row of besideRows) {
-    const total = lengthOfRow(row);
-    if (total <= len(host)) {
-      // Within the pill's length: the actions at its start, the electrons from its end
-      let fromEnd = hostEnd;
-      for (const id of [...row].reverse()) {
-        if (id === "actions") continue;
-        fromEnd -= len(sizes.get(id)!);
-        at[id] = fromEnd;
-        fromEnd -= gap;
-      }
-      if (row.includes("actions")) at.actions = hostStart;
-      continue;
-    }
-    // Longer: from the pill's start, kept on the screen
-    let cursor = Math.max(offset, Math.min(hostStart, mainLength - offset - total));
-    for (const id of row) {
-      at[id] = cursor;
-      cursor += len(sizes.get(id)!) + gap;
+
+  // Beside the pill: rows as long as the screen allows, the next ones further in
+  const rows: string[][] = [];
+  for (const id of beside) {
+    const row = rows[rows.length - 1];
+    if (row && lengthOfRow([...row, id]) <= available) row.push(id);
+    else rows.push([id]);
+  }
+  for (const row of rows) {
+    const length = lengthOfRow(row);
+    // Longer than the pill: from its start, kept on the screen
+    if (length > hostLength) lineUp(row, Math.max(offset, Math.min(hostStart, edge - offset - length)));
+    else {
+      // Within its length: the actions at its start, the electrons up to its end
+      const others = row.filter((id) => id !== ACTIONS);
+      lineUp(others, hostStart + hostLength - lengthOfRow(others));
+      if (others.length < row.length) at[ACTIONS] = hostStart;
     }
   }
 
   // Across the edge: on the host's edge line, beside ones a row in, stacked ones a row further
-  const towardsPage = placement.startsWith("bottom") || placement === "right" ? -1 : 1;
+  const inwards = placement.startsWith("bottom") || placement === "right" ? -1 : 1;
   const boxes: Record<string, Box> = {};
-  const toBox = (id: string, mainStart: number, crossStart: number): Box => {
-    const { width, height } = sizes.get(id)!;
-    if (vertical) return { left: crossStart, top: mainStart, width, height };
-    const left = rtl ? viewport.width - mainStart - width : mainStart;
-    return { left, top: crossStart, width, height };
+  const put = (id: string, cross: number) => {
+    const { width, height } = sizeOf(id);
+    if (vertical) boxes[id] = { left: cross, top: at[id], width, height };
+    else boxes[id] = { left: rtl ? edge - at[id] - width : at[id], top: cross, width, height };
   };
-  const hostCross = vertical ? host.left : host.top;
-  const hostThick = vertical ? host.width : host.height;
-  const onEdge = (thick: number) => (towardsPage < 0 ? hostCross + hostThick - thick : hostCross);
-  const rowIn = (thick: number, from: number, fromThick: number) => (towardsPage < 0 ? from - gap - thick : from + fromThick + gap);
-  const thickOf = (id: string) => (vertical ? sizes.get(id)!.width : sizes.get(id)!.height);
-  for (const id of [...sides.before, ...sides.after]) boxes[id] = toBox(id, at[id], onEdge(thickOf(id)));
-  // Each row beside the pill on the previous one's far side, each one in it against the side facing the pill
-  let rowFrom = hostCross;
-  let rowThick = hostThick;
-  for (const row of besideRows) {
-    for (const id of row) boxes[id] = toBox(id, at[id], rowIn(thickOf(id), rowFrom, rowThick));
-    const thickest = Math.max(...row.map(thickOf));
-    rowFrom = towardsPage < 0 ? rowFrom - gap - thickest : rowFrom + rowThick + gap;
-    rowThick = thickest;
-  }
-  let previous = electrons[0]?.id;
-  for (const id of stacked) {
-    const base = boxes[previous];
-    const baseCross = vertical ? base.left : base.top;
-    const baseThick = vertical ? base.width : base.height;
-    const mainStart = vertical ? base.top : rtl ? viewport.width - base.left - base.width : base.left;
-    boxes[id] = toBox(id, mainStart, rowIn(thickOf(id), baseCross, baseThick));
-    previous = id;
-  }
+  /** A row in from `from` (its start and its thickness), against the side facing it */
+  const rowIn = (id: string, from: Row) => (inwards < 0 ? from.start - gap - thicknessOf(id) : from.start + from.thickness + gap);
+  const hostRow: Row = vertical ? { start: host.left, thickness: host.width } : { start: host.top, thickness: host.height };
+  for (const id of [...before, ...sides.after]) put(id, inwards < 0 ? hostRow.start + hostRow.thickness - thicknessOf(id) : hostRow.start);
+  rows.reduce((from, row) => {
+    for (const id of row) put(id, rowIn(id, from));
+    const thickness = Math.max(...row.map(thicknessOf));
+    return { start: inwards < 0 ? from.start - gap - thickness : from.start + from.thickness + gap, thickness };
+  }, hostRow);
+  stacked.reduce((under, id) => {
+    at[id] = at[under];
+    put(id, rowIn(id, { start: vertical ? boxes[under].left : boxes[under].top, thickness: thicknessOf(under) }));
+    return id;
+  }, ids[0]);
 
-  const shiftAlong = hostStart - hostStartOnItsOwn;
+  const shift = hostStart - (vertical ? host.top : rtl ? edge - host.left - host.width : host.left);
+  const { across = false, shown } = sizedActions?.state ?? {};
   return {
-    shift: rtl ? -shiftAlong : shiftAlong,
-    reserve: vertical ? 0 : lengthOf(sides.before) + lengthOf(sides.after),
+    shift: rtl ? -shift : shift,
+    reserve: vertical ? 0 : roomOf(sides.before) + roomOf(sides.after),
     boxes,
     movedBeside,
-    actionsAcross,
-    ...(actionsShown !== undefined ? { actionsShown } : {}),
+    actionsAcross: across,
+    ...(shown !== undefined ? { actionsShown: shown } : {}),
   };
 }

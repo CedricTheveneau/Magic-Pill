@@ -7,11 +7,9 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { useIsomorphicLayoutEffect } from "../utils/react";
-import { readMorphTimings } from "./morph";
+import { isClosed } from "./presence";
 import type { PillOrientation, PillPlacement, PillPresence } from "./types";
-import { prefersReducedMotion } from "../utils/timing";
-
-const CLOSED: ReadonlySet<PillPresence> = new Set(["rest", "hidden"]);
+import { prefersReducedMotion, readTimings } from "../utils/timing";
 
 /** Where the pill is, and which way its content runs. */
 export interface Spot {
@@ -62,7 +60,7 @@ export function useTravel(
     // A new spot: close where it is first, or go at once (in this same render).
     // A circle (or a hidden pill) travels as it is; the rest moves as before
     const throughCircle =
-      enabled && travelsThroughCircle(shown, target) && !CLOSED.has(presence) && !prefersReducedMotion();
+      enabled && travelsThroughCircle(shown, target) && !isClosed(presence) && !prefersReducedMotion();
     if (throughCircle) setPhase("closing");
     else setShown(target);
   }
@@ -79,7 +77,7 @@ export function useTravel(
   useEffect(() => {
     const root = rootRef.current;
     if (phase === "still" || !root) return;
-    const { fade, change } = readMorphTimings(root);
+    const { fade, change } = readTimings(root);
     const timer = setTimeout(() => {
       if (phase === "closing") {
         setShown(targetRef.current);
@@ -106,6 +104,6 @@ export function useTravel(
 
   return {
     ...shown,
-    presence: phase !== "still" && !CLOSED.has(presence) ? "rest" : presence,
+    presence: phase !== "still" && !isClosed(presence) ? "rest" : presence,
   };
 }

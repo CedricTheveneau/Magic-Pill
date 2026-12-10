@@ -5,7 +5,7 @@
 // (the host shows them once it's in); "out": they're leaving the host (their
 // own pill comes out of it once they've gone). "side": in the pill, they're
 // folding away from one of its places to open in the other.
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import type { PillStore } from "../store/store";
 
@@ -47,4 +47,23 @@ export function useHandoff(store: PillStore): Handoff {
     () => entry.value,
     () => undefined,
   );
+}
+
+/**
+ * For one more render after `value` changed, if `when` (given the value before) says so: a frame to
+ * hear whether the other side is still there, before taking over from it. True in the very pass it
+ * changes too.
+ */
+export function useFrameAfter<T>(value: T, when: (before: T) => boolean): boolean {
+  const [seen, setSeen] = useState(value);
+  const [waiting, setWaiting] = useState(false);
+  const waits = seen !== value ? when(seen) : waiting;
+  if (seen !== value) {
+    setSeen(value);
+    setWaiting(waits);
+  }
+  useEffect(() => {
+    if (waiting) setWaiting(false);
+  }, [waiting]);
+  return waits;
 }

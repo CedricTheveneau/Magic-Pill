@@ -7,17 +7,19 @@
 // lines them up with the pill's edge then, under the icon).
 import { useEffect, useRef, type ReactNode } from "react";
 
-import { onCopy } from "../Pill/morph";
+import { isClosed } from "../Pill/presence";
+import { onCopy } from "../Pill/size";
+import { isRtl, pillOf } from "../utils/page";
 import { useIsomorphicLayoutEffect } from "../utils/react";
 
 /** Measured on a copy of the pill, open and as it ends up: the pill itself may be on its way there (a
  * circle growing into the notification, its size animating), the message wrapping at no width */
 function measure(body: HTMLElement): { message?: number; body?: number; under: boolean } {
-  const pill = body.closest<HTMLElement>('[data-mp="pill"]');
+  const pill = pillOf(body);
   const index = pill ? [...pill.children].indexOf(body) : -1;
   if (!pill || index < 0 || typeof document.createRange !== "function") return { under: false };
   const open = (copy: HTMLElement) => {
-    if (copy.dataset.presence === "rest" || copy.dataset.presence === "hidden") copy.dataset.presence = "compact";
+    if (isClosed(copy.dataset.presence)) copy.dataset.presence = "compact";
   };
   return onCopy(
     pill,
@@ -42,7 +44,7 @@ function measure(body: HTMLElement): { message?: number; body?: number; under: b
       copied.setAttribute("data-under", "");
       // The body as wide as the message, or as the actions less the room they take under the icon (it
       // stayed as wide as the message and the actions side by side)
-      const rtl = getComputedStyle(copied).direction === "rtl";
+      const rtl = isRtl(copied);
       const box = copied.getBoundingClientRect();
       const row = actions.getBoundingClientRect();
       const under = rtl ? row.right - box.right : box.left - row.left;

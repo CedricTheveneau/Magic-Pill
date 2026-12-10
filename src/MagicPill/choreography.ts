@@ -1,7 +1,8 @@
 // Pure planning of the host's shape changes, so it can be tested without timers.
+import { isClosed } from "../Pill/presence";
 import type { PillPresence } from "../Pill/types";
 import type { QueuedNotification } from "../store/store";
-import { parseDuration, prefersReducedMotion } from "../utils/timing";
+import { parseDuration, prefersReducedMotion, readTimings as readStyleTimings, type Timings as StyleTimings } from "../utils/timing";
 
 export { parseDuration };
 
@@ -22,15 +23,7 @@ export interface Displayed {
   presence: PillPresence;
 }
 
-export interface Timings {
-  /** hidden → rest: the pop */
-  enter: number;
-  /** The content fading out before the pill shrinks (and in once it has grown) */
-  fade: number;
-  /** rest ↔ compact: the shape change */
-  change: number;
-  /** rest → hidden: the scale out */
-  exit: number;
+export interface Timings extends StyleTimings {
   /** With prefers-reduced-motion: no circle step, only fades of `exit` ms */
   reduced: boolean;
 }
@@ -40,8 +33,7 @@ export interface Step extends Displayed {
   delay: number;
 }
 
-const OPEN_LEVELS: ReadonlySet<PillPresence> = new Set(["compact", "expanded", "panel"]);
-export const isOpen = (presence: PillPresence) => OPEN_LEVELS.has(presence);
+export const isOpen = (presence: PillPresence) => !isClosed(presence);
 
 const sceneKey = (scene: Scene) =>
   scene.kind === "notification"
@@ -165,18 +157,8 @@ export function batchSteps(current: Displayed, steps: readonly Step[]): Batch[] 
   return batches;
 }
 
-/** The timings the stylesheet uses for this pill, or its defaults (e.g. when unstyled). */
+/** The pill's timings, or short fades with reduced motion. */
 export function readTimings(element: HTMLElement | null): Timings {
-  const style = element ? getComputedStyle(element) : null;
-  const read = (name: string, fallback: number) => parseDuration(style?.getPropertyValue(name) ?? "", fallback);
   const reduced = prefersReducedMotion();
-  return reduced
-    ? { enter: 0, fade: 0, change: 0, exit: 150, reduced }
-    : {
-        enter: read("--_mp-enter", 500),
-        fade: read("--_mp-fade", 150),
-        change: read("--_mp-change", 250),
-        exit: read("--_mp-exit", 300),
-        reduced,
-      };
+  return reduced ? { enter: 0, fade: 0, change: 0, exit: 150, reduced } : { ...readStyleTimings(element), reduced };
 }

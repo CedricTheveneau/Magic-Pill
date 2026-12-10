@@ -255,7 +255,7 @@
          animation holds the pill's size while it reflows out of sight.
          Closing: it fades out, then the pill shrinks. Opening: the pill
          grows, then it fades in. <MagicPill> renders new content closed
-         first, so it opens the same way (L21) */
+         first, so it opens the same way */
       & > :not([data-mp="icon"], [data-mp="panel"]) {
         transition:
           opacity var(--_mp-fade) ease-out var(--_mp-change),
@@ -1055,7 +1055,7 @@
       }
 
       /* The same on hover, only where the device really hovers: a tap on a
-         touchscreen leaves a "sticky" hover behind until the next tap (L20) */
+         touchscreen leaves a "sticky" hover behind until the next tap */
       @media (hover: hover) {
         & [data-mp="action"]:is(:hover, [data-pointed]) {
           & [data-mp="action-body"] {

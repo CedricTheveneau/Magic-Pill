@@ -17,6 +17,7 @@ import {
   type DateType,
 } from "./dates";
 import { ChevronGlyph } from "./glyphs";
+import { isRtl } from "../utils/page";
 
 /** The calendar's own words. Days and months come from the browser, in the locale's language. */
 export interface CalendarLabels {
@@ -90,8 +91,6 @@ function gridStep(key: string, columns: number, isRtl: boolean): number | undefi
       return undefined;
   }
 }
-
-const isRtl = (element: Element) => getComputedStyle(element).direction === "rtl";
 
 /** A month of days, a year of months, a page of years, and the time: the part that's drawn. */
 export function Calendar({
