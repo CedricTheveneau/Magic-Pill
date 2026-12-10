@@ -1,7 +1,8 @@
 // Reading from script what the page draws: the stylesheet's lengths (a custom
 // property's computed value keeps its unit, "1.5rem"), and where the other
 // pills are.
-import { animationsOf } from "../utils/motion";
+import { MORPH } from "../Pill/morph";
+import { animationsOf, taggedAnimations } from "../utils/motion";
 import type { Box } from "./layout";
 
 /** "1.5rem", "24px", "0.875em" → px; anything else → the fallback. */
@@ -14,8 +15,45 @@ export function toPixels(value: string, element: HTMLElement, fallback: number):
   return amount;
 }
 
-/** A satellite's slide along the host's edge, and the host's own as the group re-centres (Satellites.tsx) */
+/** A satellite's slide along the host's edge, and the host's own as the group re-centres (arranger.ts) */
 export const SHIFT = "mp-satellite-shift";
+/** The page's actions folding away in the pill, opening in it, or held closed until they open (InsideActions.tsx) */
+export const INSIDE = "mp-inside-actions";
+
+/** Longer than this, an animation holds a size rather than moving to one */
+const HOLD = 10_000;
+/** What changes a pill's size as it animates: its navbar's labels, its padding… */
+const SIZING = /^(grid-template-columns|width|height|inline-size|block-size|max-width|max-inline-size|padding|margin)/;
+
+/**
+ * How long (ms) until the host stops changing size: its morph, its labels or its actions folding or
+ * opening. What comes out of it waits for that (the host settles first, then they come out of it).
+ */
+export function settlesIn(root: HTMLElement): number {
+  let left = 0;
+  for (const animation of animationsOf(root, { subtree: true })) {
+    const property = (animation as Animation & { transitionProperty?: string }).transitionProperty;
+    if (animation.id !== MORPH && animation.id !== INSIDE && !(property && SIZING.test(property))) continue;
+    const end = animation.effect?.getComputedTiming().endTime;
+    if (animation.playState !== "running" || typeof end !== "number" || end > HOLD) continue;
+    left = Math.max(left, end - Number(animation.currentTime ?? 0));
+  }
+  return left;
+}
+
+/**
+ * The host's height once its morph is over (a panel closing, ms after the satellites come out): they're
+ * planned beside the host as it will be, not as it's drawn.
+ */
+export function settledHeight(root: HTMLElement): number {
+  for (const animation of taggedAnimations(root, MORPH)) {
+    if (animation.playState !== "running") continue;
+    const frames = (animation.effect as KeyframeEffect | null)?.getKeyframes?.() ?? [];
+    const height = Number.parseFloat(String(frames[frames.length - 1]?.height ?? ""));
+    if (height > 0) return height;
+  }
+  return root.offsetHeight;
+}
 
 /**
  * Puts the slides that have just started (the host's, and the satellites' beside it: begun less than

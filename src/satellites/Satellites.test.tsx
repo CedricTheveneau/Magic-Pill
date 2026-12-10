@@ -7,7 +7,8 @@ import Pill from "../Pill/Pill";
 import { PillNavbar } from "../PillNavbar/PillNavbar";
 import { getStore, pill, resetStores, type ElectronOptions } from "../store/store";
 import { satellites, usePillActions } from "./index";
-import { drop, settledHeight, settlesIn } from "./Satellites";
+import { dropIn, dropOut } from "./drop";
+import { settledHeight, settlesIn } from "./measure";
 import type { PillActionItem } from "../store/store";
 import { playOrbit } from "../Pill/goo";
 
@@ -1707,7 +1708,7 @@ describe("a droplet out of a host that slides", () => {
   it("waits for the host, hidden, when its way out runs against the host's slide (a phone turned)", () => {
     const { anchor, element, animate, at } = pills();
     // The host slides left (it was 250 px to the right): the droplet's way out is to the right
-    drop(anchor, element, "split", 0, 500, at, { x: 250, y: 0, duration: 300 });
+    dropOut(anchor, element, { duration: 500, at, slide: { x: 250, y: 0, duration: 300 } });
     expect(delays()).toEqual([300]);
     expect(animate).toHaveBeenCalledWith([{ opacity: 0 }, { opacity: 0 }], expect.objectContaining({ duration: 300 }));
     document.body.innerHTML = "";
@@ -1715,18 +1716,18 @@ describe("a droplet out of a host that slides", () => {
 
   it("waits, hidden, for a host still changing size (its label folding for it), then comes out of its edge", () => {
     const { anchor, element, animate, at } = pills();
-    drop(anchor, element, "split", 0, 500, at, undefined, 420);
+    dropOut(anchor, element, { duration: 500, at, settles: 420 });
     expect(delays()).toEqual([420]);
     expect(animate).toHaveBeenCalledWith([{ opacity: 0 }, { opacity: 0 }], expect.objectContaining({ duration: 420 }));
     // A join doesn't wait: it goes into the host as it is
-    drop(anchor, element, "join", 0, 500, at, undefined, 420);
+    dropIn(anchor, element, { duration: 500, at, settles: 420 });
     expect(delays()).toEqual([0]);
     document.body.innerHTML = "";
   });
 
   it("follows the host while it's attached when they go the same way", () => {
     const { anchor, element, animate, at } = pills();
-    drop(anchor, element, "split", 0, 500, at, { x: -250, y: 0, duration: 300 });
+    dropOut(anchor, element, { duration: 500, at, slide: { x: -250, y: 0, duration: 300 } });
     expect(delays()).toEqual([0]);
     expect(animate).toHaveBeenCalledWith([{ translate: "-250px 0px" }, { translate: "0px 0px" }], expect.objectContaining({ duration: 300 }));
     document.body.innerHTML = "";
