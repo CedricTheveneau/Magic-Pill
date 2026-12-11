@@ -169,6 +169,31 @@ describe("the satellites' electrons", () => {
     expect(style.position).toBe("fixed");
   });
 
+  it("takes the tokens set on the host by a class (a palette), and nothing else of that class", () => {
+    const sheet = document.createElement("style");
+    sheet.textContent = ".palette-navy { --mp-surface: #0d3142; margin: 3rem; position: absolute; }";
+    document.head.append(sheet);
+    try {
+      render(<App className="palette-navy" style={{ "--mp-gap": "1rem", color: "red" } as React.CSSProperties} />);
+      start({ label: "Focus timer", href: "/focus" });
+      expect(getComputedStyle(electron()!).getPropertyValue("--mp-surface").trim()).toBe("#0d3142");
+      // Around it, with no box of its own: the class's place and margins have nothing to apply to
+      // Not one of its children either: what the class says of the pill's children isn't for it
+      expect(electron()!.matches(".palette-navy > *")).toBe(false);
+      const around = electron()!.parentElement!.parentElement!;
+      expect(electron()!.parentElement!.style.display).toBe("contents");
+      expect(around.className).toBe("palette-navy");
+      expect(around.style.display).toBe("contents");
+      expect(around.style.getPropertyValue("--mp-gap")).toBe("1rem");
+      expect(around.style.color).toBe("");
+      expect(around.contains(host())).toBe(false);
+      // Still placed by the satellites
+      expect(electron()!.style.position).toBe("fixed");
+    } finally {
+      sheet.remove();
+    }
+  });
+
   it("leaves when it ends, and goes from the page once it has gone", () => {
     render(<App />);
     const id = start({ label: "Focus timer", href: "/focus" });

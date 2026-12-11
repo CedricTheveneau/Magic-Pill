@@ -1,4 +1,4 @@
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, type CSSProperties } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -382,6 +382,25 @@ describe("MagicPill", () => {
         expect(flag()?.dataset.presence).toBe("hidden");
         advance(FADE + CHANGE + EXIT);
         expect([flag()?.dataset.presence, flag()?.textContent]).toEqual(["hidden", ""]);
+      });
+
+      it("takes the tokens the sidebar's class and style set (a palette), as the sidebar does", () => {
+        // Arrange
+        const sheet = document.createElement("style");
+        sheet.textContent = ".palette-navy { --mp-surface: #0d3142; }";
+        document.head.append(sheet);
+        try {
+          renderSidebar({ className: "palette-navy", style: { "--mp-gap": "1rem" } as CSSProperties });
+
+          // Act
+          notify({ message: "Hello" });
+
+          // Assert
+          const style = getComputedStyle(flag()!);
+          expect([style.getPropertyValue("--mp-surface").trim(), style.getPropertyValue("--mp-gap").trim()]).toEqual(["#0d3142", "1rem"]);
+        } finally {
+          sheet.remove();
+        }
       });
 
       it("pauses while it's pointed at, not while the sidebar is", () => {
