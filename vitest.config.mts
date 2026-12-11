@@ -6,6 +6,8 @@ export default defineConfig({
     // scripts/: the release pipeline's logic (scripts/release-lib.mjs)
     include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.mjs"],
     setupFiles: ["./vitest.setup.ts"],
+    // Lets a test collect the garbage (gc()): src/utils/motion.test.ts
+    execArgv: ["--expose-gc"],
     // Every test starts from real timers and untouched mocks
     restoreMocks: true,
     unstubGlobals: true,

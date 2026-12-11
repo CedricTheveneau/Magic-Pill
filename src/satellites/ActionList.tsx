@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import PillAction from "../Pill/PillAction";
 import { PillActions } from "../Pill/parts";
 import type { PillActionItem } from "../store/store";
-import { EASING, UNBOUND, canAnimate, taggedAnimations } from "../utils/motion";
+import { EASING, UNBOUND, animate, canAnimate, taggedAnimations } from "../utils/motion";
 import { onResize, pillOf } from "../utils/page";
 import { useIsomorphicLayoutEffect } from "../utils/react";
 import { readTimings } from "../utils/timing";
@@ -109,7 +109,7 @@ function useGoneActions(items: Items, track: RowRef, keep: boolean): Gone[] {
       return;
     }
     const fades = [...row.querySelectorAll(":scope > [data-action-leaving]")].map((element) =>
-      element.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: change, easing: "linear", fill: "forwards" }),
+      animate(element, [{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: change, easing: "linear", fill: "forwards" }),
     );
     const timer = setTimeout(() => setGone([]), change);
     return () => {

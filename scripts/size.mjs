@@ -49,8 +49,10 @@ const PROBES = [
     // line, measured on a copy (PillNotification/RowsBody.tsx), a navbar checking its fold again only
     // when what it reads changed, and the goo bounded near a flag: 17.05 kB,
     // then from 17.25 kB for QA rounds 3 and 4: a panel giving the focus back before the pill measures
-    // (A35), and a panel waiting, with the pill as it was, for the satellites going in for it: 17.37 kB
-    budget: 17.5 * KB, // 4.89 kB at 9.0.0-next.0
+    // (A35), and a panel waiting, with the pill as it was, for the satellites going in for it: 17.37 kB,
+    // then from 17.5 kB for holding the animations that fill, which Chromium forgets once
+    // finished, out of reach of anything that would stop them (L33, utils/motion.ts): 17.60 kB
+    budget: 17.75 * KB, // 4.89 kB at 9.0.0-next.0
   },
   {
     name: "Pill primitive",
@@ -66,8 +68,9 @@ const PROBES = [
     // then from 5 kB for scenes (Pill/scene.ts, and the swap, which only the host had): 6.16 kB,
     // then from 6.5 kB for the exit played by script, which a restyle of the page can't cut short (iOS): 6.65 kB,
     // then from 7 kB for placement changes through the circle (Pill/travel.ts): 6.99 kB
-    // raised for the size morph measuring where it's going on a copy and settling (#154)
-    budget: 7.75 * KB, // 1.44 kB at 9.0.0-next.0
+    // raised for the size morph measuring where it's going on a copy and settling (#154),
+    // then from 7.75 kB for holding the animations that fill (L33, the quick start's, above): 7.76 kB
+    budget: 8 * KB, // 1.44 kB at 9.0.0-next.0
   },
   {
     name: "A form panel",
@@ -83,8 +86,9 @@ const PROBES = [
     // then from 20.25 kB for the round 2 polish (the quick start's, above) and a form in the pill
     // folding its button's label short of room (PillForm/room.ts): 20.69 kB,
     // then from 21 kB for QA rounds 3 and 4 (the quick start's, above, and a form being sent giving
-    // its button's live label the room, B16): 21.06 kB
-    budget: 21.25 * KB,
+    // its button's live label the room, B16): 21.06 kB,
+    // then from 21.25 kB for holding the animations that fill (L33, the quick start's, above): 21.35 kB
+    budget: 21.5 * KB,
   },
   {
     name: "Everything",
@@ -118,8 +122,9 @@ const PROBES = [
     // raised for the size morph measuring where it's going on a copy and settling (#154),
     // then from 37 kB for the round 2 polish (above, and the satellites' below): 37.69 kB, 37.73 kB
     // with #159-#161 merged,
-    // then from 38 kB for QA rounds 3 and 4 (above, and the satellites' below): 38.10 kB
-    budget: 38.25 * KB, // 9.07 kB at 9.0.0-next.0
+    // then from 38 kB for QA rounds 3 and 4 (above, and the satellites' below): 38.10 kB,
+    // then from 38.25 kB for holding the animations that fill (L33, the quick start's, above): 38.37 kB
+    budget: 38.5 * KB, // 9.07 kB at 9.0.0-next.0
   },
   {
     name: "With the satellites",
@@ -175,8 +180,9 @@ const PROBES = [
     // droplet going in from it, and coming out to it (the user, after round 4): 36.80 kB,
     // then 37.25 kB for round 5's fixes: 37.07 kB with the actions closing to a circle as they change
     // sides, folding away from one side of the pill before they open on the other, and the satellites
-    // planned beside the host as it will be once its morph is over (a panel closing)
-    budget: 37.25 * KB,
+    // planned beside the host as it will be once its morph is over (a panel closing),
+    // then 37.5 kB for holding the animations that fill (L33, the quick start's, above): 37.33 kB
+    budget: 37.5 * KB,
   },
 ];
 const STYLESHEETS = [

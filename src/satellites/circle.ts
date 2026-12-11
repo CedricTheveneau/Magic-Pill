@@ -11,7 +11,7 @@
 // id: the next way in or out (playOrbit) stops them first, as it stops the droplet.
 import type { Box } from "../Pill/droplet";
 import { SPLIT } from "../Pill/goo";
-import { EASING, UNBOUND, animationsOf, canAnimate, taggedAnimations } from "../utils/motion";
+import { EASING, UNBOUND, animate, animationsOf, canAnimate, taggedAnimations } from "../utils/motion";
 import type { Timings as PillTimings } from "../utils/timing";
 
 /** The screen's edge the host is against (a bottom placement's is "bottom", a sidebar's its side) */
@@ -110,10 +110,13 @@ function play(element: HTMLElement, frames: Frame[], content: Keyframe[], option
   if (!canAnimate(element)) return;
   const tagged = { ...options, id: SPLIT };
   const eased = { ...tagged, easing: EASING };
-  sizes.add(element.animate(frames.map(({ translate: _translate, ...size }) => size), { ...eased, composite: "replace" }));
-  element.animate(
+  sizes.add(animate(element, frames.map(({ translate: _translate, ...size }) => size), { ...eased, composite: "replace" }));
+  animate(
+    element,
     frames.map(({ translate, offset }) => (offset === undefined ? { translate } : { translate, offset })),
     { ...eased, composite: "add" },
   );
-  for (const child of element.children) child.animate?.(content, tagged);
+  for (const child of element.children) {
+    if (typeof child.animate === "function") animate(child, content, tagged);
+  }
 }

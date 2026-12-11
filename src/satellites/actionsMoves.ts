@@ -3,7 +3,7 @@
 import type { Box } from "../Pill/droplet";
 import { MOVE } from "../Pill/move";
 import { MORPH } from "../Pill/size";
-import { EASING, UNBOUND, canAnimate, cancel, slideFrom, type Offset } from "../utils/motion";
+import { EASING, UNBOUND, animate, canAnimate, cancel, slideFrom, type Offset } from "../utils/motion";
 import { readTimings } from "../utils/timing";
 import { circleSpot, closeToCircle, closingTime, drawnAsCircle, openFromCircle, type Level } from "./circle";
 import { dropIn, dropOut } from "./drop";
@@ -103,7 +103,7 @@ export function createActionsMoves(track: ActionsTrack, { refresh, setAcross, se
     // At the size they had: another list that sends them to the other side is laid out already
     const { width, height } = placed ?? { width: element.offsetWidth, height: element.offsetHeight };
     const held = { ...size({ width, height }), ...UNBOUND };
-    const hold = placed && canAnimate(element) ? element.animate([held, held], { id: HOLD_SIZE, duration: 60_000, fill: "forwards" }) : undefined;
+    const hold = placed && canAnimate(element) ? animate(element, [held, held], { id: HOLD_SIZE, duration: 60_000, fill: "forwards" }) : undefined;
     track.rejoining = true;
     const lasts = closeIn(step, element, width, height);
     setTimeout(() => {
