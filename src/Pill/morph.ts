@@ -239,15 +239,21 @@ export function useSizeMorph(
         const now = readSize(element);
         if (isClosed(presence) || (Math.abs(now.width - to.width) <= 1 && Math.abs(now.height - to.height) <= 1)) return;
         lastSize.current = now;
-        running.current = [
-          element.animate(
-            [
-              { width: `${to.width}px`, height: `${to.height}px` },
-              { width: `${now.width}px`, height: `${now.height}px` },
-            ],
-            { id: MORPH, duration: timings.change, easing: EASING },
-          ),
-        ];
+        const settle = element.animate(
+          [
+            { width: `${to.width}px`, height: `${to.height}px` },
+            { width: `${now.width}px`, height: `${now.height}px` },
+          ],
+          { id: MORPH, duration: timings.change, easing: EASING },
+        );
+        running.current = [settle];
+        // Once there, nothing's under way: left listed, the next change took itself for an interruption,
+        // started from the size the pill already had for it, and jumped (an iPhone's modal closing)
+        void settle.finished
+          .then(() => {
+            if (running.current[0] === settle) running.current = [];
+          })
+          .catch(() => {});
       })
       .catch(() => {
         // Cancelled by the next change
