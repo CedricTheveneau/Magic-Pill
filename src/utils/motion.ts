@@ -24,13 +24,38 @@ export function cancel(element: Element, id: string, subtree?: boolean): boolean
   return tagged.length > 0;
 }
 
+/**
+ * The animations that fill (forwards or both), by element. Chromium forgets one that has finished once no
+ * script holds it: its last keyframe stays on the element, but getAnimations() no longer lists it, so
+ * nothing can stop it (a satellite that went in came out again at its tucked scale). Held here as long as
+ * their element is, until they're cancelled or replaced.
+ */
+const filling = new WeakMap<Element, Set<Animation>>();
+
+/** Plays keyframes on the element. One that fills goes through here (see `filling`). */
+export function animate(element: Element, keyframes: Keyframe[], options: KeyframeAnimationOptions): Animation {
+  const animation = element.animate(keyframes, options);
+  if (options.fill === "forwards" || options.fill === "both") hold(element, animation);
+  return animation;
+}
+
+function hold(element: Element, animation: Animation) {
+  const held = filling.get(element) ?? new Set<Animation>();
+  // Those that no longer show: cancelled, or replaced by a later one on the same properties
+  for (const old of held) {
+    if (old.playState === "idle" || old.replaceState === "removed") held.delete(old);
+  }
+  held.add(animation);
+  filling.set(element, held);
+}
+
 /** What an element plays, planned before it does. */
 export interface Motion {
   keyframes: Keyframe[];
   options: KeyframeAnimationOptions;
 }
 
-export const play = (element: Element, { keyframes, options }: Motion): Animation => element.animate(keyframes, options);
+export const play = (element: Element, { keyframes, options }: Motion): Animation => animate(element, keyframes, options);
 
 /**
  * No bound on the size, for keyframes that set it: the stylesheet's caps (the
@@ -45,7 +70,7 @@ export interface Offset {
 
 /** Slides the element from an offset to its spot, added to whatever else moves it. */
 export function slideFrom(element: Element, { x, y }: Offset, options: KeyframeAnimationOptions): Animation {
-  return element.animate([{ translate: `${x}px ${y}px` }, { translate: "0px 0px" }], {
+  return animate(element, [{ translate: `${x}px ${y}px` }, { translate: "0px 0px" }], {
     easing: EASING,
     composite: "add",
     ...options,

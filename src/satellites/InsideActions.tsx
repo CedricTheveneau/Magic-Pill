@@ -4,7 +4,7 @@
 import { useRef, useState } from "react";
 
 import { PillDivider } from "../Pill/parts";
-import { EASING, canAnimate, cancel } from "../utils/motion";
+import { EASING, animate, canAnimate, cancel } from "../utils/motion";
 import { pillOf } from "../utils/page";
 import { useIsomorphicLayoutEffect } from "../utils/react";
 import { readTimings } from "../utils/timing";
@@ -53,8 +53,8 @@ function playInside(parts: Parts, kind: "in" | "out"): Animation | undefined {
   const options: KeyframeAnimationOptions = { id: INSIDE, duration, easing: EASING, fill: kind === "out" ? "forwards" : "none" };
   // Cut to the length they have meanwhile (a wheel's row scrolls: clipped the same)
   list.style.overflow = "clip";
-  const animation = list.animate(frames("list"), options);
-  line.animate(frames("line"), options);
+  const animation = animate(list, frames("list"), options);
+  animate(line, frames("line"), options);
   const done = () => list.style.removeProperty("overflow");
   animation.finished.then(done, done);
   return animation;
@@ -108,8 +108,8 @@ export function InsideActions({ host, side }: { host: SatelliteHost; side?: "sta
     const { closed } = sizesOf(parts);
     const hold = { id: INSIDE, duration: 60_000, fill: "forwards" as const };
     list.style.overflow = "clip";
-    list.animate([closed.list, closed.list], hold);
-    line.animate([closed.line, closed.line], hold);
+    animate(list, [closed.list, closed.list], hold);
+    animate(line, [closed.line, closed.line], hold);
     const frame = requestAnimationFrame(() => {
       stop(parts);
       if (!playInside(parts, "in")) return;

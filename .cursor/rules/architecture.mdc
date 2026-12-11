@@ -61,7 +61,8 @@ src/
 ├── icons/                    one component per icon (PascalCase, e.g. CheckIcon.tsx); no new ones: apps bring their own icons
 │                             (the exports are deprecated, and the library keeps the ones it draws as defaults)
 ├── utils/                    shared helpers (url.ts, react.ts, inputModality.ts, timing.ts: the stylesheet's timings, and motion.ts: what every
-│                             animation played by script shares, page.ts: what's read of the page, copy.ts: measuring on a hidden copy)
+│                             animation played by script shares (one that fills, forwards or both, goes through its animate(): Chromium
+│                             forgets it once finished, L33), page.ts: what's read of the page, copy.ts: measuring on a hidden copy)
 ├── styles.css                the stylesheet
 ├── themes.css                the glass themes, optional
 ├── forms.css                 the fields' look, optional

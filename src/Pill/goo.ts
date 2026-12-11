@@ -8,7 +8,7 @@
 // together and rounds their corners. Its blur rises and falls with the motion,
 // so the overlay (gooOverlay.ts) starts and ends exactly as the pills look at
 // rest.
-import { canAnimate, cancel, everyFrame, isRunning, taggedAnimations } from "../utils/motion";
+import { animate, canAnimate, cancel, everyFrame, isRunning, taggedAnimations } from "../utils/motion";
 import { prefersReducedMotion, readTimings } from "../utils/timing";
 import { POP, SMOOTH, atPoint, centreOf, dropletEasing, gooAmount, readDroplet, splitEasing, tuckedOffset, type Inside } from "./droplet";
 import { cornerOf, createOverlay, dropShadow, stackLevel, type Overlay, type Shadow } from "./gooOverlay";
@@ -24,9 +24,9 @@ const NOTHING = () => {};
 /** Animates with a curve that may be a `linear()` one: a browser without them gets the library's own pop. */
 function animateOn(curve: string, element: HTMLElement, keyframes: Keyframe[], options: KeyframeAnimationOptions) {
   try {
-    element.animate(keyframes, { ...options, easing: curve });
+    animate(element, keyframes, { ...options, easing: curve });
   } catch {
-    element.animate(keyframes, { ...options, easing: POP });
+    animate(element, keyframes, { ...options, easing: POP });
   }
 }
 
@@ -156,7 +156,7 @@ function moveSplit(anchor: HTMLElement, moving: HTMLElement, kind: "split" | "jo
     } else {
       // From where it is: faded already as the pill closed, it doesn't show again first
       const now = Number.parseFloat(getComputedStyle(child).opacity);
-      child.animate([{ opacity: Number.isFinite(now) ? now : 1 }, { opacity: 0 }], { id: SPLIT, duration: Math.max(1, fade), fill: "forwards" });
+      animate(child, [{ opacity: Number.isFinite(now) ? now : 1 }, { opacity: 0 }], { id: SPLIT, duration: Math.max(1, fade), fill: "forwards" });
     }
   }
 }
@@ -189,7 +189,7 @@ export function playSplit(anchor: HTMLElement, moving: HTMLElement, kind: "split
       BLUR.forEach(look.restore);
       moving.animate([{ backdropFilter: "none", offset: 0 }], { id: SPLIT, duration: GLASS_FADE, easing: "ease-out" });
     } else {
-      moving.animate([{ backdropFilter: "none", offset: 1 }], { id: SPLIT, duration: GLASS_FADE, easing: "ease-in", fill: "forwards" });
+      animate(moving, [{ backdropFilter: "none", offset: 1 }], { id: SPLIT, duration: GLASS_FADE, easing: "ease-in", fill: "forwards" });
     }
   };
   // Its fill comes back at once (no transition yet), the transitions only once that style is applied
@@ -320,18 +320,18 @@ function playBud(item: BudItem, { kind, duration, ease, from, drawn }: BudMotion
   if (!opaque) {
     // Seen only outside the anchor
     const opacity = drawn?.opacity ?? shown;
-    element.animate(opens ? [{ opacity: 0 }, { opacity, offset: 0.35 }, { opacity }] : [{ opacity }, { opacity, offset: 0.65 }, { opacity: 0 }], linear);
+    animate(element, opens ? [{ opacity: 0 }, { opacity, offset: 0.35 }, { opacity }] : [{ opacity }, { opacity, offset: 0.65 }, { opacity: 0 }], linear);
   } else if (!opens) {
     // Gone as it gets there (what it went into shows it from then on). Turning back while on its way
     // out, no more than it was seen then: one still waiting, hidden, to come out stays hidden
     const opacity = Math.min(drawn?.opacity ?? shown, shown);
-    element.animate([{ opacity }, { opacity, offset: 0.85 }, { opacity: 0 }], linear);
+    animate(element, [{ opacity }, { opacity, offset: 0.85 }, { opacity: 0 }], linear);
   }
   if (!droplet) return;
   // Its content once it's grown to its size; going back, gone before it shrinks, from where it
   // is (no first keyframe): faded already as the pill closed, it doesn't show again first
   const content = opens ? [{ opacity: 0 }, { opacity: 0, offset: 0.7 }, { opacity: 1 }] : [{ opacity: 0, offset: 0.3 }, { opacity: 0 }];
-  for (const child of element.children) child.animate(content, linear);
+  for (const child of element.children) animate(child, content, linear);
 }
 
 // The motion each pill is in, so that the next one stops it first
