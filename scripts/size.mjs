@@ -181,8 +181,10 @@ const PROBES = [
     // then 37.25 kB for round 5's fixes: 37.07 kB with the actions closing to a circle as they change
     // sides, folding away from one side of the pill before they open on the other, and the satellites
     // planned beside the host as it will be once its morph is over (a panel closing),
-    // then 37.5 kB for holding the animations that fill (L33, the quick start's, above): 37.33 kB
-    budget: 37.5 * KB,
+    // then 37.5 kB for holding the animations that fill (L33, the quick start's, above): 37.33 kB,
+    // then 37.75 kB for 9.4.2's fixes: an electron going in under the others (#197), the host's class
+    // and tokens around its satellites (#198), a pill morphing again once it has settled: 37.50 kB
+    budget: 37.75 * KB,
   },
 ];
 const STYLESHEETS = [
