@@ -4,6 +4,7 @@
 
 ### Changed
 - The library's code, refactored with nothing changing on screen: the satellites, the goo, the morph and the host in small modules, each with one job, and what they repeated written once. With the satellites, an app has 8% less JavaScript to parse (2% with the quick start); the compressed size stays the same, to within 0.2 kB
+- A lighter install: the package is 260 kB to download instead of 313 kB. The comments of its JavaScript and its stylesheets stay in the repository (each stylesheet links to its commented source), and so does this changelog. What apps ship doesn't change, and editors still show the documentation on hover
 
 ## [9.4.0] - 2026-12-05
 The Electron, in beta (`magic-pill/satellites`): electrons, their orbitals and the page's actions around the pill. Also a navbar that folds its label when the pill has no room for it, `--mp-radius`, `PillProgress`, and a sidebar's flag that comes out as a droplet. Nothing to change in your code.
