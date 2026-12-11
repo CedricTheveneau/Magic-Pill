@@ -255,7 +255,7 @@ try {
   for (const [index, probe] of PROBES.entries()) {
     results.push(await measureProbe(probe, workDir, index));
   }
-  // Shipped with its comments; an app's bundler strips them and the whitespace,
+  // An app's bundler strips the whitespace and what's left of the comments,
   // like it minifies the JavaScript, so that's what's measured
   for (const { name, description, budget } of STYLESHEETS) {
     const css = readFileSync(join(root, "dist", name), "utf8");

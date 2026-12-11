@@ -64,8 +64,11 @@ jobs:
               ! grep -q '"use client"' "dist/$f.$ext" || { echo "::error::dist/$f.$ext must stay server-safe (no \"use client\")"; exit 1; }
             done
           done
+          # The stylesheets: src/'s rules, without src/'s comments (scripts/stylesheets.mjs)
+          rules() { perl -0777 -pe 's{/\*.*?\*/}{}gs; s/\s+/ /g; s/^ | $//g' "$1"; }
           for f in styles.css themes.css forms.css calendar.css; do
-            cmp -s "src/$f" "dist/$f" || { echo "::error::dist/$f differs from src/$f"; exit 1; }
+            test "$(rules "src/$f")" = "$(rules "dist/$f")" || { echo "::error::dist/$f doesn't have the same rules as src/$f"; exit 1; }
+            test "$(grep -c '/\*' "dist/$f")" = 1 || { echo "::error::dist/$f has comments other than its first line"; exit 1; }
           done
 
       # What an app ships when it uses Magic Pill, gzipped (scripts/size.mjs holds the budgets)

@@ -1,4 +1,6 @@
 import { defineConfig } from "tsdown";
+import pkg from "./package.json" with { type: "json" };
+import { shipStylesheets } from "./scripts/stylesheets.mjs";
 
 export default defineConfig({
   // The satellites (the Electron) are an entry of their own: only apps that pass them to the host pay for them
@@ -17,12 +19,18 @@ export default defineConfig({
   // code plus maps, which were more than half of the package.
   sourcemap: false,
   minify: false,
+  // The code's comments stay in src/: apps' bundlers drop them anyway. The declaration files
+  // keep theirs, which editors show on hover, and the code its annotations (/* @__PURE__ */),
+  // which bundlers read.
+  outputOptions: { comments: { legal: true, annotation: true, jsdoc: false } },
   // One output file per source module, so each component keeps its own
   // "use client" directive (L2). A Server Component can then render
   // the client components directly, while stateless modules (parts, icons,
   // the store and pill()) stay ordinary values instead of client references.
   unbundle: true,
-  // Consumers import the stylesheet themselves, so it's shipped untouched next
-  // to the bundles (L9). package.json maps the 8.x paths to it too.
-  copy: [{ from: ["src/styles.css", "src/themes.css", "src/forms.css", "src/calendar.css"], to: "dist" }],
+  // Consumers import the stylesheets themselves, so they're shipped next to the
+  // bundles (L9), without their comments. package.json maps the 8.x paths to them too.
+  hooks: {
+    "build:done": ({ options }) => shipStylesheets("src", options.outDir, pkg.version),
+  },
 });
