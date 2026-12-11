@@ -28,11 +28,12 @@ export function useControl<T extends Control>(forwardedRef: ForwardedRef<T>, app
   const { controlRef, ref } = useControlRef(forwardedRef);
   const { error, handlers } = useValidity(appError, controlRef);
 
-  /** The validation's handlers with the app's after them, for the events given. */
-  const listen = <H extends { [name in keyof typeof handlers]?: Handler }>(theirs: H) =>
-    Object.fromEntries(
-      (Object.keys(theirs) as (keyof typeof handlers)[]).map((name) => [name, both(handlers[name], theirs[name] as never)]),
-    ) as { [name in keyof H]-?: NonNullable<H[name]> };
+  /** The app's handlers, after the validation's for the same events. */
+  const listen = <H extends { [name in keyof typeof handlers]?: Handler }>(theirs: H) => {
+    const merged = { ...theirs };
+    for (const name in theirs) merged[name] = both(handlers[name as keyof typeof handlers], theirs[name] as never) as never;
+    return merged as { [name in keyof H]-?: NonNullable<H[name]> };
+  };
 
   return { controlRef, ref, error, listen };
 }
