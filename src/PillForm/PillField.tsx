@@ -11,7 +11,7 @@ import {
 } from "react";
 
 import { FormContext, type FieldLayout } from "./FormContext";
-import { AlertGlyph } from "./glyphs";
+import { ErrorSign } from "./glyphs";
 import { getInputModality, trackInputModality } from "../utils/inputModality";
 
 /**
@@ -126,9 +126,7 @@ export const FieldShell = forwardRef<HTMLElement, InternalFieldProps & { [data: 
           <div>
             {error && (
               <span>
-                <i aria-hidden="true">
-                  <AlertGlyph />
-                </i>
+                <ErrorSign />
                 {error}
               </span>
             )}

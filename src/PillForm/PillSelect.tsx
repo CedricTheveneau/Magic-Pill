@@ -4,7 +4,7 @@ import { forwardRef, type ComponentPropsWithoutRef, type KeyboardEvent, type Rea
 import { FieldShell, type FieldProps } from "./PillField";
 import type { FieldLayout } from "./FormContext";
 import { useControl } from "./control";
-import { ChevronGlyph } from "./glyphs";
+import { ChevronGlyph, FieldIcon } from "./glyphs";
 
 export interface PillOption {
   value: string;
@@ -93,11 +93,7 @@ export const PillSelect = forwardRef<HTMLSelectElement, PillSelectProps>(functio
     <FieldShell {...{ label, hideLabel, hint, optional, layout, className }} error={shownError} data-kind="select">
       {(control) => (
         <div data-mp="field-box" data-type="select">
-          {icon && (
-            <span data-mp="field-icon" aria-hidden="true">
-              {icon}
-            </span>
-          )}
+          {icon && <FieldIcon>{icon}</FieldIcon>}
           <select
             {...rest}
             {...(startsEmpty && { defaultValue: "" })}

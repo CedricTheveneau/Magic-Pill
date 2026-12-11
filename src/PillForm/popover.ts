@@ -4,7 +4,7 @@
 import { useEffect, type RefObject } from "react";
 
 import { useIsomorphicLayoutEffect } from "../utils/react";
-import { isRtl, onResize } from "../utils/page";
+import { createListeners, isRtl, onResize } from "../utils/page";
 
 /** From the field, and from the screen's edges */
 const GAP = 6;
@@ -60,12 +60,12 @@ export function usePopover(
       popover.toggleAttribute("data-above", above);
     };
     place();
-    window.addEventListener("resize", place);
-    window.addEventListener("scroll", place, { capture: true, passive: true });
+    const { on, stop } = createListeners();
+    on(window, "resize", place);
+    on(window, "scroll", place, { capture: true, passive: true });
     const stopFollowing = onResize([field], place);
     return () => {
-      window.removeEventListener("resize", place);
-      window.removeEventListener("scroll", place, { capture: true });
+      stop();
       stopFollowing();
       try {
         popover.hidePopover();

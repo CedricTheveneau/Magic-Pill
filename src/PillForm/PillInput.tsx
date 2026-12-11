@@ -4,7 +4,7 @@ import { forwardRef, useId, useState, type ComponentPropsWithoutRef, type ReactN
 import { FieldShell, type FieldProps } from "./PillField";
 import type { FieldLayout } from "./FormContext";
 import { useControl } from "./control";
-import { CalendarGlyph, ClockGlyph, EyeGlyph, SearchGlyph } from "./glyphs";
+import { CalendarGlyph, ClockGlyph, EyeGlyph, FieldIcon, SearchGlyph } from "./glyphs";
 
 export type PillInputType =
   | "text"
@@ -76,11 +76,7 @@ export const PillInput = forwardRef<HTMLInputElement, PillInputProps>(function P
     <FieldShell {...{ label, hideLabel, hint, optional, layout, className }} error={shownError} isText data-kind="text">
       {(control) => (
         <div data-mp="field-box" data-type={type}>
-          {leading && (
-            <span data-mp="field-icon" aria-hidden="true">
-              {leading}
-            </span>
-          )}
+          {leading && <FieldIcon>{leading}</FieldIcon>}
           <input
             {...rest}
             {...control}
@@ -91,9 +87,9 @@ export const PillInput = forwardRef<HTMLInputElement, PillInputProps>(function P
           />
           {suffix && <span data-mp="field-suffix">{suffix}</span>}
           {PickerGlyph && (
-            <span data-mp="field-icon" aria-hidden="true">
+            <FieldIcon>
               <PickerGlyph />
-            </span>
+            </FieldIcon>
           )}
           {type === "password" && (
             <button

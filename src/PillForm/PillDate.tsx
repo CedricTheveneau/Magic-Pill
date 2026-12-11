@@ -13,7 +13,7 @@ import {
 import { Calendar, CALENDAR_LABELS, type CalendarLabels } from "./Calendar";
 import { dayOf, formatValue, timeOf, toValue, type DateType } from "./dates";
 import type { FieldLayout } from "./FormContext";
-import { CalendarGlyph, ClockGlyph } from "./glyphs";
+import { CalendarGlyph, ClockGlyph, FieldIcon } from "./glyphs";
 import { FieldShell, type FieldProps } from "./PillField";
 import { usePopover } from "./popover";
 import { useFormReset, useValidity } from "./validity";
@@ -219,11 +219,7 @@ export const PillDate = forwardRef<HTMLButtonElement, PillDateProps>(function Pi
         return (
           <div ref={boxRef} data-mp="field-box" data-type="pill-date">
             {native}
-            {icon && (
-              <span data-mp="field-icon" aria-hidden="true">
-                {icon}
-              </span>
-            )}
+            {icon && <FieldIcon>{icon}</FieldIcon>}
             <button
               {...control}
               ref={triggerRef}
@@ -246,9 +242,9 @@ export const PillDate = forwardRef<HTMLButtonElement, PillDateProps>(function Pi
                 {value ? (isClient ? formatValue(value, type, locale, format) : value) : placeholder}
               </span>
             </button>
-            <span data-mp="field-icon" aria-hidden="true">
+            <FieldIcon>
               <TypeGlyph />
-            </span>
+            </FieldIcon>
             <div
               ref={popoverRef}
               popover="manual"
