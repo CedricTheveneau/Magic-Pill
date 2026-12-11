@@ -7,6 +7,9 @@
 - The forms and the calendar, refactored the same way: the fields share the code around their native control, the calendar is split into its grid, its time and its views, and what the stylesheets repeated is written once
 - A lighter install: the package is 260 kB to download instead of 313 kB. The comments of its JavaScript and its stylesheets stay in the repository (each stylesheet links to its commented source), and so does this changelog. What apps ship doesn't change, and editors still show the documentation on hover
 
+### Fixed
+- An electron pressed, slid off, then pressed again no longer opens its orbitals early: the first press's timer was still running, and opened them after 0.2 s instead of the long press's 0.45 s
+
 ## [9.4.0] - 2026-12-05
 The Electron, in beta (`magic-pill/satellites`): electrons, their orbitals and the page's actions around the pill. Also a navbar that folds its label when the pill has no room for it, `--mp-radius`, `PillProgress`, and a sidebar's flag that comes out as a droplet. Nothing to change in your code.
 
