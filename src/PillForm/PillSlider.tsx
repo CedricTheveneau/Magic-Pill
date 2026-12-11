@@ -1,17 +1,8 @@
 "use client"
-import {
-  forwardRef,
-  useMemo,
-  useRef,
-  useState,
-  type ChangeEvent,
-  type ComponentPropsWithoutRef,
-  type CSSProperties,
-} from "react";
+import { forwardRef, type ComponentPropsWithoutRef, type CSSProperties } from "react";
 
 import { FieldShell, type FieldProps } from "./PillField";
-import { useFormReset } from "./validity";
-import { mergeRefs } from "../utils/react";
+import { both, useControlRef, useShownValue, valueProps } from "./control";
 
 export interface PillSliderProps
   extends Omit<FieldProps, "optional">,
@@ -48,18 +39,10 @@ export const PillSlider = forwardRef<HTMLInputElement, PillSliderProps>(function
   },
   forwardedRef,
 ) {
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  const ref = useMemo(() => mergeRefs(inputRef, forwardedRef), [forwardedRef]);
-  const [ownValue, setOwnValue] = useState(defaultValue);
-  useFormReset(inputRef, () => setOwnValue(Number(inputRef.current?.value)));
-
-  const shown = value ?? ownValue;
+  const { controlRef, ref } = useControlRef(forwardedRef);
+  const [shown, read] = useShownValue(controlRef, value, defaultValue, (input) => Number(input.value));
   const text = format(shown);
   const position = max > min ? Math.min(1, Math.max(0, (shown - min) / (max - min))) : 0;
-  const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
-    setOwnValue(Number(event.currentTarget.value));
-    onChange?.(event);
-  };
 
   return (
     <FieldShell {...{ label, hideLabel, hint, error, className }} aside={text} data-kind="slider">
@@ -73,9 +56,9 @@ export const PillSlider = forwardRef<HTMLInputElement, PillSliderProps>(function
             min={min}
             max={max}
             step={step}
-            {...(value === undefined ? { defaultValue } : { value })}
+            {...valueProps(value, defaultValue)}
             aria-valuetext={text}
-            onChange={handleChange}
+            onChange={both(read, onChange)}
           />
           <span data-mp="slider-track" aria-hidden="true" />
           <span data-mp="slider-thumb" aria-hidden="true" />

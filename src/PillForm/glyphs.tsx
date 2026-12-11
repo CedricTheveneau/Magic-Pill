@@ -18,10 +18,20 @@ const Glyph = ({ children, width = 2.4 }: { children: ReactNode; width?: number 
   </svg>
 );
 
-export const AlertGlyph = () => (
-  <Glyph width={3}>
-    <path d="M12 6v7M12 17.6v.01" />
-  </Glyph>
+/** A sign or an icon beside a control, for the eye only. */
+export const FieldIcon = ({ children }: { children: ReactNode }) => (
+  <span data-mp="field-icon" aria-hidden="true">
+    {children}
+  </span>
+);
+
+/** Before an error's message. */
+export const ErrorSign = () => (
+  <i aria-hidden="true">
+    <Glyph width={3}>
+      <path d="M12 6v7M12 17.6v.01" />
+    </Glyph>
+  </i>
 );
 
 export const CalendarGlyph = () => (

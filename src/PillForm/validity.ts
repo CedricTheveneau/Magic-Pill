@@ -74,11 +74,3 @@ export function useValidity(error: ReactNode, controlRef: RefObject<Control | nu
 
   return { error: error || message || undefined, handlers };
 }
-
-/** Both handlers, the app's after ours. */
-export function both<E>(ours: ((event: E) => void) | undefined, theirs: ((event: E) => void) | undefined) {
-  return (event: E) => {
-    ours?.(event);
-    theirs?.(event);
-  };
-}

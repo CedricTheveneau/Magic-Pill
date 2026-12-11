@@ -1,10 +1,9 @@
 "use client"
-import { forwardRef, useMemo, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import { forwardRef, type ComponentPropsWithoutRef, type ReactNode } from "react";
 
 import { FieldShell, type FieldProps } from "./PillField";
+import { both, useControl, useShownValue, valueProps } from "./control";
 import { AddGlyph, MinusGlyph } from "./glyphs";
-import { useFormReset, useValidity } from "./validity";
-import { mergeRefs } from "../utils/react";
 
 export interface PillStepperProps
   extends Omit<FieldProps, "hideLabel" | "optional">,
@@ -23,24 +22,13 @@ export const PillStepper = forwardRef<HTMLInputElement, PillStepperProps>(functi
   { label, hint, error, className, min, max, value, defaultValue = min ?? 0, unit, onInput, onBlur, onInvalid, ...rest },
   forwardedRef,
 ) {
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  const ref = useMemo(() => mergeRefs(inputRef, forwardedRef), [forwardedRef]);
-  const validity = useValidity(error, inputRef);
-  const [ownValue, setOwnValue] = useState<number | "">(defaultValue);
-  const read = () => {
-    const text = inputRef.current?.value ?? "";
-    setOwnValue(text === "" ? "" : Number(text));
-  };
-  useFormReset(inputRef, read);
-  const shown = value ?? ownValue;
+  const { controlRef, ref, error: shownError, listen } = useControl(forwardedRef, error);
+  const [shown, read] = useShownValue<number | "", HTMLInputElement>(controlRef, value, defaultValue, (input) =>
+    input.value === "" ? "" : Number(input.value),
+  );
 
-  const handleInput: PillStepperProps["onInput"] = (event) => {
-    read();
-    validity.handlers.onInput(event);
-    onInput?.(event);
-  };
   const step = (direction: 1 | -1) => () => {
-    const input = inputRef.current;
+    const input = controlRef.current;
     if (!input) return;
     if (direction > 0) input.stepUp();
     else input.stepDown();
@@ -63,7 +51,7 @@ export const PillStepper = forwardRef<HTMLInputElement, PillStepperProps>(functi
   );
 
   return (
-    <FieldShell {...{ label, hint, className }} error={validity.error} layout="inline" data-kind="stepper">
+    <FieldShell {...{ label, hint, className }} error={shownError} layout="inline" data-kind="stepper">
       {(control) => (
         <div data-mp="field-control" data-type="stepper">
           {renderButton(-1, min !== undefined && shown !== "" && shown <= min)}
@@ -76,16 +64,8 @@ export const PillStepper = forwardRef<HTMLInputElement, PillStepperProps>(functi
               type="number"
               min={min}
               max={max}
-              {...(value === undefined ? { defaultValue } : { value })}
-              onInput={handleInput}
-              onBlur={(event) => {
-                validity.handlers.onBlur(event);
-                onBlur?.(event);
-              }}
-              onInvalid={(event) => {
-                validity.handlers.onInvalid(event);
-                onInvalid?.(event);
-              }}
+              {...valueProps<number | "">(value, defaultValue)}
+              {...listen({ onInput: both(read, onInput), onBlur, onInvalid })}
             />
             {unit && <span>{unit}</span>}
           </span>

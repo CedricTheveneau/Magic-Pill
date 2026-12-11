@@ -3,6 +3,7 @@
 // Android unless the page asks to be resized). While a field of the pill has
 // the focus, the pill stays above it (--_mp-keyboard, in forms.css).
 import { useEffect, type RefObject } from "react";
+import { createListeners } from "../utils/page";
 
 /** Smaller than any keyboard: a toolbar that came back, a zoomed page… */
 const MIN_HEIGHT = 120;
@@ -24,15 +25,13 @@ export function useKeyboard(pillRef: RefObject<HTMLElement | null>) {
         pill.style.removeProperty("--_mp-keyboard");
       }
     };
-    viewport.addEventListener("resize", update);
-    viewport.addEventListener("scroll", update);
-    pill.addEventListener("focusin", update);
-    pill.addEventListener("focusout", update);
+    const { on, stop } = createListeners();
+    on(viewport, "resize", update);
+    on(viewport, "scroll", update);
+    on(pill, "focusin", update);
+    on(pill, "focusout", update);
     return () => {
-      viewport.removeEventListener("resize", update);
-      viewport.removeEventListener("scroll", update);
-      pill.removeEventListener("focusin", update);
-      pill.removeEventListener("focusout", update);
+      stop();
       pill.style.removeProperty("--_mp-keyboard");
     };
   }, [pillRef]);

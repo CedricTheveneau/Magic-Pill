@@ -1,9 +1,8 @@
 "use client"
-import { forwardRef, useMemo, useRef, useState, type ComponentPropsWithoutRef, type CSSProperties } from "react";
+import { forwardRef, type ComponentPropsWithoutRef, type CSSProperties } from "react";
 
 import { FieldShell, type FieldProps } from "./PillField";
-import { both, useFormReset, useValidity } from "./validity";
-import { mergeRefs } from "../utils/react";
+import { useControl, useShownValue, valueProps } from "./control";
 
 export interface PillCodeProps
   extends Omit<FieldProps, "optional">,
@@ -21,26 +20,22 @@ export const PillCode = forwardRef<HTMLInputElement, PillCodeProps>(function Pil
   { label, hideLabel, hint, error, length = 6, value, defaultValue = "", onComplete, className, onInput, onBlur, onInvalid, ...rest },
   forwardedRef,
 ) {
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  const ref = useMemo(() => mergeRefs(inputRef, forwardedRef), [forwardedRef]);
-  const validity = useValidity(error, inputRef);
-  const [ownValue, setOwnValue] = useState(defaultValue);
-  useFormReset(inputRef, () => setOwnValue(inputRef.current?.value ?? ""));
-  const digits = value ?? ownValue;
+  const { controlRef, ref, error: shownError, listen } = useControl(forwardedRef, error);
+  const [digits, read] = useShownValue(controlRef, value, defaultValue, (input) => input.value);
+  const handlers = listen({ onInput, onBlur, onInvalid });
 
-  const handleInput: PillCodeProps["onInput"] = (event) => {
+  const handleInput: typeof handlers.onInput = (event) => {
     const input = event.currentTarget;
     const clean = input.value.replace(/\D/g, "").slice(0, length);
     // Set as React knows it, so a controlled value doesn't come back
     if (clean !== input.value) input.value = clean;
-    setOwnValue(clean);
-    validity.handlers.onInput(event);
-    onInput?.(event);
+    read();
+    handlers.onInput(event);
     if (clean.length === length && clean !== digits) onComplete?.(clean);
   };
 
   return (
-    <FieldShell {...{ label, hideLabel, hint, className }} error={validity.error} data-kind="code">
+    <FieldShell {...{ label, hideLabel, hint, className }} error={shownError} data-kind="code">
       {(control) => (
         <div data-mp="field-control" data-type="code" style={{ "--_mp-count": length } as CSSProperties}>
           <input
@@ -51,10 +46,9 @@ export const PillCode = forwardRef<HTMLInputElement, PillCodeProps>(function Pil
             ref={ref}
             type="text"
             pattern={`[0-9]{${length}}`}
-            {...(value === undefined ? { defaultValue } : { value })}
+            {...valueProps(value, defaultValue)}
+            {...handlers}
             onInput={handleInput}
-            onBlur={both(validity.handlers.onBlur, onBlur)}
-            onInvalid={both(validity.handlers.onInvalid, onInvalid)}
           />
           {Array.from({ length }, (_, index) => (
             <span

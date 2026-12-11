@@ -1,9 +1,8 @@
 "use client"
-import { forwardRef, useMemo, useRef, type ComponentPropsWithoutRef } from "react";
+import { forwardRef, type ComponentPropsWithoutRef } from "react";
 
 import { FieldShell, type FieldProps } from "./PillField";
-import { both, useValidity } from "./validity";
-import { mergeRefs } from "../utils/react";
+import { useControl } from "./control";
 
 export interface PillSwitchProps
   extends Omit<FieldProps, "hideLabel" | "optional">,
@@ -14,12 +13,10 @@ export const PillSwitch = forwardRef<HTMLInputElement, PillSwitchProps>(function
   { label, hint, error, className, onInput, onInvalid, ...rest },
   forwardedRef,
 ) {
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  const ref = useMemo(() => mergeRefs(inputRef, forwardedRef), [forwardedRef]);
-  const validity = useValidity(error, inputRef);
+  const { ref, error: shownError, listen } = useControl(forwardedRef, error);
 
   return (
-    <FieldShell {...{ label, hint, className }} error={validity.error} layout="inline" data-kind="switch">
+    <FieldShell {...{ label, hint, className }} error={shownError} layout="inline" data-kind="switch">
       {(control) => (
         <span data-mp="field-control" data-type="switch">
           <input
@@ -28,8 +25,7 @@ export const PillSwitch = forwardRef<HTMLInputElement, PillSwitchProps>(function
             ref={ref}
             type="checkbox"
             role="switch"
-            onInput={both(validity.handlers.onInput, onInput)}
-            onInvalid={both(validity.handlers.onInvalid, onInvalid)}
+            {...listen({ onInput, onInvalid })}
           />
           <span aria-hidden="true" />
         </span>

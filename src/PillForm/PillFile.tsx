@@ -1,10 +1,9 @@
 "use client"
-import { forwardRef, useMemo, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import { forwardRef, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
 
 import { FieldShell, type FieldProps } from "./PillField";
+import { both, useControl, useShownValue } from "./control";
 import { TickGlyph, UploadGlyph } from "./glyphs";
-import { both, useFormReset, useValidity } from "./validity";
-import { mergeRefs } from "../utils/react";
 
 export interface PillFileProps
   extends FieldProps,
@@ -18,16 +17,14 @@ export const PillFile = forwardRef<HTMLInputElement, PillFileProps>(function Pil
   { label, hideLabel, hint, error, optional, prompt = "Choose a file or drop it here", className, onInput, onChange, onInvalid, ...rest },
   forwardedRef,
 ) {
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  const ref = useMemo(() => mergeRefs(inputRef, forwardedRef), [forwardedRef]);
-  const validity = useValidity(error, inputRef);
-  const [names, setNames] = useState<string[]>([]);
+  const { controlRef, ref, error: shownError, listen } = useControl(forwardedRef, error);
+  const [names, read] = useShownValue<string[], HTMLInputElement>(controlRef, undefined, [], (input) =>
+    [...(input.files ?? [])].map((file) => file.name),
+  );
   const [isOver, setIsOver] = useState(false);
-  const read = () => setNames([...(inputRef.current?.files ?? [])].map((file) => file.name));
-  useFormReset(inputRef, read);
 
   return (
-    <FieldShell {...{ label, hideLabel, hint, optional, className }} error={validity.error} data-kind="file">
+    <FieldShell {...{ label, hideLabel, hint, optional, className }} error={shownError} data-kind="file">
       {(control) => (
         <div
           data-mp="field-control"
@@ -43,9 +40,8 @@ export const PillFile = forwardRef<HTMLInputElement, PillFileProps>(function Pil
             {...control}
             ref={ref}
             type="file"
-            onInput={both(validity.handlers.onInput, onInput)}
+            {...listen({ onInput, onInvalid })}
             onChange={both(read, onChange)}
-            onInvalid={both(validity.handlers.onInvalid, onInvalid)}
           />
           <span data-mp="file-body" aria-hidden="true">
             <span data-mp="field-icon">{names.length > 0 ? <TickGlyph /> : <UploadGlyph />}</span>

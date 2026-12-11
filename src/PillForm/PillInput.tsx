@@ -1,11 +1,10 @@
 "use client"
-import { forwardRef, useId, useMemo, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import { forwardRef, useId, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
 
 import { FieldShell, type FieldProps } from "./PillField";
 import type { FieldLayout } from "./FormContext";
-import { both, useValidity } from "./validity";
-import { CalendarGlyph, ClockGlyph, EyeGlyph, SearchGlyph } from "./glyphs";
-import { mergeRefs } from "../utils/react";
+import { useControl } from "./control";
+import { CalendarGlyph, ClockGlyph, EyeGlyph, FieldIcon, SearchGlyph } from "./glyphs";
 
 export type PillInputType =
   | "text"
@@ -67,38 +66,30 @@ export const PillInput = forwardRef<HTMLInputElement, PillInputProps>(function P
   },
   forwardedRef,
 ) {
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  const ref = useMemo(() => mergeRefs(inputRef, forwardedRef), [forwardedRef]);
-  const validity = useValidity(error, inputRef);
+  const { ref, error: shownError, listen } = useControl(forwardedRef, error);
   const [isRevealed, setIsRevealed] = useState(false);
   const listId = useId();
   const PickerGlyph = PICKERS[type];
   const leading = icon ?? (type === "search" ? <SearchGlyph /> : undefined);
 
   return (
-    <FieldShell {...{ label, hideLabel, hint, optional, layout, className }} error={validity.error} isText data-kind="text">
+    <FieldShell {...{ label, hideLabel, hint, optional, layout, className }} error={shownError} isText data-kind="text">
       {(control) => (
         <div data-mp="field-box" data-type={type}>
-          {leading && (
-            <span data-mp="field-icon" aria-hidden="true">
-              {leading}
-            </span>
-          )}
+          {leading && <FieldIcon>{leading}</FieldIcon>}
           <input
             {...rest}
             {...control}
             ref={ref}
             type={type === "password" && isRevealed ? "text" : type}
             list={suggestions ? listId : rest.list}
-            onInput={both(validity.handlers.onInput, onInput)}
-            onBlur={both(validity.handlers.onBlur, onBlur)}
-            onInvalid={both(validity.handlers.onInvalid, onInvalid)}
+            {...listen({ onInput, onBlur, onInvalid })}
           />
           {suffix && <span data-mp="field-suffix">{suffix}</span>}
           {PickerGlyph && (
-            <span data-mp="field-icon" aria-hidden="true">
+            <FieldIcon>
               <PickerGlyph />
-            </span>
+            </FieldIcon>
           )}
           {type === "password" && (
             <button
