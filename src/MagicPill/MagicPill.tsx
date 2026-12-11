@@ -286,6 +286,7 @@ const MagicPill = forwardRef<HTMLElement, MagicPillProps>(function MagicPill(
 
   // What the satellites see of the host (magic-pill/satellites)
   // (its satellites take the tokens set in its style)
+  const satelliteTokens = hostTokens(rest.style);
   const satelliteHost: SatelliteHost | undefined = satellites
     ? {
         name,
@@ -305,7 +306,7 @@ const MagicPill = forwardRef<HTMLElement, MagicPillProps>(function MagicPill(
         linkComponent,
         variant,
         theme: rest.theme,
-        tokens: hostTokens(rest.style),
+        tokens: satelliteTokens,
         ...options,
       }
     : undefined;
@@ -401,31 +402,36 @@ const MagicPill = forwardRef<HTMLElement, MagicPillProps>(function MagicPill(
       >
         {renderScene(displayed.scene)}
       </Pill>
-      {/* On the page (hidden and inert) for as long as a flag can come out:
-          like the host's own pill, it pops out of its closed state */}
-      {((isVertical && onSide && hasBase) || flagDisplayed.presence !== "hidden") && (
-        <Pill
-          ref={flagRef}
-          placement={placement}
-          orientation="horizontal"
-          ladder={false}
-          moveThroughCircle={false}
-          theme={rest.theme}
-          variant={flagDisplayed.scene.kind === "notification" ? (flagDisplayed.scene.item.input.variant ?? variant) : variant}
-          presence={flagDisplayed.presence}
-          onPresenceChange={(next) => {
-            // Where it is before it opens its panel (or closes it), to travel from there
-            if (isOpen(next)) flag.leaveFromHere();
-            presenceHandler(flag.displayedRef, flag.setDisplayed)(next);
-          }}
-          data-layout="flag"
-          style={flag.style as CSSProperties}
-          {...flagPause.handlers}
-        >
-          {renderScene(flagDisplayed.scene)}
-        </Pill>
-      )}
-      {satellites && satelliteHost && <satellites.Layer host={satelliteHost} />}
+      {/* Beside the pill, not in it: what comes out of it gets the tokens its class and style set on it
+          (--mp-*), as its content does. No box of its own, so the rest of the class (its place, its
+          size, its margins) has nothing to apply to */}
+      <div className={rest.className} style={{ ...satelliteTokens, display: "contents" }}>
+        {/* On the page (hidden and inert) for as long as a flag can come out:
+            like the host's own pill, it pops out of its closed state */}
+        {((isVertical && onSide && hasBase) || flagDisplayed.presence !== "hidden") && (
+          <Pill
+            ref={flagRef}
+            placement={placement}
+            orientation="horizontal"
+            ladder={false}
+            moveThroughCircle={false}
+            theme={rest.theme}
+            variant={flagDisplayed.scene.kind === "notification" ? (flagDisplayed.scene.item.input.variant ?? variant) : variant}
+            presence={flagDisplayed.presence}
+            onPresenceChange={(next) => {
+              // Where it is before it opens its panel (or closes it), to travel from there
+              if (isOpen(next)) flag.leaveFromHere();
+              presenceHandler(flag.displayedRef, flag.setDisplayed)(next);
+            }}
+            data-layout="flag"
+            style={flag.style as CSSProperties}
+            {...flagPause.handlers}
+          >
+            {renderScene(flagDisplayed.scene)}
+          </Pill>
+        )}
+        {satellites && satelliteHost && <satellites.Layer host={satelliteHost} />}
+      </div>
       <div role="status" aria-live="polite" aria-atomic="true" data-mp="announcer" style={VISUALLY_HIDDEN}>
         {announcement && <span key={announcement.key.id + announcement.text}>{announcement.text}</span>}
       </div>

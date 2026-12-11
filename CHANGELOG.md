@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- The tokens (`--mp-*`) set on `<MagicPill>` by a class (a palette, a smaller size) reach its electrons, its page's actions, their orbitals and a sidebar's flag, as those in its `style` already did: they're drawn beside the pill, not in it, and only took its `style`. They're now in an element with no box of its own, with the host's class and tokens: the rest of the class (its place, its size, its margins) has nothing to apply to there. A class's rules for what's inside the pill (`.my-pill button`) now apply to them too
+
 ## [9.4.1] - 2026-12-11
 The same pill and the same motion, on refactored code. Also a lighter install, and two fixes to the satellites. Nothing to change in your code.
 
