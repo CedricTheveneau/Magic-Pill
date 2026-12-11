@@ -4,6 +4,7 @@
 
 ### Fixed
 - An electron going back into the pill passes behind the other electrons on its way, instead of over them (several electrons out, the one further away ended): every satellite is drawn at the same level, so the later one in the page went over. The page's actions, coming out or going in, do the same
+- The tokens (`--mp-*`) set on `<MagicPill>` by a class (a palette, a smaller size) reach its electrons, its page's actions, their orbitals and a sidebar's flag, as those in its `style` already did: they're drawn beside the pill, not in it, and only took its `style`. They're now in an element with no box of its own, with the host's class and tokens: the rest of the class (its place, its size, its margins) has nothing to apply to there. A class's rules for what's deeper inside the pill (`.my-pill button`) now reach what's inside them too; its rules for the pill's children (`.my-pill > *`) don't
 - A pill that settled after a change (its content changing size once it was measured: a navbar folding its labels, a message rewrapping, in Safari a frame later) morphs again on its next change, instead of jumping there at once. On an iPhone held upright, a modal closed jumped to its circle, then scaled out: the settling, once over, still counted as under way, and the next change started from the size the pill already had for it
 
 ## [9.4.1] - 2026-12-11
