@@ -45,8 +45,9 @@ src/
 ├── PillNotification/         layer 2, a template
 ├── PillNavbar/               layer 2, a template (+ matchPath.ts, and room.ts, narrow screens)
 ├── PillForm/                 the forms: PillForm, one file per field, PillFormPanel (a template) (+ PillField, the
-│                             shell they share, validity.ts, the browser's validation, send.ts, what a form does once it's valid,
-│                             keyboard.ts, phones, and for PillDate: Calendar, dates.ts and popover.ts)
+│                             shell they share, control.ts, what they share around their native control, validity.ts, the browser's
+│                             validation, send.ts, what a form does once it's valid, keyboard.ts, phones, and for PillDate: popover.ts,
+│                             dates.ts, and Calendar with CalendarGrid, TimeColumns and calendarViews.ts)
 ├── MagicPill/                layer 3, the host (+ choreography.ts, its pure animation planning, useChoreography.ts, its timed steps,
 │                             usePause.ts, what holds the countdown, usePanelGate.ts, a panel waiting for the satellites, and
 │                             useFlag.ts and flag.ts, a sidebar's flag)
@@ -61,10 +62,10 @@ src/
 │                             (the exports are deprecated, and the library keeps the ones it draws as defaults)
 ├── utils/                    shared helpers (url.ts, react.ts, inputModality.ts, timing.ts: the stylesheet's timings, and motion.ts: what every
 │                             animation played by script shares, page.ts: what's read of the page, copy.ts: measuring on a hidden copy)
-├── styles.css                the stylesheet, shipped as-is
-├── themes.css                the glass themes, optional, shipped as-is
-├── forms.css                 the fields' look, optional, shipped as-is
-├── calendar.css              PillDate's look, optional, shipped as-is
+├── styles.css                the stylesheet
+├── themes.css                the glass themes, optional
+├── forms.css                 the fields' look, optional
+├── calendar.css              PillDate's look, optional
 └── *.test.ts(x)              tests next to the code they test
 ```
 

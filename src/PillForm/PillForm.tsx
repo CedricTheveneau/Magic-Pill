@@ -1,7 +1,7 @@
 "use client"
 import { forwardRef, useMemo, useRef, type ComponentPropsWithoutRef } from "react";
 
-import { AlertGlyph } from "./glyphs";
+import { ErrorSign } from "./glyphs";
 import { useSend, type SendHandler } from "./send";
 import { FormContext, type FieldLayout, type FormErrors } from "./FormContext";
 import { useKeyboard } from "./keyboard";
@@ -95,9 +95,7 @@ export function FormError({ children }: { children: string }) {
     <div data-mp="form-error" role="alert">
       {children && (
         <>
-          <i aria-hidden="true">
-            <AlertGlyph />
-          </i>
+          <ErrorSign />
           {children}
         </>
       )}

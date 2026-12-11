@@ -13,9 +13,9 @@ import {
 import { Calendar, CALENDAR_LABELS, type CalendarLabels } from "./Calendar";
 import { dayOf, formatValue, timeOf, toValue, type DateType } from "./dates";
 import type { FieldLayout } from "./FormContext";
-import { CalendarGlyph, ClockGlyph } from "./glyphs";
+import { CalendarGlyph, ClockGlyph, FieldIcon } from "./glyphs";
 import { FieldShell, type FieldProps } from "./PillField";
-import { usePopover } from "./popover";
+import { keepTabInside, usePopover } from "./popover";
 import { useFormReset, useValidity } from "./validity";
 import { inertProps } from "../utils/react";
 
@@ -153,18 +153,11 @@ export const PillDate = forwardRef<HTMLButtonElement, PillDateProps>(function Pi
       event.stopPropagation();
       close(true);
     } else if (event.key === "Tab") {
-      const stops = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), [tabindex="0"]')].filter(
-        (stop) => stop.tabIndex === 0,
-      );
-      const edge = event.shiftKey ? stops[0] : stops[stops.length - 1];
-      if (document.activeElement === edge) {
-        event.preventDefault();
-        (event.shiftKey ? stops[stops.length - 1] : stops[0])?.focus();
-      }
+      keepTabInside(event);
     }
   };
 
-  const calendar = (isInline: boolean) => (
+  const calendar = (
     <Calendar
       type={type}
       day={day}
@@ -177,9 +170,9 @@ export const PillDate = forwardRef<HTMLButtonElement, PillDateProps>(function Pi
       disabledDate={disabledDate}
       labels={{ ...CALENDAR_LABELS, ...labels }}
       canClear={!required}
-      autoFocus={!isInline}
+      autoFocus={!inline}
       onChoose={handleChoice}
-      onDone={isInline ? undefined : () => close(true)}
+      onDone={inline ? undefined : () => close(true)}
     />
   );
   const TypeGlyph = type === "time" ? ClockGlyph : CalendarGlyph;
@@ -212,18 +205,14 @@ export const PillDate = forwardRef<HTMLButtonElement, PillDateProps>(function Pi
           return (
             <div ref={boxRef} data-mp="calendar" data-inline="" role="group" aria-labelledby={`${control.id}label`} {...inertProps(disabled)}>
               {native}
-              {isClient && calendar(true)}
+              {isClient && calendar}
             </div>
           );
         }
         return (
           <div ref={boxRef} data-mp="field-box" data-type="pill-date">
             {native}
-            {icon && (
-              <span data-mp="field-icon" aria-hidden="true">
-                {icon}
-              </span>
-            )}
+            {icon && <FieldIcon>{icon}</FieldIcon>}
             <button
               {...control}
               ref={triggerRef}
@@ -246,9 +235,9 @@ export const PillDate = forwardRef<HTMLButtonElement, PillDateProps>(function Pi
                 {value ? (isClient ? formatValue(value, type, locale, format) : value) : placeholder}
               </span>
             </button>
-            <span data-mp="field-icon" aria-hidden="true">
+            <FieldIcon>
               <TypeGlyph />
-            </span>
+            </FieldIcon>
             <div
               ref={popoverRef}
               popover="manual"
@@ -258,7 +247,7 @@ export const PillDate = forwardRef<HTMLButtonElement, PillDateProps>(function Pi
               data-open={isOpen ? "" : undefined}
               onKeyDown={handleKeys}
             >
-              {isOpen && calendar(false)}
+              {isOpen && calendar}
             </div>
           </div>
         );

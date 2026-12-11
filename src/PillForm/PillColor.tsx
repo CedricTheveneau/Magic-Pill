@@ -1,9 +1,8 @@
 "use client"
-import { forwardRef, useMemo, useRef, useState, type ComponentPropsWithoutRef, type CSSProperties } from "react";
+import { forwardRef, type ComponentPropsWithoutRef, type CSSProperties } from "react";
 
 import { FieldShell, type FieldProps } from "./PillField";
-import { useFormReset } from "./validity";
-import { mergeRefs } from "../utils/react";
+import { both, useControlRef, useShownValue, valueProps } from "./control";
 
 export interface PillColorProps
   extends Omit<FieldProps, "hideLabel" | "optional">,
@@ -19,17 +18,8 @@ export const PillColor = forwardRef<HTMLInputElement, PillColorProps>(function P
   { label, hint, error, className, value, defaultValue = "#d5d2e8", onInput, ...rest },
   forwardedRef,
 ) {
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  const ref = useMemo(() => mergeRefs(inputRef, forwardedRef), [forwardedRef]);
-  const [ownValue, setOwnValue] = useState(defaultValue);
-  const read = () => setOwnValue(inputRef.current?.value ?? defaultValue);
-  useFormReset(inputRef, read);
-  const color = value ?? ownValue;
-
-  const handleInput: PillColorProps["onInput"] = (event) => {
-    read();
-    onInput?.(event);
-  };
+  const { controlRef, ref } = useControlRef(forwardedRef);
+  const [color, read] = useShownValue(controlRef, value, defaultValue, (input) => input.value);
 
   return (
     <FieldShell {...{ label, hint, error, className }} layout="inline" data-kind="color">
@@ -40,8 +30,8 @@ export const PillColor = forwardRef<HTMLInputElement, PillColorProps>(function P
             {...control}
             ref={ref}
             type="color"
-            {...(value === undefined ? { defaultValue } : { value })}
-            onInput={handleInput}
+            {...valueProps(value, defaultValue)}
+            onInput={both(read, onInput)}
           />
           <span data-mp="color-value" aria-hidden="true">
             {color}

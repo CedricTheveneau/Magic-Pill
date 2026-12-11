@@ -91,7 +91,6 @@
       font-style: normal;
       font-weight: 400;
       line-height: 1.3;
-
     }
 
     /* In the form, in the pill's own colours, whatever its look */
@@ -315,12 +314,18 @@
       }
 
       &[data-chosen] {
-        background: var(--_mp-chosen);
-        box-shadow: inset 0 0 0 1.5px var(--_mp-chosen-rim);
-        color: var(--_mp-on-chosen);
-        font-weight: 700;
         opacity: 1;
       }
+    }
+
+    /* What's chosen, and the action that says so */
+    & [data-mp="calendar-cell"][data-chosen],
+    & [data-mp="calendar-option"][aria-selected="true"],
+    & [data-mp="calendar-foot"] [data-main] {
+      background: var(--_mp-chosen);
+      box-shadow: inset 0 0 0 1.5px var(--_mp-chosen-rim);
+      color: var(--_mp-on-chosen);
+      font-weight: 700;
     }
 
     /* Months and years: as wide as the days were, so nothing jumps */
@@ -421,13 +426,6 @@
         background-color 150ms ease-out,
         color 150ms ease-out;
 
-      &[aria-selected="true"] {
-        background: var(--_mp-chosen);
-        box-shadow: inset 0 0 0 1.5px var(--_mp-chosen-rim);
-        color: var(--_mp-on-chosen);
-        font-weight: 700;
-      }
-
       &[aria-disabled="true"] {
         cursor: not-allowed;
         opacity: 0.3;
@@ -447,13 +445,6 @@
       & [data-mp="calendar-button"] {
         padding-inline: 0.9rem;
         font-size: 0.875rem;
-      }
-
-      & [data-main] {
-        background: var(--_mp-chosen);
-        box-shadow: inset 0 0 0 1.5px var(--_mp-chosen-rim);
-        color: var(--_mp-on-chosen);
-        font-weight: 700;
       }
     }
 

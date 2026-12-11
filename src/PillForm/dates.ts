@@ -6,7 +6,10 @@ export type DateType = "date" | "month" | "week" | "time" | "datetime-local";
 
 const DAY = 86_400_000;
 
-const pad = (value: number, length = 2) => String(value).padStart(length, "0");
+/** 0, 1, 2… as many as asked. */
+export const range = (length: number): number[] => Array.from({ length }, (_, index) => index);
+
+export const pad = (value: number, length = 2) => String(value).padStart(length, "0");
 
 /** A day as a date, at midnight UTC; undefined if it isn't one. */
 export function parseDay(day: string): Date | undefined {
@@ -68,7 +71,7 @@ export function monthGrid(month: string, firstDay: number): string[][] {
   const date = parseDay(first);
   if (!date) return [];
   const start = addDays(first, -((date.getUTCDay() - firstDay + 7) % 7));
-  return Array.from({ length: 6 }, (_, week) => Array.from({ length: 7 }, (_, day) => addDays(start, week * 7 + day)));
+  return range(6).map((week) => range(7).map((day) => addDays(start, week * 7 + day)));
 }
 
 /** The day a value is about: what its calendar opens on. */
@@ -109,7 +112,7 @@ export function isDayOutside(day: string, type: DateType, min = "", max = ""): b
   const value = type === "month" || type === "week" ? toValue(type, day) : day;
   // Of a date and time, the day alone
   const [from, to] = type === "datetime-local" ? [min.slice(0, 10), max.slice(0, 10)] : [min, max];
-  return (from !== "" && value < from) || (to !== "" && value > to);
+  return isOutside(value, from, to);
 }
 
 export const isOutside = (value: string, min = "", max = ""): boolean =>
@@ -119,8 +122,19 @@ export const isOutside = (value: string, min = "", max = ""): boolean =>
 export function today(now = new Date()): { day: string; time: string } {
   return {
     day: `${pad(now.getFullYear(), 4)}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
-    time: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
+    time: formatTime(now.getHours(), now.getMinutes()),
   };
+}
+
+export const formatTime = (hours: number, minutes: number): string => `${pad(hours)}:${pad(minutes)}`;
+
+/** Minutes between two choices: every five, unless the step (in seconds) asks for another. */
+export const minuteStep = (step: number | undefined): number => (step && step >= 60 ? Math.max(1, Math.round(step / 60)) : 5);
+
+/** A time one can choose, at or before this one. */
+export function roundTime(time: string, step: number | undefined): string {
+  const [hours, minutes] = time.split(":").map(Number);
+  return formatTime(hours, minutes - (minutes % minuteStep(step)));
 }
 
 /** The first day of the week there, 0 for Sunday; Monday where the browser doesn't know. */
@@ -155,10 +169,8 @@ const FORMATS: Record<Exclude<DateType, "week">, Intl.DateTimeFormatOptions> = {
  * a broken label once it stands alone in a field or a calendar.
  */
 function asLabel(text: string, locale: string | undefined): string {
-  const first = text.codePointAt(0);
-  if (first === undefined) return text;
-  const letter = String.fromCodePoint(first);
-  return letter.toLocaleUpperCase(locale) + text.slice(letter.length);
+  const [first = ""] = text;
+  return first.toLocaleUpperCase(locale) + text.slice(first.length);
 }
 
 /** A value, as it's written there, starting with a capital. */

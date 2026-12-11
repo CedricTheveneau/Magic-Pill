@@ -2,7 +2,7 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type CSSProperties, type ReactNode } from "react";
 
 import { FieldShell, type FieldProps } from "./PillField";
-import { TickGlyph } from "./glyphs";
+import { FieldIcon, TickGlyph } from "./glyphs";
 import { useFormReset, useValidity } from "./validity";
 
 export interface PillChoice {
@@ -133,11 +133,7 @@ export function PillChoices(props: PillChoicesProps) {
                 </span>
               )}
               <span data-mp="choice-body">
-                {option.icon && (
-                  <span data-mp="field-icon" aria-hidden="true">
-                    {option.icon}
-                  </span>
-                )}
+                {option.icon && <FieldIcon>{option.icon}</FieldIcon>}
                 <span>
                   {option.label}
                   {option.hint && look === "list" && <small>{option.hint}</small>}

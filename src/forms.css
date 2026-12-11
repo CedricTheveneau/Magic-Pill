@@ -42,6 +42,7 @@
     /* Less contrast to spend: on the status colours, and on glass, whose veil
        leaves 4.5:1 to the plain text */
     &:is([data-variant="success"], [data-variant="danger"], [data-theme="glass"], [data-theme="liquid"]) {
+      --_mp-error: var(--mp-error, var(--_mp-on-surface));
       --_mp-outline: var(--mp-track, color-mix(in srgb, var(--_mp-on-surface) 85%, transparent));
       --_mp-faint: color-mix(in srgb, var(--_mp-on-surface) 8%, transparent);
       --_mp-quiet: 0.92;
@@ -59,10 +60,6 @@
 
     &[data-scheme="light"] {
       --_mp-own-scheme: light;
-    }
-
-    &:is([data-variant="success"], [data-variant="danger"], [data-theme="glass"], [data-theme="liquid"]) {
-      --_mp-error: var(--mp-error, var(--_mp-on-surface));
     }
 
     &:is([data-variant="success"], [data-variant="danger"]) {
@@ -179,7 +176,8 @@
 
     /* ─── Form ─────────────────────────────────────────────────────────────── */
 
-    & :is([data-mp="form"], [data-mp="form-body"]) {
+    /* Forms and fieldsets bring semantics, not their browser's look */
+    & :is([data-mp="form"], [data-mp="form-body"], [data-mp="field"], [data-mp="fields"]) {
       min-inline-size: 0;
       margin: 0;
       padding: 0;
@@ -273,15 +271,17 @@
           opacity: 0;
         }
       }
+    }
 
-      /* No room for it: the outline tells, and it's still read out */
-      & :is([data-mp="field-error"], [data-mp="form-error"]) {
-        position: absolute;
-        inline-size: 1px;
-        block-size: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-      }
+    /* Read out, not shown: a hidden label, and in the pill itself, where
+       there's no room for it, an error (the outline tells) */
+    & [data-mp="field"] > [data-mp="field-label"][data-hidden],
+    & > [data-mp="form"] :is([data-mp="field-error"], [data-mp="form-error"]) {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
     }
 
     /* ─── Field ────────────────────────────────────────────────────────────── */
@@ -291,10 +291,6 @@
       grid-template-columns: minmax(0, 1fr) auto;
       align-items: center;
       column-gap: var(--_mp-gap);
-      min-inline-size: 0;
-      margin: 0;
-      padding: 0;
-      border: 0;
       font-family: var(--_mp-label-font);
       font-size: 1rem;
       font-style: var(--mp-label-style, normal);
@@ -317,12 +313,7 @@
       font-weight: var(--mp-label-weight, 400);
 
       &[data-hidden] {
-        position: absolute;
-        inline-size: 1px;
-        block-size: 1px;
         padding: 0;
-        overflow: hidden;
-        clip-path: inset(50%);
         white-space: nowrap;
       }
     }
@@ -470,12 +461,6 @@
         -moz-appearance: textfield;
       }
 
-      & ::-webkit-inner-spin-button,
-      & ::-webkit-outer-spin-button {
-        appearance: none;
-        margin: 0;
-      }
-
       & ::-webkit-search-cancel-button {
         appearance: none;
         inline-size: 0.75rem;
@@ -526,6 +511,13 @@
       }
     }
 
+    /* A number's own arrows, in a box or in a stepper */
+    & :is([data-mp="field-box"], [data-mp="field-control"]) ::-webkit-inner-spin-button,
+    & :is([data-mp="field-box"], [data-mp="field-control"]) ::-webkit-outer-spin-button {
+      appearance: none;
+      margin: 0;
+    }
+
     & [data-mp="field-box"][data-type="textarea"] {
       padding: 0.75rem 1.1rem;
       border-radius: min(var(--_mp-field-radius), 1.375rem);
@@ -563,22 +555,25 @@
       font-size: 0.9375rem;
     }
 
-    & [data-mp="field-button"] {
+    & :is([data-mp="field-button"], [data-mp="stepper-button"]) {
       appearance: none;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: none;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    & [data-mp="field-button"] {
       flex: none;
       display: grid;
       place-items: center;
       inline-size: 2.25rem;
       block-size: 2.25rem;
-      margin: 0;
       margin-inline-end: -0.6rem;
-      padding: 0;
-      border: 0;
-      border-radius: 50%;
-      background: transparent;
-      color: inherit;
       font-size: 1.2rem;
-      cursor: pointer;
     }
 
     /* ─── Lists ────────────────────────────────────────────────────────────── */
@@ -737,6 +732,22 @@
       }
     }
 
+    /* ─── Drawn controls ───────────────────────────────────────────────────── */
+
+    /* The native control is transparent, over what's drawn for it: it takes
+       the clicks, the focus and the keys */
+    & [data-mp="field-control"]:is([data-type="switch"], [data-type="checkbox"], [data-type="code"], [data-type="file"], [data-type="color"]) > input,
+    & [data-mp="choice"] > input {
+      position: absolute;
+      z-index: 1;
+      inset: 0;
+      inline-size: 100%;
+      block-size: 100%;
+      margin: 0;
+      cursor: pointer;
+      opacity: 0;
+    }
+
     /* ─── Sliders ──────────────────────────────────────────────────────────── */
 
     & [data-mp="field-control"][data-type="slider"] {
@@ -820,14 +831,9 @@
       /* Easier to reach than it looks */
       & input {
         appearance: none;
-        position: absolute;
-        z-index: 1;
         inset: -0.6rem -0.3rem;
         inline-size: auto;
         block-size: auto;
-        margin: 0;
-        cursor: pointer;
-        opacity: 0;
       }
 
       & > span {
@@ -908,14 +914,9 @@
       display: grid;
 
       & input {
-        position: absolute;
-        z-index: 1;
         inset: -0.5rem;
         inline-size: calc(100% + 1rem);
         block-size: calc(100% + 1rem);
-        margin: 0;
-        cursor: pointer;
-        opacity: 0;
       }
     }
 
@@ -958,10 +959,7 @@
       background: var(--_mp-on-fill);
       box-shadow: inset 0 0 0 2px var(--_mp-on-rim);
 
-      & > svg {
-        scale: 1;
-      }
-
+      & > svg,
       &::after {
         scale: 1;
       }
@@ -993,17 +991,6 @@
       min-block-size: 2.5rem;
       line-height: 1.3;
       cursor: pointer;
-
-      & > input {
-        position: absolute;
-        z-index: 1;
-        inset: 0;
-        inline-size: 100%;
-        block-size: 100%;
-        margin: 0;
-        cursor: pointer;
-        opacity: 0;
-      }
 
       & small {
         display: block;
@@ -1139,12 +1126,6 @@
         font-size: max(1rem, 16px);
         text-align: center;
       }
-
-      & ::-webkit-inner-spin-button,
-      & ::-webkit-outer-spin-button {
-        appearance: none;
-        margin: 0;
-      }
     }
 
     & [data-mp="stepper-value"] {
@@ -1159,15 +1140,6 @@
     }
 
     & [data-mp="stepper-button"] {
-      appearance: none;
-      margin: 0;
-      padding: 0;
-      border: 0;
-      border-radius: 50%;
-      background: none;
-      color: inherit;
-      cursor: pointer;
-
       & > span {
         display: grid;
         place-items: center;
@@ -1199,11 +1171,6 @@
     /* ─── Groups ───────────────────────────────────────────────────────────── */
 
     & [data-mp="fields"] {
-      min-inline-size: 0;
-      margin: 0;
-      padding: 0;
-      border: 0;
-
       & > div {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
@@ -1235,17 +1202,10 @@
       gap: 0.4rem;
 
       & input {
-        position: absolute;
-        z-index: 1;
-        inset: 0;
-        inline-size: 100%;
-        block-size: 100%;
-        margin: 0;
         padding: 0;
         border: 0;
         cursor: text;
         font-size: 16px;
-        opacity: 0;
       }
     }
 
@@ -1280,16 +1240,6 @@
         background-color 150ms ease-out,
         outline-color 150ms ease-out;
 
-      & input {
-        position: absolute;
-        inset: 0;
-        inline-size: 100%;
-        block-size: 100%;
-        margin: 0;
-        cursor: pointer;
-        opacity: 0;
-      }
-
       &[data-over] {
         background: var(--_mp-faint);
         outline-color: var(--_mp-on-surface);
@@ -1312,16 +1262,6 @@
       display: flex;
       align-items: center;
       gap: 0.6rem;
-
-      & input {
-        position: absolute;
-        inset: 0;
-        inline-size: 100%;
-        block-size: 100%;
-        margin: 0;
-        cursor: pointer;
-        opacity: 0;
-      }
     }
 
     & [data-mp="color-value"] {
@@ -1345,6 +1285,7 @@
        pointer (data-pointer-focus, written by the field) draws none. The
        caret shows where typing goes */
     & [data-mp="field"]:not([data-pointer-focus]) {
+      /* Apart: a browser without :has() would drop the others with it */
       & [data-mp="field-box"]:has(> :is(input, textarea, select):focus-visible) {
         outline: 2px solid var(--_mp-on-surface);
         outline-offset: 2px;
@@ -1353,17 +1294,9 @@
       & [data-mp="field-control"]:is([data-type="switch"], [data-type="checkbox"]) > input:focus-visible + span,
       & input:focus-visible ~ [data-mp="slider-thumb"],
       & [data-mp="choice"] > input:focus-visible + span,
-      & [data-mp="stepper-value"]:focus-within {
-        outline: 2px solid var(--_mp-on-surface);
-        outline-offset: 2px;
-      }
-
+      & [data-mp="stepper-value"]:focus-within,
       & input:focus-visible ~ [data-mp="code-slot"][data-next],
-      & input:focus-visible ~ [data-mp="color-swatch"] {
-        outline: 2px solid var(--_mp-on-surface);
-        outline-offset: 2px;
-      }
-
+      & input:focus-visible ~ [data-mp="color-swatch"],
       & [data-mp="field-control"][data-type="file"]:focus-within {
         outline: 2px solid var(--_mp-on-surface);
         outline-offset: 2px;
@@ -1382,7 +1315,8 @@
       outline-offset: -4px;
     }
 
-    & [data-mp="field"][data-invalid] [data-mp="field-box"] {
+    & [data-mp="field"][data-invalid] :is([data-mp="field-box"], [data-mp="code-slot"]),
+    & > [data-mp="form"][data-failed] [data-mp="field-box"] {
       box-shadow:
         inset 0 0 0 2px var(--mp-danger, #c2303e),
         0 0 0 1px var(--_mp-error);
@@ -1392,20 +1326,8 @@
       box-shadow: inset 0 0 0 2px var(--_mp-error);
     }
 
-    & [data-mp="field"][data-invalid] [data-mp="code-slot"] {
-      box-shadow:
-        inset 0 0 0 2px var(--mp-danger, #c2303e),
-        0 0 0 1px var(--_mp-error);
-    }
-
     & [data-mp="field"][data-invalid] [data-mp="field-control"][data-type="file"] {
       outline-color: var(--_mp-error);
-    }
-
-    & > [data-mp="form"][data-failed] [data-mp="field-box"] {
-      box-shadow:
-        inset 0 0 0 2px var(--mp-danger, #c2303e),
-        0 0 0 1px var(--_mp-error);
     }
 
     /* Read only: still there to be read, not to be filled in */
