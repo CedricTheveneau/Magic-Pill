@@ -217,12 +217,16 @@
         --_mp-own-on-action: var(--mp-on-danger-action, var(--mp-on-action));
       }
 
-      /* Presence levels */
-      &[data-presence="hidden"] {
-        scale: 0;
+      /* Presence levels. Hidden and at rest, a circle: both axes clamped,
+         whatever the hidden content would need */
+      &:is([data-presence="rest"], [data-presence="hidden"]) {
         inline-size: var(--_mp-rest-size);
         max-inline-size: var(--_mp-rest-size);
         max-block-size: var(--_mp-rest-size);
+      }
+
+      &[data-presence="hidden"] {
+        scale: 0;
         /* Fade the content out, shrink to a circle, scale out, then stop being visible */
         transition:
           scale var(--_mp-exit) ease-in calc(var(--_mp-fade) + var(--_mp-change)),
@@ -234,13 +238,9 @@
           visibility 0s linear calc(var(--_mp-fade) + var(--_mp-change) + var(--_mp-exit));
       }
 
-      /* A circle: both axes clamped, whatever the hidden content would need.
-         It shrinks once the content has faded out */
+      /* It shrinks to a circle once the content has faded out */
       &[data-presence="rest"] {
         --_mp-radius: calc(var(--_mp-rest-size) / 2);
-        inline-size: var(--_mp-rest-size);
-        max-inline-size: var(--_mp-rest-size);
-        max-block-size: var(--_mp-rest-size);
         transition:
           scale var(--_mp-enter) var(--_mp-ease-enter),
           border-radius var(--_mp-change) ease-in-out var(--_mp-fade),
@@ -374,34 +374,32 @@
         }
       }
 
-      /* The label of the orbital under the finger: a small pill of the same
-         look (its theme, its colours), above the orbitals, there at once */
-      &[data-satellite="orbital-label"] {
-        --_mp-padding: 0.3rem;
-        --_mp-rest-size: calc(1lh + 0.6rem);
+      /* Two small pills of the orbitals' look (its theme, its colours), above them */
+      &:is([data-satellite="orbital-label"], [data-satellite="orbital-more"]) {
         --_mp-change: 0ms;
         --_mp-fade: 0ms;
         z-index: calc(var(--mp-z-index, 50) + 1);
         min-block-size: 0;
+        white-space: nowrap;
+      }
+
+      /* The label of the orbital under the finger, there at once */
+      &[data-satellite="orbital-label"] {
+        --_mp-padding: 0.3rem;
+        --_mp-rest-size: calc(1lh + 0.6rem);
         padding: 0.3rem 0.7rem;
         font: 700 0.8125rem / 1.2 var(--mp-font-accent, inherit);
-        white-space: nowrap;
         pointer-events: none;
         transition: none;
       }
 
       /* A wheel's count of the orbitals past one of its ends (orbitalsMore:
-         "count"): a small pill of the same look; a press turns the wheel */
+         "count"): a press turns the wheel */
       &[data-satellite="orbital-more"] {
         --_mp-padding: 0px;
         --_mp-rest-size: calc(1lh + 0.5rem);
-        --_mp-change: 0ms;
-        --_mp-fade: 0ms;
-        z-index: calc(var(--mp-z-index, 50) + 1);
-        min-block-size: 0;
         padding: 0;
         font: 700 0.75rem / 1.2 var(--mp-font-accent, inherit);
-        white-space: nowrap;
         transition: opacity 150ms ease-out;
 
         & > button {
@@ -415,13 +413,13 @@
         }
       }
 
-      /* An electron whose activity ends can pop away instead, like any pill leaving */
       /* An electron and the page's actions never change size: they go back
          into the pill once their content has faded, not after a size change */
       &[data-satellite] {
         --_mp-exit-wait: var(--_mp-fade);
       }
 
+      /* An electron whose activity ends can pop away instead, like any pill leaving */
       &[data-satellite][data-ending="pop"] {
         --_mp-exit-scale: 0;
 
@@ -575,7 +573,6 @@
         overflow: auto hidden;
         overscroll-behavior: contain;
         scroll-snap-type: x mandatory;
-        scrollbar-width: none;
         mask-image: linear-gradient(
           to var(--_mp-wheel-to, right),
           rgb(0 0 0 / 0.2),
@@ -583,10 +580,6 @@
           #000 calc(100% - var(--_mp-wheel-end)),
           rgb(0 0 0 / 0.2)
         );
-
-        &::-webkit-scrollbar {
-          display: none;
-        }
 
         & > * {
           flex: none;
@@ -718,25 +711,29 @@
         outline-offset: 2px !important;
       }
 
+      /* An electron and an orbital: a bare round button, or link */
+      & :is([data-mp="electron"], [data-mp="orbital"]) {
+        display: grid;
+        place-items: center;
+        border: 0;
+        border-radius: 50%;
+        background: none;
+        color: inherit;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+      }
+
       /* An electron: all of the circle is a link back to where it came from.
          The circle's size, padding included, the same whatever box-sizing an
          app's reset gives everything (its CSS beats these layers) */
       & [data-mp="electron"] {
-        display: grid;
-        place-items: center;
         box-sizing: border-box;
         inline-size: var(--_mp-rest-size);
         block-size: var(--_mp-rest-size);
         margin: calc(var(--_mp-padding) * -1);
         padding: var(--_mp-padding);
-        border: 0;
-        border-radius: 50%;
-        background: none;
-        color: inherit;
         font: inherit;
         text-decoration: none;
-        cursor: pointer;
-        -webkit-tap-highlight-color: transparent;
       }
 
       /* With orbitals: a long press opens them, with no scrolling or callout */
@@ -747,23 +744,10 @@
       }
 
       & [data-mp="orbital"] {
-        display: grid;
-        place-items: center;
         inline-size: var(--_mp-action-size);
         block-size: var(--_mp-action-size);
         padding: 0;
-        border: 0;
-        border-radius: 50%;
-        background: none;
-        color: inherit;
         font-size: 1.25rem;
-        cursor: pointer;
-        -webkit-tap-highlight-color: transparent;
-
-        & > :is(svg, img) {
-          inline-size: 1em;
-          block-size: 1em;
-        }
       }
 
       & [data-mp="orbital"]:focus-visible {
@@ -789,11 +773,6 @@
       & [data-mp="electron-icon"] {
         display: grid;
         font-size: 1.375rem;
-
-        & > :is(svg, img) {
-          inline-size: 1em;
-          block-size: 1em;
-        }
       }
 
       /* A progress ring around its content, in the text colour */
@@ -850,6 +829,11 @@
         inline-size: 1em;
         block-size: 1em;
         object-fit: contain;
+      }
+
+      & :is([data-mp="electron-icon"], [data-mp="orbital"]) > :is(svg, img) {
+        inline-size: 1em;
+        block-size: 1em;
       }
 
       /* Labels: folded away (but still the accessible name) until expanded.
@@ -953,57 +937,27 @@
         }
       }
 
-      /* A sidebar's navbar longer than the screen scrolls inside its pill
-         (the docs of an app with many sections, a short phone held
-         sideways). It reaches the pill's edges, so that what scrolls goes
-         under them, and where the browser can tell, the ends that hide some
-         fade out */
-      &[data-orientation="vertical"] [data-mp="navbar"] {
-        flex: 0 1 auto;
-        min-block-size: 0;
-        margin: calc(var(--_mp-padding) * -1);
-        padding: var(--_mp-padding);
-        overflow: hidden auto;
-        overscroll-behavior: contain;
+      /* What scrolls inside the pill has no scroll bar */
+      & :is([data-mp="navbar"], [data-mp="actions"][data-wheel]) {
         scrollbar-width: none;
 
         &::-webkit-scrollbar {
           display: none;
-        }
-
-        @supports (animation-timeline: scroll()) {
-          mask-image: linear-gradient(
-            to bottom,
-            transparent,
-            #000 var(--_mp-scroll-start),
-            #000 calc(100% - var(--_mp-scroll-end)),
-            transparent
-          );
-          animation: mp-scroll-ends linear both;
-          animation-timeline: scroll(self block);
         }
       }
 
-      /* A navbar stays in its pill: where it's too narrow, the open label is
-         cut short, rather than the last items. With its labels folded and
-         still too long (many items, a narrow phone), it scrolls inside the
-         pill like a sidebar's, the ends that hide some fading out; it reaches
-         the pill's top and bottom, so that a focus ring isn't cut */
-      &[data-orientation="horizontal"] [data-mp="navbar"] {
-        min-inline-size: 0;
-        margin-block: calc(var(--_mp-padding) * -1);
-        padding-block: var(--_mp-padding);
-        overflow: auto hidden;
-        overscroll-behavior-x: contain;
-        scrollbar-width: none;
+      /* A navbar too long for its pill scrolls in it. Where the browser can
+         tell, the ends that hide some fade out */
+      & [data-mp="navbar"] {
+        --_mp-scroll-to: right;
 
-        &::-webkit-scrollbar {
-          display: none;
+        &:dir(rtl) {
+          --_mp-scroll-to: left;
         }
 
         @supports (animation-timeline: scroll()) {
           mask-image: linear-gradient(
-            to right,
+            to var(--_mp-scroll-to),
             transparent,
             #000 var(--_mp-scroll-start),
             #000 calc(100% - var(--_mp-scroll-end)),
@@ -1011,17 +965,37 @@
           );
           animation: mp-scroll-ends linear both;
           animation-timeline: scroll(self inline);
-
-          &:dir(rtl) {
-            mask-image: linear-gradient(
-              to left,
-              transparent,
-              #000 var(--_mp-scroll-start),
-              #000 calc(100% - var(--_mp-scroll-end)),
-              transparent
-            );
-          }
         }
+      }
+
+      /* A sidebar's, longer than the screen (the docs of an app with many
+         sections, a short phone held sideways). It reaches the pill's edges,
+         so that what scrolls goes under them */
+      &[data-orientation="vertical"] [data-mp="navbar"] {
+        --_mp-scroll-to: bottom;
+        flex: 0 1 auto;
+        min-block-size: 0;
+        margin: calc(var(--_mp-padding) * -1);
+        padding: var(--_mp-padding);
+        overflow: hidden auto;
+        overscroll-behavior: contain;
+
+        @supports (animation-timeline: scroll()) {
+          animation-timeline: scroll(self block);
+        }
+      }
+
+      /* A navbar stays in its pill: where it's too narrow, the open label is
+         cut short, rather than the last items. With its labels folded and
+         still too long (many items, a narrow phone), it scrolls like a
+         sidebar's; it reaches the pill's top and bottom, so that a focus ring
+         isn't cut */
+      &[data-orientation="horizontal"] [data-mp="navbar"] {
+        min-inline-size: 0;
+        margin-block: calc(var(--_mp-padding) * -1);
+        padding-block: var(--_mp-padding);
+        overflow: auto hidden;
+        overscroll-behavior-x: contain;
 
         & [data-mp="action"] {
           flex: 0 1 auto;
