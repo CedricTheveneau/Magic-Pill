@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- An electron going back into the pill passes behind the other electrons on its way, instead of over them (several electrons out, the one further away ended): every satellite is drawn at the same level, so the later one in the page went over. The page's actions, coming out or going in, do the same
+
 ## [9.4.1] - 2026-12-11
 The same pill and the same motion, on refactored code. Also a lighter install, and two fixes to the satellites. Nothing to change in your code.
 
