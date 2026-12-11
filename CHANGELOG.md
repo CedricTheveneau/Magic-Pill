@@ -3,9 +3,9 @@
 ## [Unreleased]
 
 ### Changed
-- The library's code, refactored with nothing changing on screen: the satellites, the goo, the morph and the host in small modules, each with one job, and what they repeated written once. With the satellites, an app has 8% less JavaScript to parse (2% with the quick start); the compressed size stays the same, to within 0.2 kB
+- The library's code, refactored with nothing changing on screen: the satellites, the goo, the morph and the host in small modules, each with one job, and what they repeated written once. With the satellites, an app has 8% less JavaScript to parse (2% with the quick start); compressed, it stays within 0.3 kB of 9.4.0's, the fix for satellites coming out small (below) included
 - The forms and the calendar, refactored the same way: the fields share the code around their native control, the calendar is split into its grid, its time and its views, and what the stylesheets repeated is written once
-- A lighter install: the package is 260 kB to download instead of 313 kB. The comments of its JavaScript and its stylesheets stay in the repository (each stylesheet links to its commented source), and so does this changelog. What apps ship doesn't change, and editors still show the documentation on hover
+- A lighter install: the package is 263 kB to download instead of 313 kB. The comments of its JavaScript and its stylesheets stay in the repository (each stylesheet links to its commented source), and so does this changelog. What apps ship doesn't change, and editors still show the documentation on hover
 
 ### Fixed
 - An electron pressed, slid off, then pressed again no longer opens its orbitals early: the first press's timer was still running, and opened them after 0.2 s instead of the long press's 0.45 s
