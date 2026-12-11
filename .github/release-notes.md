@@ -1,12 +1,12 @@
 <!-- release notes for v9.4.1-next.1 -->
 <!-- A first draft: edit it in the version PR before merging. Its text becomes the GitHub release's. HTML comments don't show. -->
 
-**Magic Pill 9.4.1-next.1.** <!-- One line: what this release brings. --> Install it with `npm install magic-pill@next`; `latest` stays on 9.4.0.
+**Magic Pill 9.4.1-next.1.** The same pill and the same motion, on refactored code: smaller modules, each with one job, compared frame by frame with 9.4.0's. Also a lighter install, and two fixes to the satellites. Install it with `npm install magic-pill@next`; `latest` stays on 9.4.0.
 
 ### Changed
-- The library's code, refactored with nothing changing on screen: the satellites, the goo, the morph and the host in small modules, each with one job, and what they repeated written once. With the satellites, an app has 8% less JavaScript to parse (2% with the quick start); the compressed size stays the same, to within 0.2 kB
+- The library's code, refactored with nothing changing on screen: the satellites, the goo, the morph and the host in small modules, each with one job, and what they repeated written once. With the satellites, an app has 8% less JavaScript to parse (2% with the quick start); compressed, it stays within 0.3 kB of 9.4.0's, the fix for satellites coming out small (below) included
 - The forms and the calendar, refactored the same way: the fields share the code around their native control, the calendar is split into its grid, its time and its views, and what the stylesheets repeated is written once
-- A lighter install: the package is 260 kB to download instead of 313 kB. The comments of its JavaScript and its stylesheets stay in the repository (each stylesheet links to its commented source), and so does this changelog. What apps ship doesn't change, and editors still show the documentation on hover
+- A lighter install: the package is 263 kB to download instead of 313 kB. The comments of its JavaScript and its stylesheets stay in the repository (each stylesheet links to its commented source), and so does this changelog. What apps ship doesn't change, and editors still show the documentation on hover
 
 ### Fixed
 - An electron pressed, slid off, then pressed again no longer opens its orbitals early: the first press's timer was still running, and opened them after 0.2 s instead of the long press's 0.45 s
