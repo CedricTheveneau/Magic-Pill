@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ## [9.4.1] - 2026-12-11
+The same pill and the same motion, on refactored code. Also a lighter install, and two fixes to the satellites. Nothing to change in your code.
 
 ### Changed
 - The library's code, refactored with nothing changing on screen: the satellites, the goo, the morph and the host in small modules, each with one job, and what they repeated written once. With the satellites, an app has 8% less JavaScript to parse (2% with the quick start); compressed, it stays within 0.3 kB of 9.4.0's, the fix for satellites coming out small (below) included
