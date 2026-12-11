@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- A pill that settled after a change (its content changing size once it was measured: a navbar folding its labels, a message rewrapping, in Safari a frame later) morphs again on its next change, instead of jumping there at once. On an iPhone held upright, a modal closed jumped to its circle, then scaled out: the settling, once over, still counted as under way, and the next change started from the size the pill already had for it
+
 ## [9.4.1] - 2026-12-11
 The same pill and the same motion, on refactored code. Also a lighter install, and two fixes to the satellites. Nothing to change in your code.
 

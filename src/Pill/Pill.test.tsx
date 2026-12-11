@@ -273,6 +273,50 @@ describe("Pill", () => {
         { width: "240px", height: "72px" },
       ]);
     });
+
+    it("morphs on its next change once it has settled, instead of jumping there (an iPhone's modal closing)", async () => {
+      // Arrange: opened, measured at 342 px, settled at 240 px once its content had changed size
+      let size = { width: 72, height: 72 };
+      vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+        return this.dataset.mp === "pill" ? size.width : 0;
+      });
+      vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+        return this.dataset.mp === "pill" ? size.height : 0;
+      });
+      const resolvers: (() => void)[] = [];
+      const finish = () => resolvers.splice(0).forEach((resolve) => resolve());
+      const animate = vi.fn((..._args: unknown[]) => {
+        const finished = new Promise<void>((resolve) => resolvers.push(resolve));
+        return { id: "mp-morph", finished, cancel: vi.fn(), effect: null };
+      });
+      Object.defineProperty(HTMLElement.prototype, "animate", { value: animate, configurable: true });
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          constructor(private readonly callback: ResizeObserverCallback) {}
+          observe() {
+            this.callback([], this as unknown as ResizeObserver);
+          }
+          disconnect() {}
+        },
+      );
+      const { rerender } = render(<Pill presence="rest">content</Pill>);
+      size = { width: 342, height: 72 };
+      rerender(<Pill presence="compact">content</Pill>);
+      size = { width: 240, height: 72 };
+      await act(async () => finish());
+      // The settling's own end
+      await act(async () => finish());
+
+      // Act: it closes, the stylesheet's circle already there as it's measured
+      animate.mockClear();
+      size = { width: 72, height: 72 };
+      rerender(<Pill presence="hidden">content</Pill>);
+
+      // Assert: from the size it had, not from the circle
+      const morph = animate.mock.calls.find(([frames]) => "width" in ((frames as Keyframe[])[0] ?? {}));
+      expect(morph?.[0]).toEqual([expect.objectContaining({ width: "240px", height: "72px" }), expect.objectContaining({ width: "72px", height: "72px" })]);
+    });
   });
 
   describe("placement changes", () => {
