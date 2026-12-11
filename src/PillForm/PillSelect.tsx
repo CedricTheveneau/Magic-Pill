@@ -1,18 +1,10 @@
 "use client"
-import {
-  forwardRef,
-  useMemo,
-  useRef,
-  type ComponentPropsWithoutRef,
-  type KeyboardEvent,
-  type ReactNode,
-} from "react";
+import { forwardRef, type ComponentPropsWithoutRef, type KeyboardEvent, type ReactNode } from "react";
 
 import { FieldShell, type FieldProps } from "./PillField";
 import type { FieldLayout } from "./FormContext";
+import { useControl } from "./control";
 import { ChevronGlyph } from "./glyphs";
-import { both, useValidity } from "./validity";
-import { mergeRefs } from "../utils/react";
 
 export interface PillOption {
   value: string;
@@ -88,9 +80,7 @@ export const PillSelect = forwardRef<HTMLSelectElement, PillSelectProps>(functio
   },
   forwardedRef,
 ) {
-  const selectRef = useRef<HTMLSelectElement | null>(null);
-  const ref = useMemo(() => mergeRefs(selectRef, forwardedRef), [forwardedRef]);
-  const validity = useValidity(error, selectRef);
+  const { ref, error: shownError, listen } = useControl(forwardedRef, error);
   const startsEmpty = placeholder !== undefined && rest.value === undefined && rest.defaultValue === undefined;
 
   // Escape closes the open list: the panel mustn't close with it
@@ -100,7 +90,7 @@ export const PillSelect = forwardRef<HTMLSelectElement, PillSelectProps>(functio
   };
 
   return (
-    <FieldShell {...{ label, hideLabel, hint, optional, layout, className }} error={validity.error} data-kind="select">
+    <FieldShell {...{ label, hideLabel, hint, optional, layout, className }} error={shownError} data-kind="select">
       {(control) => (
         <div data-mp="field-box" data-type="select">
           {icon && (
@@ -113,9 +103,7 @@ export const PillSelect = forwardRef<HTMLSelectElement, PillSelectProps>(functio
             {...(startsEmpty && { defaultValue: "" })}
             {...control}
             ref={ref}
-            onInput={both(validity.handlers.onInput, onInput)}
-            onBlur={both(validity.handlers.onBlur, onBlur)}
-            onInvalid={both(validity.handlers.onInvalid, onInvalid)}
+            {...listen({ onInput, onBlur, onInvalid })}
             onKeyDown={handleKeyDown}
           >
             {placeholder !== undefined && (
