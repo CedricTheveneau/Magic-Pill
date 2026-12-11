@@ -334,12 +334,33 @@ describe("playOrbit, a droplet", () => {
     }
   });
 
-  it("leaves a pill already under its anchor at its level", () => {
+  it("goes under the pills at its level too: an electron going back into the host passes behind the others", () => {
     const { anchor, moving } = pills();
     anchor.style.zIndex = "50";
     moving.style.zIndex = "49";
+    vi.useFakeTimers();
+    try {
+      playOrbit(anchor, [{ element: moving, delay: 0, droplet: true }], "close", { duration: 300 });
+      expect(moving.style.zIndex).toBe("48");
+      // At once, not after its fade and change as a pill's level otherwise goes down
+      expect(moving.style.getPropertyValue("--_mp-lower")).toBe("0s");
+      vi.advanceTimersByTime(300);
+      expect(moving.style.zIndex).toBe("49");
+      expect(moving.style.getPropertyValue("--_mp-lower")).toBe("");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves a pill with no level of its own (an orbital, in its menu) under its anchor as it is", () => {
+    const { anchor, moving } = pills();
+    anchor.style.zIndex = "50";
+    const menu = document.createElement("div");
+    menu.style.zIndex = "49";
+    document.body.append(menu);
+    menu.append(moving);
     playOrbit(anchor, [{ element: moving, delay: 0, droplet: true }], "close", { duration: 300 });
-    expect(moving.style.zIndex).toBe("49");
+    expect(moving.style.zIndex).toBe("");
   });
 });
 
