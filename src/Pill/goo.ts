@@ -20,6 +20,8 @@ export { dropShadow } from "./gooOverlay";
 export const SPLIT = "mp-split";
 
 const NOTHING = () => {};
+/** How long a pill waits to go under (styles.css) */
+const LOWER = "--_mp-lower";
 
 /** Animates with a curve that may be a `linear()` one: a browser without them gets the library's own pop. */
 function animateOn(curve: string, element: HTMLElement, keyframes: Keyframe[], options: KeyframeAnimationOptions) {
@@ -272,18 +274,32 @@ function readDrawn(element: HTMLElement): Drawn {
 /**
  * Puts the pills under the anchor for `duration` ms: they come out from behind it and go back in
  * behind it, never drawn over it (an electron out of the one next to it is at its level otherwise).
+ * A pill with a level of its own (a satellite) also goes under the others at that level: an electron
+ * going back into the host passes behind the electrons it goes by, not over them.
  */
 function lowerUnder(anchor: HTMLElement, pills: HTMLElement[], duration: number): () => void {
-  const level = stackLevel(anchor);
-  const lowered = pills.filter((pill) => stackLevel(pill) >= level).map((pill) => [pill, pill.style.zIndex] as const);
+  const anchorLevel = stackLevel(anchor);
+  const lowered = pills.flatMap((pill) => {
+    const level = stackLevel(pill);
+    const under = getComputedStyle(pill).zIndex !== "auto" ? Math.min(level, anchorLevel) - 1 : level >= anchorLevel ? anchorLevel - 1 : undefined;
+    return under === undefined ? [] : [{ pill, under, zIndex: pill.style.zIndex, lower: pill.style.getPropertyValue(LOWER) }];
+  });
   if (lowered.length === 0) return NOTHING;
-  for (const [pill] of lowered) pill.style.zIndex = String(level - 1);
+  for (const { pill, under } of lowered) {
+    // At once: a pill's level otherwise changes after its fade and change (a panel stays on top as it closes)
+    pill.style.setProperty(LOWER, "0s");
+    pill.style.zIndex = String(under);
+  }
   let restored = false;
   const restore = () => {
     if (restored) return;
     restored = true;
     clearTimeout(timer);
-    for (const [pill, zIndex] of lowered) pill.style.zIndex = zIndex;
+    for (const { pill, zIndex, lower } of lowered) {
+      pill.style.zIndex = zIndex;
+      if (lower) pill.style.setProperty(LOWER, lower);
+      else pill.style.removeProperty(LOWER);
+    }
   };
   const timer = setTimeout(restore, duration);
   return restore;
