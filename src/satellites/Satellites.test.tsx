@@ -178,7 +178,10 @@ describe("the satellites' electrons", () => {
       start({ label: "Focus timer", href: "/focus" });
       expect(getComputedStyle(electron()!).getPropertyValue("--mp-surface").trim()).toBe("#0d3142");
       // Around it, with no box of its own: the class's place and margins have nothing to apply to
-      const around = electron()!.parentElement!;
+      // Not one of its children either: what the class says of the pill's children isn't for it
+      expect(electron()!.matches(".palette-navy > *")).toBe(false);
+      const around = electron()!.parentElement!.parentElement!;
+      expect(electron()!.parentElement!.style.display).toBe("contents");
       expect(around.className).toBe("palette-navy");
       expect(around.style.display).toBe("contents");
       expect(around.style.getPropertyValue("--mp-gap")).toBe("1rem");
