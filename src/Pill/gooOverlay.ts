@@ -25,6 +25,8 @@ export interface Overlay {
   shape: (color: string) => { element: HTMLElement; put: (box: Box, radius: number) => void };
   /** The blur, in px: how much the shapes melt together */
   blur: (amount: number) => void;
+  /** Drawn or not: with nothing to melt together, the filter needn't run */
+  show: (on: boolean) => void;
   remove: () => void;
 }
 
@@ -54,6 +56,7 @@ export function createOverlay(zIndex: number, filter: string, colors: string[], 
   const blur = element.querySelector("feGaussianBlur")!;
   const origin = { left: 0, top: 0 };
   let deviation = "0";
+  let shown = true;
   return {
     frame: (left, top, right, bottom) => {
       Object.assign(origin, { left, top });
@@ -79,6 +82,11 @@ export function createOverlay(zIndex: number, filter: string, colors: string[], 
       if (next === deviation) return;
       deviation = next;
       blur.setAttribute("stdDeviation", next);
+    },
+    show: (on) => {
+      if (on === shown) return;
+      shown = on;
+      root.style.display = on ? "" : "none";
     },
     remove: () => root.remove(),
   };

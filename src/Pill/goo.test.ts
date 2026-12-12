@@ -431,6 +431,30 @@ describe("playNecks", () => {
     stop();
   });
 
+  it("draws only the pills a neck can reach, and nothing once none can: the filter costs by the pixel", () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => frames.push(callback));
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    const box = (left: number, top: number) => ({ left, top, width: 72, height: 72, right: left + 72, bottom: top + 72 }) as DOMRect;
+    const [host, near, far] = [0, 1, 2].map(() => document.createElement("div"));
+    document.body.append(host, near, far);
+    vi.spyOn(host, "getBoundingClientRect").mockReturnValue(box(0, 0));
+    const nearBox = vi.spyOn(near, "getBoundingClientRect").mockReturnValue(box(88, 0));
+    // 200 px away: no neck reaches it (the goo is 12 px by default)
+    vi.spyOn(far, "getBoundingClientRect").mockReturnValue(box(0, 272));
+    const stop = playNecks([host, near, far], 300);
+    frames.shift()?.(performance.now());
+    const root = document.querySelector<HTMLElement>('[data-mp="goo"]')!;
+    const shapes = [...document.querySelectorAll<HTMLElement>('[data-mp="goo"] div > div')];
+    expect(shapes.map((shape) => shape.style.display)).toEqual(["", "", "none"]);
+    // Around the two that melt together, not down to the far one
+    expect(Number.parseFloat(root.style.height)).toBeLessThan(200);
+    nearBox.mockReturnValue(box(400, 0));
+    frames.shift()?.(performance.now());
+    expect(root.style.display).toBe("none");
+    stop();
+  });
+
   it("reads every pill before it draws any: a read after a write cost a style pass per pill", () => {
     const frames: FrameRequestCallback[] = [];
     vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => frames.push(callback));
