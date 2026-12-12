@@ -228,6 +228,49 @@ describe("playSplit", () => {
     expect(moving.style.getPropertyValue("background-color")).toBe("rgb(20, 20, 20)");
   });
 
+  describe("at each frame", () => {
+    // Frames played by hand, at the elapsed time asked for
+    const frames: FrameRequestCallback[] = [];
+    const play = (elapsed: number) => frames.splice(0).forEach((frame) => frame(start + elapsed));
+    let start = 0;
+
+    beforeEach(() => {
+      frames.length = 0;
+      vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => frames.push(callback));
+      vi.stubGlobal("cancelAnimationFrame", () => {});
+      start = performance.now();
+      vi.spyOn(performance, "now").mockReturnValue(start);
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("reads each pill's box once: read again after the overlay's writes, it cost a layout", () => {
+      const { anchor, moving } = pills();
+      const anchorBox = vi.spyOn(anchor, "getBoundingClientRect");
+      const movingBox = vi.spyOn(moving, "getBoundingClientRect");
+      const stop = playSplit(anchor, moving, "split", { delay: 0, duration: 1000 });
+      anchorBox.mockClear();
+      movingBox.mockClear();
+      for (const elapsed of [100, 200, 300]) play(elapsed);
+      expect(anchorBox).toHaveBeenCalledTimes(3);
+      expect(movingBox).toHaveBeenCalledTimes(3);
+      stop();
+    });
+
+    it("sets the blur only when it changes: it holds still most of the way, and each change redraws the filter", () => {
+      const { anchor, moving } = pills();
+      const set = vi.spyOn(Element.prototype, "setAttribute");
+      const stop = playSplit(anchor, moving, "split", { delay: 0, duration: 1000 });
+      // All of the goo from 12% to 72% of the way
+      for (const elapsed of [300, 400, 500, 600]) play(elapsed);
+      const blurs = set.mock.calls.filter(([name]) => name === "stdDeviation").map(([, value]) => value);
+      expect(blurs).toEqual(["12.00"]);
+      stop();
+    });
+  });
+
   it("without goo, it only moves", () => {
     const { anchor, moving } = pills();
     moving.style.setProperty("--mp-goo", "0");
@@ -385,6 +428,25 @@ describe("playNecks", () => {
     frames.shift()?.(performance.now());
     const shapes = [...document.querySelectorAll<HTMLElement>('[data-mp="goo"] div > div')];
     expect(shapes.map((shape) => shape.style.opacity)).toEqual(["1", "0.4"]);
+    stop();
+  });
+
+  it("reads every pill before it draws any: a read after a write cost a style pass per pill", () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => frames.push(callback));
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    const pills = [0, 1, 2].map(() => document.createElement("div"));
+    document.body.append(...pills);
+    const stop = playNecks(pills, 300);
+    const shapes = [...document.querySelectorAll<HTMLElement>('[data-mp="goo"] div > div')];
+    const drawnWhenRead: number[] = [];
+    const read = window.getComputedStyle;
+    vi.stubGlobal("getComputedStyle", (element: Element) => {
+      drawnWhenRead.push(shapes.filter((shape) => shape.style.transform).length);
+      return read(element);
+    });
+    frames.shift()?.(performance.now());
+    expect(drawnWhenRead).toEqual([0, 0, 0]);
     stop();
   });
 });
