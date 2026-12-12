@@ -4,6 +4,7 @@
 
 ### Changed
 - The goo between a pill and its satellites does less work at each frame, with nothing changing on screen: its blur is set only when it changes (it holds still most of the way, and each change redraws the filter), and each pill's box and look are read once, before anything is drawn. In Chromium, 10 to 15% fewer paints while it runs
+- The goo draws only around the pills a neck can reach: on a crowded screen, a satellite moving far from the others no longer makes the filter run over the space between them, nor over pills far from any neck. In Chromium, on a crowded phone screen, about 30% less time spent drawing the goo while it runs (up to half when the pill changes placement or the phone turns). The pills, their motion and their necks are drawn as before; the antialiased edge of a pill far from any neck is no longer shaded a little by the goo under it while the goo plays
 
 ## [9.4.2] - 2026-12-12
 Three fixes seen while trying 9.4.1: electrons that pass behind each other going in, palettes set by a class that reach the electrons, and an iPhone's modal that morphs as it closes. Nothing to change in your code.
