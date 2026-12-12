@@ -100,7 +100,7 @@ const splitFilter = (shadow: Shadow | null) => `
  * frame. The sidebar's shape is cut short past the overlay, far enough that its
  * cut ends (their corners, rounded by the blur too) stay out of sight.
  */
-function splitOverlay(anchor: HTMLElement, moving: HTMLElement, goo: number): Overlay & { place: () => void } {
+function splitOverlay(anchor: HTMLElement, moving: HTMLElement, goo: number): Overlay & { place: () => Placed } {
   const own = getComputedStyle(moving);
   const shadow = dropShadow(own.boxShadow);
   const overlay = createOverlay(stackLevel(moving) - 1, splitFilter(shadow), [own.backgroundColor, shadow?.color ?? "transparent"], true);
@@ -125,8 +125,15 @@ function splitOverlay(anchor: HTMLElement, moving: HTMLElement, goo: number): Ov
     const height = Math.max(0, Math.min(a.bottom, bottom + spare) - y);
     anchorShape.put({ left: x, top: y, width, height }, corner);
     movingShape.put(m, movingCorner(m));
+    return { anchor: a, moving: m };
   };
   return { ...overlay, place };
+}
+
+/** The two pills' boxes, as `place` read them: read once a frame, before anything is written. */
+interface Placed {
+  anchor: DOMRect;
+  moving: DOMRect;
 }
 
 /**
@@ -227,9 +234,10 @@ export function playSplit(anchor: HTMLElement, moving: HTMLElement, kind: "split
   const stopFrames = everyFrame((elapsed) => {
     if (!begun && elapsed >= delay) begin();
     if (overlay) {
+      // The boxes it was placed from: read again after its writes, they cost a layout each frame
+      const placed = overlay.place();
       overlay.blur(goo * gooAmount(Math.min(1, Math.max(0, (elapsed - delay) / duration))));
-      overlay.place();
-      setGlass(!overlaps(moving.getBoundingClientRect(), anchor.getBoundingClientRect()));
+      setGlass(!overlaps(placed.moving, placed.anchor));
     }
     if (elapsed >= delay + duration) stop();
     return !stopped;
@@ -416,7 +424,9 @@ export function playNecks(pills: HTMLElement[], duration: number): () => void {
   const margin = goo * 3 + 8;
 
   const stopFrames = everyFrame((elapsed) => {
+    // Everything read before anything is written: a read after a write costs a style and layout pass
     const rects = pills.map((pill) => pill.getBoundingClientRect());
+    const opacities = pills.map((pill) => getComputedStyle(pill).opacity);
     overlay.frame(
       Math.min(...rects.map((rect) => rect.left)) - margin,
       Math.min(...rects.map((rect) => rect.top)) - margin,
@@ -426,7 +436,7 @@ export function playNecks(pills: HTMLElement[], duration: number): () => void {
     rects.forEach((rect, index) => {
       shapes[index].put(rect, corners[index](rect));
       // As see-through as the pill: the goo fades with it
-      shapes[index].element.style.opacity = getComputedStyle(pills[index]).opacity;
+      shapes[index].element.style.opacity = opacities[index];
     });
     overlay.blur(goo * gooAmount(Math.min(1, elapsed / duration)));
     if (elapsed >= duration) overlay.remove();

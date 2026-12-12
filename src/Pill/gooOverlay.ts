@@ -53,6 +53,7 @@ export function createOverlay(zIndex: number, filter: string, colors: string[], 
 
   const blur = element.querySelector("feGaussianBlur")!;
   const origin = { left: 0, top: 0 };
+  let deviation = "0";
   return {
     frame: (left, top, right, bottom) => {
       Object.assign(origin, { left, top });
@@ -72,7 +73,13 @@ export function createOverlay(zIndex: number, filter: string, colors: string[], 
       };
       return { element: shape, put };
     },
-    blur: (amount) => blur.setAttribute("stdDeviation", amount.toFixed(2)),
+    blur: (amount) => {
+      // Set only when it changes (the goo holds still most of the way): each change redraws the whole filter
+      const next = amount.toFixed(2);
+      if (next === deviation) return;
+      deviation = next;
+      blur.setAttribute("stdDeviation", next);
+    },
     remove: () => root.remove(),
   };
 }
