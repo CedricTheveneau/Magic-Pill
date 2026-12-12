@@ -55,6 +55,10 @@ const OWN_LOOK: Record<string, string> = {
 const BLUR = ["backdrop-filter", "-webkit-backdrop-filter"];
 const GLASS_FADE = 120;
 
+/** The shortest distance between two boxes, in px: 0 when they touch or overlap. */
+const gapBetween = (a: DOMRect, b: DOMRect) =>
+  Math.hypot(Math.max(0, a.left - b.right, b.left - a.right), Math.max(0, a.top - b.bottom, b.top - a.bottom));
+
 const overlaps = (a: DOMRect, b: DOMRect) =>
   a.left < b.right + 1 && a.right > b.left - 1 && a.top < b.bottom + 1 && a.bottom > b.top - 1;
 
@@ -422,18 +426,33 @@ export function playNecks(pills: HTMLElement[], duration: number): () => void {
   const corners = pills.map(cornerOf);
   const shapes = pills.map(() => overlay.shape("#000"));
   const margin = goo * 3 + 8;
+  // Past this gap no neck forms: the melt reaches across less than half of it, at its strongest
+  const reach = goo * 3;
+  const drawn = pills.map(() => true);
 
   const stopFrames = everyFrame((elapsed) => {
     // Everything read before anything is written: a read after a write costs a style and layout pass
     const rects = pills.map((pill) => pill.getBoundingClientRect());
     const opacities = pills.map((pill) => getComputedStyle(pill).opacity);
-    overlay.frame(
-      Math.min(...rects.map((rect) => rect.left)) - margin,
-      Math.min(...rects.map((rect) => rect.top)) - margin,
-      Math.max(...rects.map((rect) => rect.right)) + margin,
-      Math.max(...rects.map((rect) => rect.bottom)) + margin,
-    );
+    // Only the pills a neck can reach, and the overlay only around them: the filter costs by the
+    // pixel at every frame, and pills spread over a crowded screen are mostly far apart
+    const near = rects.map((rect, index) => rects.some((other, at) => at !== index && gapBetween(rect, other) < reach));
+    const nearRects = rects.filter((_, index) => near[index]);
+    overlay.show(nearRects.length > 0);
+    if (nearRects.length > 0) {
+      overlay.frame(
+        Math.min(...nearRects.map((rect) => rect.left)) - margin,
+        Math.min(...nearRects.map((rect) => rect.top)) - margin,
+        Math.max(...nearRects.map((rect) => rect.right)) + margin,
+        Math.max(...nearRects.map((rect) => rect.bottom)) + margin,
+      );
+    }
     rects.forEach((rect, index) => {
+      if (drawn[index] !== near[index]) {
+        drawn[index] = near[index];
+        shapes[index].element.style.display = near[index] ? "" : "none";
+      }
+      if (!near[index]) return;
       shapes[index].put(rect, corners[index](rect));
       // As see-through as the pill: the goo fades with it
       shapes[index].element.style.opacity = opacities[index];
