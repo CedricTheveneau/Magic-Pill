@@ -1,13 +1,12 @@
-<!-- release notes for v9.4.2 -->
+<!-- release notes for v9.4.3-next.1 -->
 <!-- A first draft: edit it in the version PR before merging. Its text becomes the GitHub release's. HTML comments don't show. -->
 
-**Magic Pill 9.4.2.** Three fixes seen while trying 9.4.1: electrons that pass behind each other going in, palettes set by a class that reach the electrons, and an iPhone's modal that morphs as it closes. Nothing to change in your code. Update with `npm install magic-pill@latest`.
+**Magic Pill 9.4.3-next.1.** A lighter goo: the same pills, motion and necks, for less drawing at each frame, most of all on a crowded screen. Nothing to change in your code. Install it with `npm install magic-pill@next`; `latest` stays on 9.4.2.
 
-### Fixed
-- An electron going back into the pill passes behind the other electrons on its way, instead of over them (several electrons out, the one further away ended): every satellite is drawn at the same level, so the later one in the page went over. The page's actions, coming out or going in, do the same
-- The tokens (`--mp-*`) set on `<MagicPill>` by a class (a palette, a smaller size) reach its electrons, its page's actions, their orbitals and a sidebar's flag, as those in its `style` already did: they're drawn beside the pill, not in it, and only took its `style`. They're now in an element with no box of its own, with the host's class and tokens: the rest of the class (its place, its size, its margins) has nothing to apply to there. A class's rules for what's deeper inside the pill (`.my-pill button`) now reach what's inside them too; its rules for the pill's children (`.my-pill > *`) don't
-- A pill that settled after a change (its content changing size once it was measured: a navbar folding its labels, a message rewrapping, in Safari a frame later) morphs again on its next change, instead of jumping there at once. On an iPhone held upright, a modal closed jumped to its circle, then scaled out: the settling, once over, still counted as under way, and the next change started from the size the pill already had for it
+### Changed
+- The goo between a pill and its satellites does less work at each frame, with nothing changing on screen: its blur is set only when it changes (it holds still most of the way, and each change redraws the filter), and each pill's box and look are read once, before anything is drawn. In Chromium, 10 to 15% fewer paints while it runs
+- The goo draws only around the pills a neck can reach: on a crowded screen, a satellite moving far from the others no longer makes the filter run over the space between them, nor over pills far from any neck. In Chromium, on a crowded phone screen, about 30% less time spent drawing the goo while it runs (up to half when the pill changes placement or the phone turns). The pills, their motion and their necks are drawn as before; the antialiased edge of a pill far from any neck is no longer shaded a little by the goo under it while the goo plays
 
-> Checked in Chromium, each fix against the code before it, on the same session; out first as 9.4.2-next.1, on the demo. Known and not fixed yet: upright on an iPhone, a modal can reach past its last button. Firefox hasn't been tested with this version: please [report](https://github.com/CedricTheveneau/Magic-Pill/issues) what you see.
+> Checked in Chromium and in WebKit (Safari's engine, on a Mac), and on an iPhone: on a crowded screen, WebKit drops about a quarter fewer frames when the pill changes placement, and about half as many as a panel opens. Firefox hasn't been tested with this version yet: please [report](https://github.com/CedricTheveneau/Magic-Pill/issues) what you see.
 
-The full list of changes is in the [CHANGELOG](https://github.com/CedricTheveneau/Magic-Pill/blob/main/CHANGELOG.md), and the [README](https://github.com/CedricTheveneau/Magic-Pill#readme) is the reference.
+The full list of changes is in the [CHANGELOG](https://github.com/CedricTheveneau/Magic-Pill/blob/main/CHANGELOG.md), under Unreleased.
